@@ -4234,8 +4234,10 @@ function drawQtBand(t: f64, c: f64): void {
   let n: i32 = 0;
   if (qtShow && qtDayOk) {
     const nbq = imin(imin(bi, i32(f64(qtDays) * 86400.0 / f64(imax(chSec, 1)))), 480);
-    const qlo = bL.lowest(nbq + 1, 0);
-    const qhi = bH.highest(nbq + 1, 0);
+    // ช่วงราคาอิงจำนวนแท่งที่มักเห็นบนจอ (150-300 แท่งล่าสุด) → แถบอยู่ใกล้ราคาล่าสุดทุก TF ไม่หลุดจอ
+    const nbr = imin(bi, imax(150, imin(nbq, 300)));
+    const qlo = bL.lowest(nbr + 1, 0);
+    const qhi = bH.highest(nbr + 1, 0);
     const qrg = Math.max(qhi - qlo, atr);
     const qh = qrg * 0.035;
     const top = qtPos == 1 || (qtPos == 2 && (dashPos == 0 || dashPos == 2));
