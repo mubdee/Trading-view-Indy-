@@ -41,5 +41,5 @@
 
 ## อ้างอิง
 Key Level ถูกเขียนเป็นโค้ดแล้วใน
-- HTF CE0.5: `indicators/htf-ce05/` (Key Level เป็น POI ของ Hidden / Single)
-- SFP Pro X: `indicators/sfp/` (กลุ่มตั้งค่า "6c) Key Level")
+- HTF CE0.5: `tradingview/htf-ce05/` (Key Level เป็น POI ของ Hidden / Single)
+- SFP Pro X: `tradingview/sfp/` (กลุ่มตั้งค่า "6c) Key Level")
