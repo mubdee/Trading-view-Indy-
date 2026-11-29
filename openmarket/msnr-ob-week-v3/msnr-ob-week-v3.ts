@@ -1082,7 +1082,19 @@ let obBars = true;
 
 let bi: i32 = -1;       // bar index ของกราฟ
 let isLastBar = false;
-let inHsWin = false;   // SMT TF ใหญ่วาดย้อนหลัง HS_DAYS วัน
+let inHsWin = false;
+let inRecent = false;  // 8 ชม. ล่าสุด (SSMT Micro วาดเฉพาะช่วงนี้ กันรก)
+let smtUT: f64 = NaN;      // เวลา swing ที่เกิด SMT (TF กราฟ) · ใช้เช็ค SMT ตรงจุด Sweep
+let smtDT: f64 = NaN;
+let wkO: f64 = NaN;        // ราคาเปิดสัปดาห์ (อาทิตย์ 18:00 NY)
+// Breaker (OB TF กราฟที่ถูกปิดทะลุ) · IFVG (FVG ที่ถูกปิดทะลุ) · แสดงใน Dashboard
+let brUT: f64 = NaN; let brUB: f64 = NaN;   // Breaker ▲ (เดิม Supply → แนวรับ)
+let brDT: f64 = NaN; let brDB: f64 = NaN;   // Breaker ▼
+let fvBT: f64 = NaN; let fvBB: f64 = NaN;   // FVG ▲ ล่าสุดที่ยังไม่ถูกปิดทะลุ
+let fvST: f64 = NaN; let fvSB: f64 = NaN;   // FVG ▼ ล่าสุด
+let ifUT: f64 = NaN; let ifUB: f64 = NaN;   // IFVG ▲ (FVG ▼ ที่ถูกปิดทะลุขึ้น)
+let ifDT: f64 = NaN; let ifDB: f64 = NaN;   // IFVG ▼
+const ssLast = new StaticArray<f64>(3);   // SMT TF ใหญ่วาดย้อนหลัง HS_DAYS วัน
 const HS_DAYS: f64 = 30.0;
 let inDraw = false;     // อยู่ในช่วง 'วาดย้อนหลัง'
 let inQtWin = false;    // อยู่ในช่วง 'แถบ Quarter: ย้อนหลัง'
@@ -1869,6 +1881,8 @@ function sbWhy(w: i32): void {
   else if (w == 7) sb_text("AMDX: Q1 Asia (สะสม)");
   else if (w == 8) sb_text("AMDX: สวนทิศ QT");
   else if (w == 9) sb_text("ADR หมด (วิ่งครบระยะเฉลี่ยวัน)");
+  else if (w == 10) sb_text("Storyline H1/H4 ไม่ตรงกัน");
+  else if (w == 11) sb_text("สวน Daily Open (TDO)");
 }
 function sbPhase(p: i32): void {
   if (p == 0) sb_text("Q1 สะสม");
@@ -2020,15 +2034,32 @@ function zUpdate(h: f64, l: f64, c: f64): void {
       rm = zSrc[i] == 0 && (obWickRm ? l < zBot[i] : c < zBot[i]);
       if (!rm && !zMit[i] && l <= zTop[i]) { zMit[i] = true; zTouch[i] = bi; }
     }
-    if (rm) zRemove(i);
+    if (rm) {
+      if (zSup[i]) { brUT = zTop[i]; brUB = zBot[i]; } else { brDT = zTop[i]; brDB = zBot[i]; }
+      zRemove(i);
+    }
   }
+  // Breaker หมดเมื่อปิดทะลุกลับ
+  if (!isNaN(brUB) && c < brUB) { brUT = NaN; brUB = NaN; }
+  if (!isNaN(brDT) && c > brDT) { brDT = NaN; brDB = NaN; }
+}
+// FVG → IFVG (TF กราฟ): FVG ที่ถูกปิดทะลุทั้งช่อง = กลับขั้ว
+function ifvgUpdate(h: f64, l: f64, c: f64): void {
+  const h2 = bH.ago(2);
+  const l2 = bL.ago(2);
+  if (!isNaN(h2) && l > h2) { fvBT = l; fvBB = h2; }
+  if (!isNaN(l2) && h < l2) { fvST = l2; fvSB = h; }
+  if (!isNaN(fvBB) && c < fvBB) { ifDT = fvBT; ifDB = fvBB; fvBT = NaN; fvBB = NaN; }
+  if (!isNaN(fvST) && c > fvST) { ifUT = fvST; ifUB = fvSB; fvST = NaN; fvSB = NaN; }
+  if (!isNaN(ifUB) && c < ifUB) { ifUT = NaN; ifUB = NaN; }
+  if (!isNaN(ifDT) && c > ifDT) { ifDT = NaN; ifDB = NaN; }
 }
 // Entry ทับโซน OB ทิศเดียวกัน → tf code ของ OB (TF ใหญ่ก่อน) · -1 = ไม่ทับ
 function obHitCode(d: i32, e: f64): i32 {
   if (isNaN(e)) return -1;
   let best: i32 = -1;
   for (let i: i32 = 0; i < zN; i++) {
-    if (zSup[i] == (d == -1) && e <= zTop[i] + tol && e >= zBot[i] - tol && zSrc[i] > best) best = zSrc[i];
+    if (zSup[i] == (d == -1) && (!zMit[i] || zTouch[i] >= swBar) && e <= zTop[i] + tol && e >= zBot[i] - tol && zSrc[i] > best) best = zSrc[i];
   }
   return best < 0 ? -1 : srcCode(best);
 }
@@ -2191,8 +2222,11 @@ const ID_OBB: i32 = 1310;
 const N_OBB: i32 = 40;
 // SMT ของ TF ใหญ่ (M30 · H1 · H4): ring แยก ไม่ถูกลบตาม 8 ชม. · วาดย้อนหลัง HS_DAYS วัน
 const ID_HS_LN: i32 = 1350;
-const ID_HS_LB: i32 = 1410;
-const N_HS: i32 = 60;
+const ID_HS_LB: i32 = 1400;
+const N_HS: i32 = 50;
+const ID_SS_LN: i32 = 1450;
+const ID_SS_LB: i32 = 1475;
+const N_SS: i32 = 25;
 
 function mkLines(first: i32, n: i32): LineHandle[] { const o: LineHandle[] = []; for (let i: i32 = 0; i < n; i++) o.push(draw.line(first + i)); return o; }
 function mkLabels(first: i32, n: i32): LabelHandle[] { const o: LabelHandle[] = []; for (let i: i32 = 0; i < n; i++) o.push(draw.label(first + i)); return o; }
@@ -2331,6 +2365,35 @@ function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
   hsText(i);
   hsLb[i].set(t2, p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
   hsLive[i] = true;
+}
+const ssLn = mkLines(ID_SS_LN, N_SS);
+const ssLb = mkLabels(ID_SS_LB, N_SS);
+const ssLive = new StaticArray<bool>(N_SS);
+let ssHead: i32 = 0;
+// SSMT: ทองหลุด High/Low ของ Quarter ก่อน แต่เงินไม่หลุด → เส้นประที่ระดับนั้น + ป้าย (ครั้งแรกของแต่ละ Quarter)
+function ssmtDraw(c: QtC, k: i32, qLen: f64, t: f64): void {
+  const s = ssmtOf(c);
+  if (s == 0) return;
+  const key = Math.floor((t + nyOff + 21600.0) / qLen) * 10.0 + f64(s + 1);
+  if (key == ssLast[k]) return;
+  ssLast[k] = key;
+  const q = c.q;
+  const lv = s == 1 ? (q > 0 ? c.ql[q - 1] : c.pL) : (q > 0 ? c.qh[q - 1] : c.pH);
+  if (isNaN(lv)) return;
+  const i = ssHead;
+  ssHead = (ssHead + 1) % N_SS;
+  if (ssLive[i]) { ssLn[i].delete(); ssLb[i].delete(); }
+  const t1 = t - qLen;
+  const h = ssLn[i];
+  h.set(t1, lv, t, lv).color(cSMT).width(lw);
+  lnStyle(h, 2);
+  sb_clear();
+  sb_text("SSMT ");
+  sb_text(k == 0 ? "วัน" : k == 1 ? "90m" : "Micro");
+  sb_text(s == 1 ? " ▲" : " ▼");
+  sbFit();
+  ssLb[i].set(t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
+  ssLive[i] = true;
 }
 function evLineDel(id: i32): void {
   if (id >= 0 && evLnLive[id]) {
@@ -2655,7 +2718,8 @@ function sbEntry(i: i32): void {
     sb_text(" · ");
     sbGrade(enSc[i], enMax[i]);
     sb_text(" · ");
-    if (enName[i] < 0) sb_text(d == 1 ? "RBS" : "SBR");
+    if (enName[i] == -2) sb_text("CE 50%");
+    else if (enName[i] < 0) sb_text(d == 1 ? "RBS" : "SBR");
     else sbTags(enName[i]);
     if (enOv[i]) sb_text(" ✦");
     sb_text(" · ");
@@ -3177,6 +3241,12 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     smtTF(2, aT2, h2On);
     smtTF(3, aM30, tf1Code != 30 && tf2Code != 30);
   }
+  // ── SSMT บนกราฟ (Quarter วัน · 90m · Micro)
+  if (useSMT && showSMT && inHsWin) {
+    if (qtDayOk) ssmtDraw(qcD, 0, 21600.0, t);
+    if (qt90Ok) ssmtDraw(qcS, 1, 5400.0, t);
+    if (qtUOk && inRecent) ssmtDraw(qcU, 2, 1350.0, t);
+  }
   // ── Sweep ของ TF ใหญ่ (M15 / M30 / HTF 1 / HTF 2) → เส้นบนกราฟเล็ก
   if (showHSw && inDraw) {
     if (hsU1 && aM15.justClosed) hswDraw(aM15, 0);
@@ -3345,10 +3415,20 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     const back = imin(bi - swBar, 300);
     for (let j: i32 = 0; j <= back; j++) legX = dir == 1 ? nmax(legX, bH.ago(j)) : nmin(legX, bL.ago(j));
     const eq = (swWk + legX) / 2.0;
-    const ep = entryOf(dir, swWk, mBody, zP, eq, c);
+    let ep = entryOf(dir, swWk, mBody, zP, eq, c);
+    // จุดเข้าอยู่ฝั่ง Premium (ไกลจุด Sweep) → ใช้ CE 50% ของขา MSS แทน
+    if (!isNaN(ep) && (dir == 1 ? ep > eq : ep < eq)) { ep = eq; epName = -2; epOv = Math.abs(eq - zP) <= Math.max(atr * confA, mint); }
     const inPD = !isNaN(ep) && (dir == 1 ? ep <= eq : ep >= eq);
     const dOk = mDisp >= dispAtr * atr;
-    const fOk = reqFvg || (dir == 1 ? l > bH.ago(2) : h < bL.ago(2));
+    // FVG ในขา MSS ที่ยังไม่ถูกเติม (รวม FVG ของแท่ง MSS)
+    let fOk = reqFvg;
+    let ext: f64 = dir == 1 ? Infinity : -Infinity;
+    for (let j: i32 = 0; j <= back && !fOk; j++) {
+      const g2 = dir == 1 ? bH.ago(j + 2) : bL.ago(j + 2);
+      const g0 = dir == 1 ? bL.ago(j) : bH.ago(j);
+      if (!isNaN(g2) && (dir == 1 ? g0 > g2 && ext > g2 : g0 < g2 && ext < g2)) fOk = true;
+      ext = dir == 1 ? Math.min(ext, bL.ago(j)) : Math.max(ext, bH.ago(j));
+    }
     // PO3: Buy ใต้ Open ของแท่ง TF A ปัจจุบัน / Sell เหนือ Open
     const oA = aCA.on ? (isNaN(aCA.co) ? aCA.lo : aCA.co) : NaN;
     const po3 = po3On && !isNaN(ep) && !isNaN(oA) && (dir == 1 ? ep < oA : ep > oA);
@@ -3406,6 +3486,8 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     if (chB) ckm |= 1 << CK_CH;
     if (chSm) ckm |= 1 << CK_CHS;
     if (qtWhy == 0 && adrOut(dir, c)) qtWhy = 9;
+    if (qtWhy == 0 && needStory && h1On && h2On && (aT1.story != dir || aT2.story != dir)) qtWhy = 10;
+    if (qtWhy == 0 && qtDayOk && !isNaN(qdTO) && !isNaN(ep) && (dir == 1 ? ep > qdTO : ep < qdTO)) qtWhy = 11;
     if (isNaN(ep)) {
       skipCode = 2; skipDir = dir;
       ss = 0;
@@ -3534,6 +3616,7 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     // SMT แบบ swing: ทองทำ High ที่สูงกว่า แต่เงินทำ High ที่ต่ำกว่า = Bearish SMT
     if (useSMT && !isNaN(pGH) && !isNaN(pXH) && !isNaN(xPk) && sph > pGH && xPk < pXH) {
       smtDBar = bi;
+      smtDT = bT.ago(sLen);
       if (showSMT && inDraw) smtMark(pHT, pGH, bT.ago(sLen), sph, 0, false, f64(chSec), false);
     }
     // SMT 2 (EUR/USD · DXY กลับด้าน)
@@ -3556,6 +3639,7 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     // SMT แบบ swing: ทองทำ Low ที่ต่ำกว่า แต่เงินทำ Low ที่สูงกว่า = Bullish SMT
     if (useSMT && !isNaN(pGL) && !isNaN(pXL) && !isNaN(xVal) && spl < pGL && xVal > pXL) {
       smtUBar = bi;
+      smtUT = bT.ago(sLen);
       if (showSMT && inDraw) smtMark(pGT, pGL, bT.ago(sLen), spl, 0, true, f64(chSec), false);
     }
     if (useSMT && smt2Mode != 0 && !isNaN(pGL) && !isNaN(pEL) && !isNaN(eVal) && spl < pGL && eVal > pEL) {
@@ -3666,7 +3750,12 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
       const dd = bullSw ? 1 : -1;
       let htfSm = (h1On && smtAct(1, aT1) == dd) || (h2On && smtAct(2, aT2) == dd);
       htfSm = htfSm || (h1On && smtNow(1, aT1, l, h, xl0, xh0) == dd) || (h2On && smtNow(2, aT2, l, h, xl0, xh0) == dd);
-      smtHit = swSmt || htfSm || (bullSw ? bi - smtUBar <= liqAge : bi - smtDBar <= liqAge);
+      // SMT ต้องอยู่ที่ swing ที่ถูก Sweep (หรือหลังจากนั้น) ไม่ใช่ SMT ที่ไหนก็ได้ในช่วง
+      const swRef = bullSw ? uSwT : dSwT;
+      const near = bullSw
+        ? bi - smtUBar <= liqAge && (isNaN(swRef) || smtUT >= swRef - f64(chSec))
+        : bi - smtDBar <= liqAge && (isNaN(swRef) || smtDT >= swRef - f64(chSec));
+      smtHit = swSmt || htfSm || near;
       if (bullSw && hitPDL) usedPDL = pdl;
       if (bullSw && hitAL) aL = NaN;
       if (bearSw && hitPDH) usedPDH = pdh;
@@ -4294,6 +4383,8 @@ function drawDash(t: f64, c: f64): void {
   else sb_text("— No trend (");
   sbTfCode(styTfCode);
   sb_text(")");
+  if (h1On && h2On && aT1.story != aT2.story) sb_text(" · H1/H4 ไม่ตรง");
+  if (!isNaN(wkO)) { sb_text(c >= wkO ? " · เหนือ WO" : " · ใต้ WO"); }
   sbFit(); str_v0_sb();
   out_dc0(dCol(sty));
 
@@ -4413,6 +4504,11 @@ function drawDash(t: f64, c: f64): void {
   if (isNaN(obNd)) sb_text("D —"); else { sb_text("D "); sbPrice(obNd); sb_text(" "); sbTfCode(srcCode(obNdS)); }
   sb_text(" · ");
   if (isNaN(obNs)) sb_text("S —"); else { sb_text("S "); sbPrice(obNs); sb_text(" "); sbTfCode(srcCode(obNsS)); }
+  // Breaker / IFVG ที่ยังใช้ได้ (TF กราฟ)
+  if (!isNaN(brUT)) { sb_text(" · BB▲ "); sbPrice(brUT); }
+  if (!isNaN(brDB)) { sb_text(" · BB▼ "); sbPrice(brDB); }
+  if (!isNaN(ifUT)) { sb_text(" · IFVG▲ "); sbPrice(ifUT); }
+  if (!isNaN(ifDB)) { sb_text(" · IFVG▼ "); sbPrice(ifDB); }
   sbFit(); str_v7_sb();
   out_dc7(0.0);
 
@@ -4803,6 +4899,7 @@ function onStart(): void {
   setAggFlags(A1H);
   setAggFlags(A4H);
   setAggFlags(A1D);
+  for (let s: i32 = 0; s < 3; s++) ssLast[s] = NaN;
   for (let s: i32 = 0; s < 4; s++) {
     stGl[s] = NaN; stGlt[s] = NaN; stXl[s] = NaN; stGh[s] = NaN; stGht[s] = NaN; stXh[s] = NaN;
     stUb[s] = -100000; stDb[s] = -100000;
@@ -4955,6 +5052,7 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
 
   // ── PDH/PDL (วันเทรดเริ่ม 18:00 NY) · Asia H/L · Killzone
   const dk = nyT.dayKey();
+  if (dk != dayKeyP && nyT.weekday() == 1) wkO = o;
   if (dk != dayKeyP) {
     if (dayKeyP >= 0) { pdh = dayHi; pdl = dayLo; }
     dayKeyP = dk;
@@ -4987,6 +5085,7 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
     if (obUseB && h2On && (aT2.justClosed || !obLd2)) { zLoad(2, aT2.ob); obLd2 = true; }
     zUpdate(h, l, c);
   }
+  ifvgUpdate(h, l, c);
 
   // ── QT: Q ของวัน / 90m / Micro + Q1 ของเซสชัน + True Open
   qtMin = (mN + 360) % 1440;
@@ -5121,6 +5220,7 @@ function onBar(): void {
   const rem = f64(bar.count() - 1 - bi) * iv;
   inDraw = rem <= f64(daysDraw) * 86400.0;
   inHsWin = rem <= HS_DAYS * 86400.0;
+  inRecent = rem <= 8.0 * 3600.0;
   inQtWin = rem <= f64(qtDays) * 86400.0;
 
   // แท่งล่าสุดที่ปิดแล้วจริง (ถึงช่วงพักตลาด 17:00 NY / เสาร์-อาทิตย์) → คำนวณ Engine ได้เหมือนแท่งปิด
