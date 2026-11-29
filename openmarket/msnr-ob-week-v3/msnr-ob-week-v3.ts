@@ -64,8 +64,6 @@ param.session("asia_sess", "19:00-02:00", { tz: "America/New_York", label: "Asia
 param.session("kz_lon", "02:00-05:00", { tz: "America/New_York", label: "London killzone (เวลา NY)", group: "คุณภาพ/Score" });
 param.session("kz_ny", "07:00-10:00", { tz: "America/New_York", label: "New York killzone (เวลา NY)", group: "คุณภาพ/Score" });
 param.bool("use_smt", true, { label: "SMT divergence (เทียบสินทรัพย์ที่วิ่งตามกัน)", group: "คุณภาพ/SMT · SSMT · PSP" });
-param.choice("smt2", ["Off", "Same", "Inverse"], "Same", { label: "SMT ตัวที่ 2", group: "คุณภาพ/SMT · SSMT · PSP", row: "sm2", hint: "Same = วิ่งทางเดียวกับทอง (EUR/USD) · Inverse = วิ่งสวนทอง (DXY)" });
-param.symbol("smt2_sym", "FX_OTC:EUR/USD", { label: "สัญลักษณ์ SMT 2", group: "คุณภาพ/SMT · SSMT · PSP", row: "sm2" });
 param.symbol("smt_sym", "FX_OTC:XAG/USD", { label: "สัญลักษณ์เทียบ SMT", group: "คุณภาพ/SMT · SSMT · PSP", hint: "ทอง → เงิน · ทองกวาด Low แต่เงินไม่ทำ Low ใหม่ = Bullish SMT" });
 param.bool("show_smt", true, { label: "วาดเส้น SMT บนกราฟ", group: "คุณภาพ/SMT · SSMT · PSP" });
 param.bool("smt_rt", true, { label: "SMT เรียลไทม์ (SMT? ขึ้นทันที ไม่รอ swing ยืนยัน)", group: "คุณภาพ/SMT · SSMT · PSP" });
@@ -166,8 +164,6 @@ input("close", ohlcv.close);
 input("x_open", ohlcv.open, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Open" });
 input("x_high", ohlcv.high, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: High" });
 input("x_low", ohlcv.low, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Low" });
-input("e_high", ohlcv.high, { symbol: "@smt2_sym", missing: "nan", description: "SMT 2: High" });
-input("e_low", ohlcv.low, { symbol: "@smt2_sym", missing: "nan", description: "SMT 2: Low" });
 input("x_close", ohlcv.close, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Close" });
 // แท่ง H1 จริงย้อนหลัง 5000 แท่ง (~7-8 เดือน) → H1 · H4 · D มีเลเวลครบตั้งแต่เปิดกราฟ (ใช้ 1 slot · รวมตัวอินดี้ = 2 slots)
 input("g1h", candles.cells, { interval: "1h", bars: 5000, max_cells: 5010, chart_interval_below: "1h", description: "แท่ง H1 ย้อนหลัง" });
@@ -4750,8 +4746,6 @@ function onStart(): void {
   obBars = pb_ob_bars();
   dashCompact = pb_dash_compact();
   statDays = i32(p_stat_days());
-  const v2s = p_smt2();
-  smt2Mode = v2s == pc_smt2_same ? 1 : v2s == pc_smt2_inverse ? 2 : 0;
   reqFvg = pb_req_fvg();
   mint = Math.pow(10.0, -f64(pDec));
   // TF ใหญ่ 1 ตัวต่อ TF (คำนวณทุกอย่างไว้ก่อน · บทบาทผูกตอนรู้ TF กราฟ)
@@ -5069,8 +5063,6 @@ function onBar(): void {
   xO.push(xo0);
   xH.push(xh0);
   xL.push(xl0);
-  if (smt2Mode == 2) { eH.push(-in_e_low()); eL.push(-in_e_high()); }
-  else { eH.push(in_e_high()); eL.push(in_e_low()); }
   xC.push(xc0);
   lastT = t;
 
