@@ -27,3 +27,9 @@
 | MSNR × SMC + OB DAY — DEV (ไฟล์สำรองสำหรับแก้) | [indicators/msnr-smc-ob-day/msnr-smc-ob-day-dev.pine](indicators/msnr-smc-ob-day/msnr-smc-ob-day-dev.pine) | สำเนาเดียวกับ MAIN (2026-11-28 · DAY (1)-(6)) · ชื่อบนกราฟ `MSNR OB DAY DEV` |
 | ⭐ **MSNR × SMC + OB WEEK — MAIN** (ไฟล์หลัก · 2026-11-28) | [indicators/msnr-smc-ob-week/main/msnr-smc-ob-week-main.pine](indicators/msnr-smc-ob-week/main/msnr-smc-ob-week-main.pine) | แยกจาก DAY DEV (6) · **⛓ Chain ดูระดับสัปดาห์ขึ้นไป** (เดือน-สัปดาห์-วัน-90m-Micro) · A · B · C + **D Setup ต้องอยู่ใน Chain** + **E ไม่ตั้งไม้ Q1 สัปดาห์ (จันทร์)** · [รายละเอียด](indicators/msnr-smc-ob-week/README.md) |
 | MSNR × SMC + OB WEEK — DEV (ไฟล์สำรองสำหรับแก้) | [indicators/msnr-smc-ob-week/msnr-smc-ob-week-dev.pine](indicators/msnr-smc-ob-week/msnr-smc-ob-week-dev.pine) | สำเนาเดียวกับ MAIN (2026-11-28) · ชื่อบนกราฟ `MSNR OB WEEK DEV` |
+
+## OpenMarket (wrun) — ใช้กับ openmarket.xyz เท่านั้น (ไม่ใช่ TradingView)
+
+| Indicator | ไฟล์ | คำอธิบาย |
+|---|---|---|
+| **MSNR × SMC + OB WEEK — OpenMarket** (2026-11-29) | [openmarket/msnr-ob-week/msnr-ob-week.ts](openmarket/msnr-ob-week/msnr-ob-week.ts) | พอร์ตจาก MSNR × SMC + OB WEEK (Pine) เป็นภาษา wrun · เลเวล MSNR + OB H1/H4 (สร้างแท่ง TF ใหญ่จากกราฟเอง) · Sweep → MSS → จุดเข้า · ⛓ Chain A · B · D · E · Dashboard · [รายละเอียด](openmarket/msnr-ob-week/README.md) |
