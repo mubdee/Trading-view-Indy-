@@ -58,8 +58,8 @@ param.bool("tp_int", true, { label: "รวม internal swing (iH/iL) เป็�
 param.number("tp_min_rr", 1.0, { min: 0, max: 10, step: 0.1, label: "ข้ามเป้าที่ RR ต่ำกว่า (0 = ไม่กรอง)", group: "Trade/7) Trade & Risk" });
 param.int("fill_bars", 0, { min: 0, max: 500, label: "ต้องถึง Entry ภายใน (แท่ง · 0 = ไม่จำกัด)", group: "Trade/7) Trade & Risk" });
 param.choice("sl_mode", ["Points", "USD"], "Points", { label: "SL ตั้งจาก", group: "Trade/7) Trade & Risk" });
-param.number("sl_pts", 1000, { min: 1, max: 100000, step: 10, label: "SL (points)", group: "Trade/7) Trade & Risk", row: "sl", when: "sl_mode Points" });
-param.number("sl_usd", 10, { min: 0.01, max: 100000, step: 1, label: "SL (USD)", group: "Trade/7) Trade & Risk", row: "sl", when: "sl_mode USD" });
+param.number("sl_pts", 1000, { min: 1, max: 100000, step: 10, label: "SL (points)", group: "Trade/7) Trade & Risk", row: "sl" });
+param.number("sl_usd", 10, { min: 0.01, max: 100000, step: 1, label: "SL (USD)", group: "Trade/7) Trade & Risk", row: "sl" });
 param.number("pt_size", 0.01, { min: 0.00001, max: 100, step: 0.001, label: "1 point = ราคาเท่าไร", group: "Trade/7) Trade & Risk" });
 param.number("lot", 0.01, { min: 0.01, max: 100, step: 0.01, label: "Lot", group: "Trade/7) Trade & Risk", row: "lt" });
 param.number("ct_size", 100, { min: 0.0001, max: 1000000, step: 1, label: "Contract size / lot", group: "Trade/7) Trade & Risk", row: "lt" });
