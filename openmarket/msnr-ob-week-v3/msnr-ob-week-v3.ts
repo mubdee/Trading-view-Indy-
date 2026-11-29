@@ -64,6 +64,8 @@ param.session("asia_sess", "19:00-02:00", { tz: "America/New_York", label: "Asia
 param.session("kz_lon", "02:00-05:00", { tz: "America/New_York", label: "London killzone (เวลา NY)", group: "คุณภาพ/Score" });
 param.session("kz_ny", "07:00-10:00", { tz: "America/New_York", label: "New York killzone (เวลา NY)", group: "คุณภาพ/Score" });
 param.bool("use_smt", true, { label: "SMT divergence (เทียบสินทรัพย์ที่วิ่งตามกัน)", group: "คุณภาพ/SMT · SSMT · PSP" });
+param.choice("smt2", ["Off", "Same", "Inverse"], "Same", { label: "SMT ตัวที่ 2", group: "คุณภาพ/SMT · SSMT · PSP", row: "sm2", hint: "Same = วิ่งทางเดียวกับทอง (EUR/USD) · Inverse = วิ่งสวนทอง (DXY)" });
+param.symbol("smt2_sym", "FX_OTC:EUR/USD", { label: "สัญลักษณ์ SMT 2", group: "คุณภาพ/SMT · SSMT · PSP", row: "sm2" });
 param.symbol("smt_sym", "FX_OTC:XAG/USD", { label: "สัญลักษณ์เทียบ SMT", group: "คุณภาพ/SMT · SSMT · PSP", hint: "ทอง → เงิน · ทองกวาด Low แต่เงินไม่ทำ Low ใหม่ = Bullish SMT" });
 param.bool("show_smt", true, { label: "วาดเส้น SMT บนกราฟ", group: "คุณภาพ/SMT · SSMT · PSP" });
 param.bool("smt_rt", true, { label: "SMT เรียลไทม์ (SMT? ขึ้นทันที ไม่รอ swing ยืนยัน)", group: "คุณภาพ/SMT · SSMT · PSP" });
@@ -75,7 +77,6 @@ param.bool("cd_key_on", true, { label: "CISD เกิดเฉพาะที�
 param.multi("cd_keys", ["OB", "FVG TF ใหญ่", "เลเวล MSNR HTF", "Liquidity ที่ถูกกวาด"], ["OB", "FVG TF ใหญ่", "เลเวล MSNR HTF", "Liquidity ที่ถูกกวาด"], { label: "จุดสำคัญของ CISD", group: "คุณภาพ/CISD", when: "cisd_on" });
 param.bool("cd_q_ss", true, { label: "qCISD ต้องมี SSMT ตรงทิศ", group: "คุณภาพ/CISD", when: "cisd_on" });
 param.bool("show_cd", true, { label: "วาดเส้น CISD (qCISD ทึบ · tCISD ประ)", group: "คุณภาพ/CISD", when: "cisd_on" });
-param.bool("cd_all", false, { label: "วาด tCISD ทุกตัว (ไม่ใช่เฉพาะใน Setup)", group: "คุณภาพ/CISD", when: "cisd_on" });
 
 // หน้า: OB
 param.bool("ob_on", true, { label: "เปิดโซน OB (Supply / Demand)", group: "OB/การวาด" });
@@ -102,7 +103,6 @@ param.bool("qt_show", true, { label: "แถบ Quarter (90 นาที + ว�
 param.bool("qt_show_u", true, { label: "แถบ Quarter: แถว Micro 22.5 นาที (TF ≤ M5)", group: "QT · Chain/QT · Quarterly Theory", when: "qt_show" });
 param.int("qt_days", 2, { min: 1, max: 5, label: "แถบ Quarter: ย้อนหลัง (วัน)", group: "QT · Chain/QT · Quarterly Theory", row: "qtb", when: "qt_show" });
 param.choice("qt_pos", ["ล่าง", "บน", "อัตโนมัติ (ฝั่งตรงข้าม Dashboard)"], "อัตโนมัติ (ฝั่งตรงข้าม Dashboard)", { label: "ตำแหน่ง", group: "QT · Chain/QT · Quarterly Theory", row: "qtb", when: "qt_show" });
-param.bool("qt_bg", false, { label: "แรเงา Quarter ของวันบนกราฟ", group: "QT · Chain/QT · Quarterly Theory" });
 param.number("qt_side_m", 1.2, { min: 0.1, max: 5, step: 0.1, label: "QT: กรอบแคบ ถ้า ≤ (x ค่าเฉลี่ยกรอบ 16 ช่วงก่อน)", group: "QT · Chain/QT · Quarterly Theory" });
 param.number("qt_er_a", 0.3, { min: 0.05, max: 0.9, step: 0.05, label: "QT ER: Q1 ต่ำกว่านี้ = ไซด์เวย์ (A)", group: "QT · Chain/QT · Quarterly Theory", row: "qer" });
 param.number("qt_er_t", 0.5, { min: 0.1, max: 1, step: 0.05, label: "Q1 วิ่งแรง (D) ต้อง ER ≥", group: "QT · Chain/QT · Quarterly Theory", row: "qer" });
@@ -166,6 +166,8 @@ input("close", ohlcv.close);
 input("x_open", ohlcv.open, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Open" });
 input("x_high", ohlcv.high, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: High" });
 input("x_low", ohlcv.low, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Low" });
+input("e_high", ohlcv.high, { symbol: "@smt2_sym", missing: "nan", description: "SMT 2: High" });
+input("e_low", ohlcv.low, { symbol: "@smt2_sym", missing: "nan", description: "SMT 2: Low" });
 input("x_close", ohlcv.close, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Close" });
 // แท่ง H1 จริงย้อนหลัง 5000 แท่ง (~7-8 เดือน) → H1 · H4 · D มีเลเวลครบตั้งแต่เปิดกราฟ (ใช้ 1 slot · รวมตัวอินดี้ = 2 slots)
 input("g1h", candles.cells, { interval: "1h", bars: 5000, max_cells: 5010, chart_interval_below: "1h", description: "แท่ง H1 ย้อนหลัง" });
@@ -1043,6 +1045,16 @@ let bT = new Ring(RING);
 let xO = new Ring(RING);
 let xH = new Ring(RING);
 let xL = new Ring(RING);
+let eH = new Ring(RING);   // SMT 2 (EUR/USD หรือ DXY กลับด้าน)
+let eL = new Ring(RING);
+let smt2Mode: i32 = 0;     // 0 ปิด · 1 ทางเดียวกัน · 2 สวนทาง
+let pEH: f64 = NaN;
+let pEL: f64 = NaN;
+// Sweep ต้องลึก SW_MIN..SW_MAX ATR (ตัดไส้แค่แตะเส้น / ทะลุลึกจนเป็นการเปลี่ยนเทรนด์)
+const SW_MIN: f64 = 0.05;
+const SW_MAX: f64 = 2.0;
+// ADR: ระยะวิ่งของวันถึง ADR_LIM ของค่าเฉลี่ย 5 วัน → จุดเข้าตามทิศที่วิ่งมาแล้ว = จาง
+const ADR_LIM: f64 = 0.9;
 let xC = new Ring(RING);
 
 // TF ใหญ่: 1 ตัวต่อ TF (รับแท่งจริงจาก candles stream · ไม่มีข้อมูล → รวมจากแท่งกราฟ)
@@ -1061,7 +1073,7 @@ let aCA: Agg = A4H;     // แท่งเทียน TF A (PO3 · FVG)
 let aCB: Agg = A1H;     // แท่งเทียน TF B (FVG)
 let obLd1 = false;
 let obLd2 = false;
-const stSync = new StaticArray<bool>(3);
+const stSync = new StaticArray<bool>(4);
 let nowT: f64 = NaN;    // เวลาปัจจุบันโดยประมาณ (แท่ง 1 นาทีที่กำลังเดิน)
 let lastClosedBar = false;
 let inSess = true;
@@ -1183,22 +1195,22 @@ let smtUBar: i32 = -100000;
 let smtDBar: i32 = -100000;
 
 // SMT ของ TF ใหญ่ (0 = TF กราฟ เรียลไทม์ · 1 = HTF 1 · 2 = HTF 2)
-const stGl = new StaticArray<f64>(3);
-const stGlt = new StaticArray<f64>(3);
-const stXl = new StaticArray<f64>(3);
-const stGh = new StaticArray<f64>(3);
-const stGht = new StaticArray<f64>(3);
-const stXh = new StaticArray<f64>(3);
-const stUb = new StaticArray<i32>(3);
-const stDb = new StaticArray<i32>(3);
-const stRgl = new StaticArray<f64>(3);
-const stRglt = new StaticArray<f64>(3);
-const stRxl = new StaticArray<f64>(3);
-const stRgh = new StaticArray<f64>(3);
-const stRght = new StaticArray<f64>(3);
-const stRxh = new StaticArray<f64>(3);
-const stLU = new StaticArray<bool>(3);   // ผล SMT เรียลไทม์ ▲ ของแท่งนี้
-const stLD = new StaticArray<bool>(3);
+const stGl = new StaticArray<f64>(4);
+const stGlt = new StaticArray<f64>(4);
+const stXl = new StaticArray<f64>(4);
+const stGh = new StaticArray<f64>(4);
+const stGht = new StaticArray<f64>(4);
+const stXh = new StaticArray<f64>(4);
+const stUb = new StaticArray<i32>(4);
+const stDb = new StaticArray<i32>(4);
+const stRgl = new StaticArray<f64>(4);
+const stRglt = new StaticArray<f64>(4);
+const stRxl = new StaticArray<f64>(4);
+const stRgh = new StaticArray<f64>(4);
+const stRght = new StaticArray<f64>(4);
+const stRxh = new StaticArray<f64>(4);
+const stLU = new StaticArray<bool>(4);   // ผล SMT เรียลไทม์ ▲ ของแท่งนี้
+const stLD = new StaticArray<bool>(4);
 
 // ───────── Engine ─────────
 let ss: i32 = 0;        // 0 ว่าง · 1 รอ Sweep · 2 รอ MSS · 3 รอ FVG · 31 MSS ยืนยัน · 41 มาร์กจุดเข้า
@@ -1637,7 +1649,9 @@ function qtText(c: QtC, sideLim: f64, bias: i32, wantTx: bool, rP: f64, rIdx: i3
       }
       if (qtCmp && q4 == 1) sb_text(" · Q4 กลับตัว");
       else if (qtCmp && q4 == 2) sb_text(xQ4 ? " · Q4 ต่อ" : " · Q4 วิ่งจริง");
-      else if (qtCmp) {}
+      else if (qtCmp) {
+        if (eff != 0 && !fail && !isNaN(tOp) && c.q <= dQ) { sb_text(eff == -1 ? " · SELL เหนือ TO " : " · BUY ใต้ TO "); sbPrice(tOp); }
+      }
       else if (q4 == 1) {
         sb_text(" · Q4 คาดกลับตัว (แตะ ");
         sbPrice(ktP);
@@ -1856,6 +1870,7 @@ function sbWhy(w: i32): void {
   else if (w == 6) sb_text("Q1 เดือน (สัปดาห์แรก)");
   else if (w == 7) sb_text("AMDX: Q1 Asia (สะสม)");
   else if (w == 8) sb_text("AMDX: สวนทิศ QT");
+  else if (w == 9) sb_text("ADR หมด (วิ่งครบระยะเฉลี่ยวัน)");
 }
 function sbPhase(p: i32): void {
   if (p == 0) sb_text("Q1 สะสม");
@@ -2334,8 +2349,10 @@ function elText(i: i32): void {
     if (!first) sb_text(" · ");
     sb_text("SMT");
     if (hasBit(elSmt[i], 0)) { sb_text(" "); sbTfCode(chartCode()); }
+    if (hasBit(elSmt[i], 3)) sb_text(" M30");
     if (hasBit(elSmt[i], 1)) { sb_text(" "); sbTfCode(tf1Code); }
     if (hasBit(elSmt[i], 2)) { sb_text(" "); sbTfCode(tf2Code); }
+    if (hasBit(elSmt[i], 4)) sb_text(smt2Mode == 2 ? " DXY" : " EU");
   }
 }
 function elDraw(i: i32): void {
@@ -2997,6 +3014,21 @@ function pspAt(off: i32): bool {
   return false;
 }
 
+// ADR: วันนี้วิ่งครบ ADR_LIM ของค่าเฉลี่ย 5 วันแล้ว และจุดเข้าไปทางเดียวกับที่วิ่งมา → จาง
+function adrOut(d: i32, c: f64): bool {
+  if (!A1D.on || isNaN(dayHi) || isNaN(dayLo)) return false;
+  let sm: f64 = 0.0;
+  let n: i32 = 0;
+  for (let k: i32 = 0; k < 5; k++) {
+    const r = A1D.H.ago(k) - A1D.L.ago(k);
+    if (!isNaN(r)) { sm += r; n++; }
+  }
+  if (n < 3) return false;
+  const adr = sm / f64(n);
+  if (dayHi - dayLo < ADR_LIM * adr) return false;
+  const up = c > (dayHi + dayLo) * 0.5;
+  return d == 1 ? up : !up;
+}
 // ════════════════════════════════════════════════════════════════
 // SMT ของ TF ใหญ่ (แท่ง TF ใหญ่ที่ปิดแล้วเท่านั้น = ไม่ repaint)
 // ════════════════════════════════════════════════════════════════
@@ -3103,6 +3135,7 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
   if (useSMT) {
     smtTF(1, aT1, h1On);
     smtTF(2, aT2, h2On);
+    smtTF(3, aM30, tf1Code != 30 && tf2Code != 30);
   }
   // ── Sweep ของ TF ใหญ่ (M15 / M30 / HTF 1 / HTF 2) → เส้นบนกราฟเล็ก
   if (showHSw && inDraw) {
@@ -3332,6 +3365,7 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     if (cdOk) ckm |= 1 << CK_CD;
     if (chB) ckm |= 1 << CK_CH;
     if (chSm) ckm |= 1 << CK_CHS;
+    if (qtWhy == 0 && adrOut(dir, c)) qtWhy = 9;
     if (isNaN(ep)) {
       skipCode = 2; skipDir = dir;
       ss = 0;
@@ -3449,6 +3483,8 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
   const spl = pivotLo(bL, sLen, sLen);
   const xVal = xL.lowest(2 * sLen + 1, 0);
   const xPk = xH.highest(2 * sLen + 1, 0);
+  const ePk = smt2Mode != 0 ? eH.highest(2 * sLen + 1, 0) : NaN;
+  const eVal = smt2Mode != 0 ? eL.lowest(2 * sLen + 1, 0) : NaN;
   const eqT = Math.max(EQ_TOL * atr, mint);
   if (!isNaN(sph)) {
     let isEq = false;
@@ -3460,6 +3496,12 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
       smtDBar = bi;
       if (showSMT && inDraw) smtMark(pHT, pGH, bT.ago(sLen), sph, 0, false, f64(chSec), false);
     }
+    // SMT 2 (EUR/USD · DXY กลับด้าน)
+    if (useSMT && smt2Mode != 0 && !isNaN(pGH) && !isNaN(pEH) && !isNaN(ePk) && sph > pGH && ePk < pEH) {
+      smtDBar = bi;
+      if (showSMT && inDraw) smtMark(pHT, pGH, bT.ago(sLen), sph, 4, false, f64(chSec), false);
+    }
+    pEH = ePk;
     pGH = sph;
     stRgh[0] = NaN;
     stRxh[0] = NaN;
@@ -3476,6 +3518,11 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
       smtUBar = bi;
       if (showSMT && inDraw) smtMark(pGT, pGL, bT.ago(sLen), spl, 0, true, f64(chSec), false);
     }
+    if (useSMT && smt2Mode != 0 && !isNaN(pGL) && !isNaN(pEL) && !isNaN(eVal) && spl < pGL && eVal > pEL) {
+      smtUBar = bi;
+      if (showSMT && inDraw) smtMark(pGT, pGL, bT.ago(sLen), spl, 4, true, f64(chSec), false);
+    }
+    pEL = eVal;
     pGL = spl;
     stRgl[0] = NaN;
     stRxl[0] = NaN;
@@ -3545,8 +3592,8 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     lqDTag = hitPDH ? 5 : hitAH ? 6 : dTag == 4 ? 7 : 8;
   }
   // Sweep นับเฉพาะในโซน HTF และตรงทิศ · ระดับ MSS = high/low สุดของขาที่ส่งราคาไป sweep
-  const bullSw = ss == 1 && dir == 1 && !isNaN(uSwP) && l <= zP + zoneSw * zAtr;
-  const bearSw = ss == 1 && dir == -1 && !isNaN(dSwP) && h >= zP - zoneSw * zAtr;
+  const bullSw = ss == 1 && dir == 1 && !isNaN(uSwP) && l <= zP + zoneSw * zAtr && uSwP - l >= SW_MIN * atr && uSwP - l <= SW_MAX * atr;
+  const bearSw = ss == 1 && dir == -1 && !isNaN(dSwP) && h >= zP - zoneSw * zAtr && h - dSwP >= SW_MIN * atr && h - dSwP <= SW_MAX * atr;
   if (bullSw || bearSw) {
     const swT = bullSw ? uSwT : dSwT;
     const swP = bullSw ? uSwP : dSwP;
@@ -4299,8 +4346,9 @@ function drawDash(t: f64, c: f64): void {
     const cS0 = bi - smtUBar <= liqAge && smtUBar >= smtDBar ? 1 : bi - smtDBar <= liqAge ? -1 : bi - smtUBar <= liqAge ? 1 : 0;
     sbTfCode(chartCode());
     sb_text(cS0 == 1 ? " ▲" : cS0 == -1 ? " ▼" : stLU[0] ? " ▲?" : stLD[0] ? " ▼?" : " ·");
-    for (let s: i32 = 1; s <= 2; s++) {
-      const a = s == 1 ? aT1 : aT2;
+    for (let s: i32 = 3; s >= 1; s--) {
+      const a = s == 3 ? aM30 : s == 1 ? aT1 : aT2;
+      if (s == 3 && (tf1Code == 30 || tf2Code == 30)) continue;
       if ((s == 1 && !h1On) || (s == 2 && !h2On) || a.code * 60 <= chSec) continue;
       const v = smtAct(s, a);
       sb_text("  ");
@@ -4607,7 +4655,6 @@ function onStart(): void {
   cdKLiq = multiHas(ckm, 3);
   cdQSs = pb_cd_q_ss();
   showCD = pb_show_cd();
-  cdAll = pb_cd_all();
   obOn = pb_ob_on();
   obWick = i32(p_ob_create()) == i32(pc_ob_create_wick_to_wick);
   obDrawHW = i32(p_ob_draw_h()) == i32(pc_ob_draw_h_wick);
@@ -4636,7 +4683,6 @@ function onStart(): void {
   qtDays = i32(p_qt_days());
   const vpos = i32(p_qt_pos());
   qtPos = vpos == i32(pc_qt_pos_dashboard) ? 2 : vpos > 0 ? 1 : 0;
-  qtBg = pb_qt_bg();
   qtSideM = p_qt_side_m();
   qtErA = p_qt_er_a();
   qtErT = p_qt_er_t();
@@ -4704,6 +4750,8 @@ function onStart(): void {
   obBars = pb_ob_bars();
   dashCompact = pb_dash_compact();
   statDays = i32(p_stat_days());
+  const v2s = p_smt2();
+  smt2Mode = v2s == pc_smt2_same ? 1 : v2s == pc_smt2_inverse ? 2 : 0;
   reqFvg = pb_req_fvg();
   mint = Math.pow(10.0, -f64(pDec));
   // TF ใหญ่ 1 ตัวต่อ TF (คำนวณทุกอย่างไว้ก่อน · บทบาทผูกตอนรู้ TF กราฟ)
@@ -4717,7 +4765,7 @@ function onStart(): void {
   setAggFlags(A1H);
   setAggFlags(A4H);
   setAggFlags(A1D);
-  for (let s: i32 = 0; s < 3; s++) {
+  for (let s: i32 = 0; s < 4; s++) {
     stGl[s] = NaN; stGlt[s] = NaN; stXl[s] = NaN; stGh[s] = NaN; stGht[s] = NaN; stXh[s] = NaN;
     stUb[s] = -100000; stDb[s] = -100000;
     stRgl[s] = NaN; stRglt[s] = NaN; stRxl[s] = NaN; stRgh[s] = NaN; stRght[s] = NaN; stRxh[s] = NaN;
@@ -5021,6 +5069,8 @@ function onBar(): void {
   xO.push(xo0);
   xH.push(xh0);
   xL.push(xl0);
+  if (smt2Mode == 2) { eH.push(-in_e_low()); eL.push(-in_e_high()); }
+  else { eH.push(in_e_high()); eL.push(in_e_low()); }
   xC.push(xc0);
   lastT = t;
 
