@@ -45,3 +45,4 @@
 | MSNR × SMC + OB WEEK v3 — DEV (ไฟล์สำรองสำหรับแก้) | [openmarket/msnr-ob-week/msnr-ob-week-dev.ts](openmarket/msnr-ob-week/msnr-ob-week-dev.ts) | สำเนาเดียวกับ MAIN (2026-11-29) |
 | MSNR × SMC + OB WEEK v2 (เวอร์ชันเก่า · มี Alert) | [openmarket/msnr-ob-week/old/msnr-ob-week-v2.ts](openmarket/msnr-ob-week/old/msnr-ob-week-v2.ts) | ใช้เมื่อต้องการ Alert บน cloud (v3 ตั้ง Alert ไม่ได้) · [รายละเอียด](openmarket/msnr-ob-week/old/README-v2.md) |
 | MSNR × SMC + OB WEEK v1 (เวอร์ชันแรก) | [openmarket/msnr-ob-week/old/msnr-ob-week-v1.ts](openmarket/msnr-ob-week/old/msnr-ob-week-v1.ts) | เก็บไว้อ้างอิง |
+| ⭐ **HTF-sweep-CDIS (OpenMarket · v3)** | [openmarket/HTF-sweep-CDIS/](openmarket/HTF-sweep-CDIS/README.md) | พอร์ตตัว TradingView ที่อัปเดต v3: MSNR × SMC + OB DAY · Sweep + MSS (มี Alert) |
