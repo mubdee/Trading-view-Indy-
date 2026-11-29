@@ -1,6 +1,7 @@
 // ════════════════════════════════════════════════════════════════
 // Sweep + MSS — MAIN · MTF: เปิดกราฟเล็ก (เช่น M5) ตรวจจับโครงสร้างบน M30 · H1 · H4 (Pine Script v6)
-// ⭐ ไฟล์หลัก (v6 2026-11-20) · ไฟล์สำรองสำหรับแก้: indicators/sweep-mss/sweep-mss-dev.pine
+// v3 (2026-11-29): อัปเดตเทคนิคเดียวกับ OpenMarket v3 (Sweep ต้องลึก 0.05–2 ATR)
+// ⭐ ไฟล์หลัก (v6 2026-11-20) · ไฟล์สำรองสำหรับแก้: tradingview/sweep-mss/sweep-mss-dev.pine
 // Sweep = ไส้เลย swing แล้วปิดกลับ (คำนวณบนแท่งของ TF ใหญ่แต่ละตัว)
 // MSS   = แท่ง TF ใหญ่ปิดด้วยเนื้อทะลุ high/low ต้นขาที่ส่งไป sweep · ไส้ทะลุแล้วปิดกลับ = แค่ sweep (รอต่อ)
 // v6: เส้น/ป้ายวางตรงไส้จริงบนกราฟเล็ก · รวมเส้นที่ซ้อนกันระหว่าง TF เป็นป้ายเดียว (เช่น "MSS H4 · M30") · ป้ายแบบกล่อง · Dashboard สถานะล่าสุด + เวลา
@@ -47,6 +48,7 @@ f_tfStr(string tf) =>
 // Sweep = ไส้เลย swing แล้วปิดกลับ · MSS = แท่งปิดด้วยเนื้อทะลุ high/low ต้นขาที่ส่งไป sweep
 // ไส้ทะลุระดับ MSS แล้วปิดกลับ = แค่ sweep ระดับ MSS (รอต่อ) · ทำ Low/High ใหม่เลยไส้ sweep = ยกเลิก
 f_eng(int len, int age, int gp, int win) =>
+    float a14 = ta.atr(14)   // v3: ใช้กรองความลึก Sweep
     var array<float> hP = array.new<float>()
     var array<int>   hT = array.new<int>()
     var array<int>   hB = array.new<int>()
@@ -146,7 +148,8 @@ f_eng(int len, int age, int gp, int win) =>
                 lT.remove(i)
                 lB.remove(i)
             else if low < p
-                if close > p and bar_index - lB.get(i) >= gp and (na(uSwP) or p < uSwP)
+                // v3: ไส้ต้องเลย swing 0.05–2 ATR (ตัดไส้แค่แตะ / ทะลุลึกจนเปลี่ยนเทรนด์)
+                if close > p and bar_index - lB.get(i) >= gp and p - low >= 0.05 * a14 and p - low <= 2.0 * a14 and (na(uSwP) or p < uSwP)
                     uSwP := p
                     uSwT := lT.get(i)
                 lP.remove(i)
@@ -160,7 +163,7 @@ f_eng(int len, int age, int gp, int win) =>
                 hT.remove(i)
                 hB.remove(i)
             else if high > p
-                if close < p and bar_index - hB.get(i) >= gp and (na(dSwP) or p > dSwP)
+                if close < p and bar_index - hB.get(i) >= gp and high - p >= 0.05 * a14 and high - p <= 2.0 * a14 and (na(dSwP) or p > dSwP)
                     dSwP := p
                     dSwT := hT.get(i)
                 hP.remove(i)

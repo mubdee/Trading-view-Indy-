@@ -1,7 +1,8 @@
 // ════════════════════════════════════════════════════════════════
 // SFP Pro X — MAIN v2 · Sweep + MSS + OB / Demand-Supply Confluence  (Pine Script v6)
+// v3 (2026-11-29): อัปเดตเทคนิคเดียวกับ OpenMarket v3 (Sweep ต้องลึก 0.05–2 ATR)
 // ⭐ ไฟล์หลัก (บันทึก 2026-11-20 · SBR/RBS = body แท่ง swing ที่ระดับ MSS · รวม FVG แท่ง MSS + แตะ POI ก่อนถึง Fib · Key Level = MSNR ซ้อนโซน TF ใหญ่)
-// แก้/ทดลองเงื่อนไขใหม่ที่ไฟล์สำรอง indicators/sfp/sfp-pro-sweep-mss.pine แล้วค่อยคัดลอกมาทับเมื่อสั่ง
+// แก้/ทดลองเงื่อนไขใหม่ที่ไฟล์สำรอง tradingview/sfp/sfp-pro-sweep-mss.pine แล้วค่อยคัดลอกมาทับเมื่อสั่ง
 // Sweep liquidity → MSS → เข้าที่ OB / Demand-Supply ที่ผ่านตัวกรอง + ซ้อนกับ MSNR A/V, SBR/RBS, QM
 // คัดโซนด้วย Fib ของขา sweep → ยอดขา MSS (ค่าเริ่มต้น 0.618 · ยอดขาเลื่อนตาม high/low ใหม่จนกว่าจะเข้า Entry)
 // ค่าเริ่มต้น (2026-11-19 ชุดล่าสุด): real-time · Swing 5/2 · อายุ swing 25 · เว้นแท่ง 2 · Swing MSS 3/1 · SL Zone (หน่วย Price) · TP Key liquidity ก่อน · ไม่บังคับ LTF FVG · แสดง 2 setup/ฝั่ง · เก็บที่จบแล้ว 30 · ตัวอักษร tiny
@@ -9,7 +10,7 @@
 // SBR / RBS = body ของแท่ง swing ที่เป็นระดับ MSS (swing ที่ถูก MSS ทุบ) (แก้ 2026-11-20 · 2026-11-19 ใช้ body ของแท่ง Sweep)
 // ระดับ MSS = low/high สุดขั้วระหว่างแท่ง liquidity ที่ถูก sweep กับแท่ง sweep (แก้ 2026-11-19 · แบบเดิมเลือกได้ใน Input)
 // รอ MSS: แท่งหลัง Sweep ห้ามมีไส้เลยปลายไส้แท่ง Sweep (เลย = ยกเลิก · แก้ 2026-11-19)
-// ดูคำอธิบาย: indicators/sfp/README.md
+// ดูคำอธิบาย: tradingview/sfp/README.md
 // เงื่อนไข Sweep: แท่ง sweep ต้องเว้นห่างจากแท่ง swing อย่างน้อย 2 แท่ง (ค่าเริ่มต้น · ปรับได้)
 // แท่ง MSS ต้องสร้าง FVG: แท่งก่อน MSS กับแท่งถัดไปต้องมีช่องว่างคั่น (แก้ 2026-11-20 · ไม่มี FVG = ยกเลิก)
 // SBR / RBS เปลี่ยนเป็น body แท่ง swing ที่ระดับ MSS (แก้ 2026-11-20)
@@ -42,8 +43,8 @@ asiaSess  = input.session("0000-0700", "Asia session", group = grpL)
 
 grpS = "2) Sweep"
 rejMode  = input.string("Close", "แท่ง Sweep ต้องปิดกลับด้วย", options = ["Close", "Body"], group = grpS, tooltip = "Close = ราคาปิดกลับเข้ามาในระดับ\nBody = ทั้ง open และ close ต้องอยู่ในระดับ")
-sweepMin = input.float(0.0, "ลึกอย่างน้อย (x ATR)", minval = 0, step = 0.05, group = grpS)
-sweepMax = input.float(0.0, "ลึกไม่เกิน (x ATR) · 0 = ปิด", minval = 0, step = 0.1, group = grpS, tooltip = "ไส้ลึกเกินไปมักเป็น breakout จริง ไม่ใช่ SFP")
+sweepMin = input.float(0.05, "ลึกอย่างน้อย (x ATR)", minval = 0, step = 0.05, group = grpS)
+sweepMax = input.float(2.0, "ลึกไม่เกิน (x ATR) · 0 = ปิด", minval = 0, step = 0.1, group = grpS, tooltip = "ไส้ลึกเกินไปมักเป็น breakout จริง ไม่ใช่ SFP")
 noWickX  = input.bool(true, "ยกเลิกถ้าแท่งหลัง Sweep มีไส้เลยแท่ง Sweep (ก่อน MSS)", group = grpS, tooltip = "ระหว่างรอ MSS ถ้ามีแท่งไหนไส้เลยปลายไส้แท่ง Sweep (Bear: high สูงกว่า · Bull: low ต่ำกว่า) = ยกเลิก setup\nถ้าแท่งนั้นกวาด liquidity อื่นด้วย จะกลายเป็น SFP ตัวใหม่แทน")
 sweepGap = input.int(2, "เว้นแท่งระหว่าง swing กับแท่ง Sweep อย่างน้อย", minval = 0, maxval = 20, group = grpS, tooltip = "แท่ง sweep ต้องห่างจากแท่ง swing ที่ถูกกวาดอย่างน้อยกี่แท่ง (นับแท่งที่อยู่ตรงกลาง)\n1 = ต้องมีอย่างน้อย 1 แท่งคั่น · แท่งที่ติดกับ swing กวาดไส้ = ไม่นับเป็น sweep\n0 = ปิด\nใช้กับ Swing, EQH/EQL, Asia H/L (PDH/PDL · PWH/PWL · HTF ไม่เช็ค)")
 
