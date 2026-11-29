@@ -1,7 +1,8 @@
 // ════════════════════════════════════════════════════════════════
 // MSNR × SMC + OB — MAIN · MSNR × SMC (MAIN 2026-11-24) + โซน MTF Supply & Demand / Orderblocks (Pine Script v6)
-// ⭐ ไฟล์หลัก (2026-11-26) · ไฟล์สำรองสำหรับแก้: indicators/msnr-smc-ob/msnr-smc-ob-dev.pine
-// ที่มา: indicators/msnr-smc/main/msnr-smc-main.pine (ไม่แก้ Engine เดิม) + indicators/mtf-sd-ob/main/mtf-sd-ob-main.pine (ต่อท้ายไฟล์เป็น MODULE)
+// v3 (2026-11-29): อัปเดตเทคนิคเดียวกับ OpenMarket v3 (เส้น MSNR ตรงแท่งจริง · Sweep สะอาด/ลึก 0.05–2 ATR · OB/FVG สด · SMT ที่จุด Sweep · CE 50% · ADR / Storyline H1+H4)
+// ⭐ ไฟล์หลัก (2026-11-26) · ไฟล์สำรองสำหรับแก้: tradingview/msnr-smc-ob/msnr-smc-ob-dev.pine
+// ที่มา: tradingview/msnr-smc/main/msnr-smc-main.pine (ไม่แก้ Engine เดิม) + tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (ต่อท้ายไฟล์เป็น MODULE)
 //   · โซน OB 3 แท่ง (TF ชาร์ต + Timeframe 2) · ไม่มีขอบกล่อง · เส้น 50% · Fresh / Mitigated / ลบเมื่อทะลุ
 //   · กรอง: 2 แท่งก่อนหน้าห้ามทำไส้เกินแท่ง OB · แท่ง OB สีอะไรก็ได้ (ติ๊กได้)
 //   · คำนวณเฉพาะช่วง 'คำนวณย้อนหลัง' เหมือน Engine (FAST) · Settings หมวด 'OB · …' อยู่ท้ายสุด
@@ -207,6 +208,16 @@ bool  bullOCL = close[1] > open[1] and close > open and gapSz >= math.max(gapA *
 
 // ───────── Key liquidity: PDH/PDL · Asia H/L ─────────
 [pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+// v3: ADR 5 วัน (วันที่ปิดแล้ว) + High/Low ของวันนี้
+float adr5 = request.security(syminfo.tickerid, "D", ta.sma(high - low, 5)[1], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+var float dHi = na
+var float dLo = na
+if ta.change(time("D")) != 0
+    dHi := high
+    dLo := low
+else
+    dHi := math.max(nz(dHi, high), high)
+    dLo := math.min(nz(dLo, low), low)
 bool inAsia = not na(time(timeframe.period, asiaSess, "Asia/Bangkok"))
 bool inKz   = not na(time(timeframe.period, kzLon, "Asia/Bangkok")) or not na(time(timeframe.period, kzNy, "Asia/Bangkok"))
 var float aH   = na
@@ -233,6 +244,8 @@ var float pXL = na
 var float pGH = na
 var int   pHT = na
 var float pXH = na
+var int   smtUT = na
+var int   smtDT = na
 var int   smtUBar = -1000
 var int   smtDBar = -1000
 
@@ -375,10 +388,31 @@ f_keepB(label x) =>
     if hB.size() > 40
         label.delete(hB.shift())
 
+// v3: ลบ Sweep / SMT / MSS ที่ผ่านไปแล้ว (เก่ากว่า 8 ชม.) → เหลือเฉพาะที่ใช้วิเคราะห์ Setup ตอนนี้
+f_prune() =>
+    int lim = time - 8 * 3600000
+    while hL.size() > 0 and math.max(line.get_x1(hL.first()), line.get_x2(hL.first())) < lim
+        line.delete(hL.shift())
+    while hB.size() > 0 and label.get_x(hB.first()) < lim
+        label.delete(hB.shift())
+
 f_col(string base, int kind) =>
     base == "QM" ? colQM : base == "OCL" ? colOCL : kind == 1 ? colS : colR
 
+f_exactT(int t, int ms, bool lo, float p) =>
+    int   r = t
+    float e = syminfo.mintick / 2
+    for j = 0 to 499
+        int tj = time[j]
+        if na(tj) or tj < t
+            break
+        if tj < t + ms and (lo ? low[j] <= p + e : high[j] >= p - e)
+            r := tj
+    r
+
 f_add(array<Lvl> arr, float p, int t0, int kind, string tag, int src, string tfs, int cap) =>
+    // v3: เลเวล TF ใหญ่เริ่มเส้นที่แท่งจริงบนกราฟเล็กที่ทำราคานั้น
+    int t1 = src > 0 and tag != "OCL" ? f_exactT(t0, timeframe.in_seconds(src == 2 ? tf2 : tf1) * 1000, kind == 1, p) : t0
     bool  merged = false
     float mt     = math.max(atr * mrgA, syminfo.mintick)
     for l in arr
@@ -392,9 +426,9 @@ f_add(array<Lvl> arr, float p, int t0, int kind, string tag, int src, string tfs
             break
     if not merged
         color c  = f_col(tag, kind)
-        line  ln = line.new(f_barAt(t0), p, bar_index + offs, p, color=c, width=lw)
+        line  ln = line.new(f_barAt(t1), p, bar_index + offs, p, color=c, width=lw)
         label lb = label.new(bar_index + 2, p, "", style=label.style_label_lower_left, color=cNone, textcolor=c, size=txtSz)
-        arr.push(Lvl.new(p, t0, bar_index, kind, tag, tag, src, tfs, true, -1, ln, lb))
+        arr.push(Lvl.new(p, t1, bar_index, kind, tag, tag, src, tfs, true, -1, ln, lb))
         if arr.size() > cap
             Lvl o = arr.shift()
             o.ln.delete()
@@ -607,16 +641,6 @@ f_sweepMark(int t, float p, string txt, bool up, color col) =>
             smW.shift()
 
 // หาแท่งบนกราฟที่ทำ High/Low จริงภายในแท่ง TF ใหญ่ (เปิดที่เวลา t ยาว ms) → คืนเวลาแท่งนั้น
-f_exactT(int t, int ms, bool lo, float p) =>
-    int   r = t
-    float e = syminfo.mintick / 2
-    for j = 0 to 499
-        int tj = time[j]
-        if na(tj) or tj < t
-            break
-        if tj < t + ms and (lo ? low[j] <= p + e : high[j] >= p - e)
-            r := tj
-    r
 
 // ป้าย Sweep TF ใหญ่: ถ้ามีป้าย Sweep / SMT ที่ไส้เดียวกันอยู่แล้ว → ใส่ "Sweep H4" ไว้หน้าป้ายเดิม (ไม่ซ้อน)
 f_hswMark(int t, float p, string nm, bool up, int win) =>
@@ -931,6 +955,7 @@ if barstate.isconfirmed and inCalc
                 else if r == 0
                     f_touch(l)
 
+    f_prune()
     int sty = story2 != 0 ? story2 : story1
 
     // ── จัดการไม้ / Limit
@@ -1034,16 +1059,38 @@ if barstate.isconfirmed and inCalc
             legX := dir == 1 ? math.max(legX, high[j]) : math.min(legX, low[j])
         float eq = (swWk + legX) / 2
         [ep, et, ov] = f_entry(dir, swWk, mBody, zP, eq)
+        // v3: จุดเข้าอยู่ฝั่ง Premium (ไกลจุด Sweep) → ใช้ CE 50% ของขา MSS แทน
+        if not na(ep) and (dir == 1 ? ep > eq : ep < eq)
+            ep := eq
+            et := "CE 50%"
+            ov := math.abs(eq - zP) <= math.max(atr * confA, syminfo.mintick)
         bool  inPD  = not na(ep) and (dir == 1 ? ep <= eq : ep >= eq)
         bool  dOk   = mDisp >= dispAtr * atr
-        bool  fOk   = reqFvg or (dir == 1 ? low > high[2] : high < low[2])
+        // v3: FVG ในขา MSS ที่ยังไม่ถูกเติม (รวม FVG ของแท่ง MSS)
+        bool  fOk   = reqFvg
+        float ext   = dir == 1 ? 1e10 : -1e10
+        for j = 0 to math.min(bar_index - swBar, 300)
+            if fOk
+                break
+            float g2 = dir == 1 ? high[j + 2] : low[j + 2]
+            float g0 = dir == 1 ? low[j] : high[j]
+            if not na(g2) and (dir == 1 ? g0 > g2 and ext > g2 : g0 < g2 and ext < g2)
+                fOk := true
+            ext := dir == 1 ? math.min(ext, low[j]) : math.max(ext, high[j])
         // PO3: Buy ใต้ Open ของแท่ง TF A (H4) ปัจจุบัน / Sell เหนือ Open
         float oA    = cAO.size() > 0 ? cAO.get(cAO.size() - 1) : na
         bool  po3   = not na(ep) and not na(oA) and (dir == 1 ? ep < oA : ep > oA)
         int   sc    = (swKey ? 1 : 0) + (dOk ? 1 : 0) + (fOk ? 1 : 0) + (ov ? 1 : 0) + (inPD ? 1 : 0) + (kzHit ? 1 : 0) + (smtHit ? 1 : 0) + (po3 ? 1 : 0)
         ckTxt := (swKey ? "✓" : "✗") + "Key " + (dOk ? "✓" : "✗") + "Disp " + (fOk ? "✓" : "✗") + "FVG " + (ov ? "✓" : "✗") + "HTF " + (inPD ? "✓" : "✗") + "PD " + (kzHit ? "✓" : "✗") + "KZ " + (smtHit ? "✓" : "✗") + "SMT " + (po3 ? "✓" : "✗") + "PO3"
         tSc := sc
-        if na(ep) or sc < minScore
+        // v3: ADR หมด / Storyline H1+H4 ไม่ตรง → ข้าม
+        bool dUp  = close > (dHi + dLo) / 2
+        bool adrX = not na(adr5) and not na(dHi) and dHi - dLo >= 0.9 * adr5 and (dir == 1 ? dUp : not dUp)
+        bool styX = needStory and story1 != 0 and story2 != 0 and (story1 != dir or story2 != dir)
+        if not na(ep) and sc >= minScore and (adrX or styX)
+            skip := (dir == 1 ? "▲ " : "▼ ") + "ข้าม · " + (adrX ? "ADR หมด" : "Storyline H1/H4 ไม่ตรงกัน")
+            ss   := 0
+        else if na(ep) or sc < minScore
             skip := (dir == 1 ? "▲ " : "▼ ") + "ข้าม · Score " + str.tostring(sc) + "/8" + (na(ep) ? " · ไม่มีเลเวลใน Discount/Premium" : "")
             ss   := 0
         else
@@ -1150,6 +1197,7 @@ if barstate.isconfirmed and inCalc
         // SMT แบบ swing: ทองทำ High ที่สูงกว่า แต่เงินทำ High ที่ต่ำกว่า = Bearish SMT
         if useSMT and not na(pGH) and not na(pXH) and not na(xPk) and sph > pGH and xPk < pXH
             smtDBar := bar_index
+            smtDT   := time[sLen]
             if showSMT
                 f_smtMark(pHT, pGH, time[sLen], sph, f_tfTxt(timeframe.period), false, chSec * 1000, false)
         pGH := sph
@@ -1178,6 +1226,7 @@ if barstate.isconfirmed and inCalc
         // SMT แบบ swing: ทองทำ Low ที่ต่ำกว่า แต่เงินทำ Low ที่สูงกว่า = Bullish SMT
         if useSMT and not na(pGL) and not na(pXL) and not na(xVal) and spl < pGL and xVal > pXL
             smtUBar := bar_index
+            smtUT   := time[sLen]
             if showSMT
                 f_smtMark(pGT, pGL, time[sLen], spl, f_tfTxt(timeframe.period), true, chSec * 1000, false)
         pGL := spl
@@ -1264,8 +1313,9 @@ if barstate.isconfirmed and inCalc
             dSwT := time[20]
 
     // Sweep นับเฉพาะในโซน HTF และตรงทิศ · ระดับ MSS = high/low สุดของขาที่ส่งราคาไป sweep
-    bool bullSw = ss == 1 and dir == 1 and not na(uSwP) and low <= zP + zoneSw * atr
-    bool bearSw = ss == 1 and dir == -1 and not na(dSwP) and high >= zP - zoneSw * atr
+    // v3: ไส้ต้องเลยเลเวล 0.05–2 ATR
+    bool bullSw = ss == 1 and dir == 1 and not na(uSwP) and low <= zP + zoneSw * atr and uSwP - low >= 0.05 * atr and uSwP - low <= 2.0 * atr
+    bool bearSw = ss == 1 and dir == -1 and not na(dSwP) and high >= zP - zoneSw * atr and high - dSwP >= 0.05 * atr and high - dSwP <= 2.0 * atr
     if bullSw or bearSw
         int   swT = bullSw ? uSwT : dSwT
         float swP = bullSw ? uSwP : dSwP
@@ -1298,7 +1348,10 @@ if barstate.isconfirmed and inCalc
             int  dd    = bullSw ? 1 : -1
             bool htfSm = f_smtAct(st1, smtU1, smtTf1) == dd or f_smtAct(st2, smtU2, smtTf2) == dd or f_smtAct(st3, smtU3, smtTf3) == dd or f_smtAct(st4, smtU4, smtTf4) == dd
             htfSm := htfSm or f_smtNow(st1, smtU1, smtTf1) == dd or f_smtNow(st2, smtU2, smtTf2) == dd or f_smtNow(st3, smtU3, smtTf3) == dd or f_smtNow(st4, smtU4, smtTf4) == dd
-            smtHit := swSmt or htfSm or (bullSw ? bar_index - smtUBar <= liqAge : bar_index - smtDBar <= liqAge)
+            // v3: SMT TF กราฟต้องอยู่ที่ swing ที่ถูก Sweep (หรือหลังจากนั้น)
+            int  swRef = bullSw ? uSwT : dSwT
+            bool smNear = bullSw ? (bar_index - smtUBar <= liqAge and (na(swRef) or nz(smtUT) >= swRef - chSec * 1000)) : (bar_index - smtDBar <= liqAge and (na(swRef) or nz(smtDT) >= swRef - chSec * 1000))
+            smtHit := swSmt or htfSm or smNear
             if bullSw and hitPDL
                 usedPDL := pdl
             if bullSw and hitAL
@@ -1526,7 +1579,7 @@ if barstate.islast
         table.cell(dash, 1, 8, ss >= 4 and not na(lotV) ? str.tostring(lotV, "#.##") + " lot · เสี่ยง $" + str.tostring(riskUsd, "#.##") + " · SL " + str.tostring(math.abs(enP - slP) / ptSize, "#") + " pts" : "—", text_color=fg, text_size=size.tiny, text_halign=text.align_right)
 
 // ════════════════════════════════════════════════════════════════
-// ███ MODULE: MTF Supply & Demand / Orderblocks (จาก indicators/mtf-sd-ob) ███
+// ███ MODULE: MTF Supply & Demand / Orderblocks (จาก tradingview/mtf-sd-ob) ███
 // ทำงานแยกจาก Engine MSNR × SMC (ไม่กระทบ Setup / Score / Stats) · ชื่อตัวแปรขึ้นต้น ob*
 // ════════════════════════════════════════════════════════════════
 string OBG1 = "OB · การวาด & ป้าย"
