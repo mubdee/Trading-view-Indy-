@@ -2370,30 +2370,32 @@ const ssLn = mkLines(ID_SS_LN, N_SS);
 const ssLb = mkLabels(ID_SS_LB, N_SS);
 const ssLive = new StaticArray<bool>(N_SS);
 let ssHead: i32 = 0;
-// SSMT: ทองหลุด High/Low ของ Quarter ก่อน แต่เงินไม่หลุด → เส้นประที่ระดับนั้น + ป้าย (ครั้งแรกของแต่ละ Quarter)
+// SSMT: แสดงเฉพาะของ Quarter ปัจจุบัน (ระดับละ 1 เส้น) · ขึ้น Quarter ใหม่ = ลบ
+const ssQ = new StaticArray<f64>(3);
 function ssmtDraw(c: QtC, k: i32, qLen: f64, t: f64): void {
+  const key = Math.floor((t + nyOff + 21600.0) / qLen);
+  if (key != ssQ[k]) {
+    ssQ[k] = key;
+    ssLast[k] = NaN;
+    if (ssLive[k]) { ssLn[k].delete(); ssLb[k].delete(); ssLive[k] = false; }
+  }
   const s = ssmtOf(c);
-  if (s == 0) return;
-  const key = Math.floor((t + nyOff + 21600.0) / qLen) * 10.0 + f64(s + 1);
-  if (key == ssLast[k]) return;
-  ssLast[k] = key;
+  if (s == 0 || f64(s) == ssLast[k]) return;
+  ssLast[k] = f64(s);
   const q = c.q;
   const lv = s == 1 ? (q > 0 ? c.ql[q - 1] : c.pL) : (q > 0 ? c.qh[q - 1] : c.pH);
   if (isNaN(lv)) return;
-  const i = ssHead;
-  ssHead = (ssHead + 1) % N_SS;
-  if (ssLive[i]) { ssLn[i].delete(); ssLb[i].delete(); }
-  const t1 = t - qLen;
-  const h = ssLn[i];
-  h.set(t1, lv, t, lv).color(cSMT).width(lw);
+  if (ssLive[k]) { ssLn[k].delete(); ssLb[k].delete(); }
+  const h = ssLn[k];
+  h.set(key * qLen - nyOff - 21600.0, lv, t, lv).color(cSMT).width(lw);
   lnStyle(h, 2);
   sb_clear();
   sb_text("SSMT ");
   sb_text(k == 0 ? "วัน" : k == 1 ? "90m" : "Micro");
   sb_text(s == 1 ? " ▲" : " ▼");
   sbFit();
-  ssLb[i].set(t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
-  ssLive[i] = true;
+  ssLb[k].set(t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
+  ssLive[k] = true;
 }
 function evLineDel(id: i32): void {
   if (id >= 0 && evLnLive[id]) {
@@ -3242,10 +3244,10 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     smtTF(3, aM30, tf1Code != 30 && tf2Code != 30);
   }
   // ── SSMT บนกราฟ (Quarter วัน · 90m · Micro)
-  if (useSMT && showSMT && inHsWin) {
+  if (useSMT && showSMT && inRecent) {
     if (qtDayOk) ssmtDraw(qcD, 0, 21600.0, t);
     if (qt90Ok) ssmtDraw(qcS, 1, 5400.0, t);
-    if (qtUOk && inRecent) ssmtDraw(qcU, 2, 1350.0, t);
+    if (qtUOk) ssmtDraw(qcU, 2, 1350.0, t);
   }
   // ── Sweep ของ TF ใหญ่ (M15 / M30 / HTF 1 / HTF 2) → เส้นบนกราฟเล็ก
   if (showHSw && inDraw) {
@@ -4899,7 +4901,7 @@ function onStart(): void {
   setAggFlags(A1H);
   setAggFlags(A4H);
   setAggFlags(A1D);
-  for (let s: i32 = 0; s < 3; s++) ssLast[s] = NaN;
+  for (let s: i32 = 0; s < 3; s++) { ssLast[s] = NaN; ssQ[s] = NaN; }
   for (let s: i32 = 0; s < 4; s++) {
     stGl[s] = NaN; stGlt[s] = NaN; stXl[s] = NaN; stGh[s] = NaN; stGht[s] = NaN; stXh[s] = NaN;
     stUb[s] = -100000; stDb[s] = -100000;
