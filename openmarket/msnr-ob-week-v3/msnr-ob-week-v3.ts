@@ -1082,6 +1082,8 @@ let obBars = true;
 
 let bi: i32 = -1;       // bar index ของกราฟ
 let isLastBar = false;
+let inHsWin = false;   // SMT TF ใหญ่วาดย้อนหลัง HS_DAYS วัน
+const HS_DAYS: f64 = 30.0;
 let inDraw = false;     // อยู่ในช่วง 'วาดย้อนหลัง'
 let inQtWin = false;    // อยู่ในช่วง 'แถบ Quarter: ย้อนหลัง'
 let lastT: f64 = NaN;
@@ -2187,6 +2189,10 @@ const ID_SM_LN: i32 = 1302;
 const ID_SM_LB: i32 = 1308;
 const ID_OBB: i32 = 1310;
 const N_OBB: i32 = 40;
+// SMT ของ TF ใหญ่ (M30 · H1 · H4): ring แยก ไม่ถูกลบตาม 8 ชม. · วาดย้อนหลัง HS_DAYS วัน
+const ID_HS_LN: i32 = 1350;
+const ID_HS_LB: i32 = 1410;
+const N_HS: i32 = 60;
 
 function mkLines(first: i32, n: i32): LineHandle[] { const o: LineHandle[] = []; for (let i: i32 = 0; i < n; i++) o.push(draw.line(first + i)); return o; }
 function mkLabels(first: i32, n: i32): LabelHandle[] { const o: LabelHandle[] = []; for (let i: i32 = 0; i < n; i++) o.push(draw.label(first + i)); return o; }
@@ -2287,6 +2293,44 @@ function evLine(x1: f64, y1: f64, x2: f64, y2: f64, col: i32, st: i32): i32 {
   lnStyle(h, st);
   evLnLive[id] = true;
   return id;
+}
+const hsLn = mkLines(ID_HS_LN, N_HS);
+const hsLb = mkLabels(ID_HS_LB, N_HS);
+const hsLive = new StaticArray<bool>(N_HS);
+const hsT = new StaticArray<f64>(N_HS);
+const hsP = new StaticArray<f64>(N_HS);
+const hsB = new StaticArray<i32>(N_HS);
+const hsUp = new StaticArray<bool>(N_HS);
+let hsHead: i32 = 0;
+function hsText(i: i32): void {
+  sb_clear();
+  sb_text("SMT");
+  if (hasBit(hsB[i], 3)) sb_text(" M30");
+  if (hasBit(hsB[i], 1)) { sb_text(" "); sbTfCode(tf1Code); }
+  if (hasBit(hsB[i], 2)) { sb_text(" "); sbTfCode(tf2Code); }
+  sbFit();
+}
+function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
+  const tl = Math.max(atr * 0.3, mint);
+  for (let k: i32 = 1; k <= 6; k++) {
+    const i = (hsHead - k + N_HS * 2) % N_HS;
+    if (hsLive[i] && hsUp[i] == up && Math.abs(hsT[i] - t2) <= 3600.0 && Math.abs(hsP[i] - p2) <= tl) {
+      hsB[i] = hsB[i] | (1 << s);
+      hsText(i);
+      hsLb[i].text(str_tag_sb);
+      return;
+    }
+  }
+  const i = hsHead;
+  hsHead = (hsHead + 1) % N_HS;
+  if (hsLive[i]) { hsLn[i].delete(); hsLb[i].delete(); }
+  hsT[i] = t2; hsP[i] = p2; hsB[i] = 1 << s; hsUp[i] = up;
+  const h = hsLn[i];
+  h.set(t1, p1, t2, p2).color(cSMT).width(lw);
+  lnStyle(h, 1);
+  hsText(i);
+  hsLb[i].set(t2, p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
+  hsLive[i] = true;
 }
 function evLineDel(id: i32): void {
   if (id >= 0 && evLnLive[id]) {
@@ -3039,7 +3083,7 @@ function smtTF(s: i32, a: Agg, roleOn: bool): void {
     const tL = exactT(a.sGlt, ms, true, a.sGl);
     if (!first && a.smtBullNew) {
       stUb[s] = bi;
-      if (showSMT && inDraw && !isNaN(stGl[s])) smtMark(stGlt[s], stGl[s], tL, a.sGl, s, true, ms, true);
+      if (showSMT && inHsWin && !isNaN(stGl[s])) hsMark(stGlt[s], stGl[s], tL, a.sGl, s, true);
     }
     stGl[s] = a.sGl;
     stGlt[s] = tL;
@@ -3051,7 +3095,7 @@ function smtTF(s: i32, a: Agg, roleOn: bool): void {
     const tH = exactT(a.sGht, ms, false, a.sGh);
     if (!first && a.smtBearNew) {
       stDb[s] = bi;
-      if (showSMT && inDraw && !isNaN(stGh[s])) smtMark(stGht[s], stGh[s], tH, a.sGh, s, false, ms, true);
+      if (showSMT && inHsWin && !isNaN(stGh[s])) hsMark(stGht[s], stGh[s], tH, a.sGh, s, false);
     }
     stGh[s] = a.sGh;
     stGht[s] = tH;
@@ -5076,6 +5120,7 @@ function onBar(): void {
   }
   const rem = f64(bar.count() - 1 - bi) * iv;
   inDraw = rem <= f64(daysDraw) * 86400.0;
+  inHsWin = rem <= HS_DAYS * 86400.0;
   inQtWin = rem <= f64(qtDays) * 86400.0;
 
   // แท่งล่าสุดที่ปิดแล้วจริง (ถึงช่วงพักตลาด 17:00 NY / เสาร์-อาทิตย์) → คำนวณ Engine ได้เหมือนแท่งปิด
