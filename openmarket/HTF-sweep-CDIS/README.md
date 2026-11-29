@@ -1,7 +1,7 @@
 # HTF-sweep-CDIS — OpenMarket (wrun)
 
 พอร์ตจากอินดี้ TradingView ที่อัปเดตเทคนิค v3 (เส้น MSNR ตรงแท่งจริง · Sweep สะอาด/ลึก 0.05–2 ATR · OB/FVG สด · SMT ที่จุด Sweep · ADR / TDO / Storyline H1+H4)
-ไม่แตะไฟล์ OpenMarket เดิมใน `openmarket/msnr-ob-week/`
+ไม่แตะไฟล์ OpenMarket เดิมใน `openmarket/msnr-ob-qt-super/`
 
 วิธีใช้: OpenMarket → New indicator → Blank → วางโค้ดทั้งไฟล์ `main/…-main.ts` → Run · ไฟล์ `…-dev.ts` = สำรองสำหรับแก้
 

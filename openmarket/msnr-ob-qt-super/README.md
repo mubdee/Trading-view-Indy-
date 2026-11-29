@@ -1,8 +1,8 @@
-# MSNR × SMC + OB WEEK v3 — OpenMarket
+# MSNR&OB&QT Super .MD — OpenMarket (MSNR × SMC + OB WEEK v3)
 
-ไฟล์หลัก `main/msnr-ob-week-main.ts` · ไฟล์สำรอง `msnr-ob-week-dev.ts` · เวอร์ชันเก่า (v1, v2 มี Alert) อยู่ใน `old/` · เงื่อนไขเข้าออเดอร์เหมือน v2 / DAY ทุกข้อ
+ไฟล์หลัก `main/msnr-ob-qt-super-main.ts` · ไฟล์สำรอง `msnr-ob-qt-super-dev.ts` · เวอร์ชันเก่า (v1, v2 มี Alert) อยู่ใน `old/` · เงื่อนไขเข้าออเดอร์เหมือน v2 / DAY ทุกข้อ
 
-วิธีใช้: OpenMarket → New indicator → Blank → วางโค้ดทั้งไฟล์ `main/msnr-ob-week-main.ts` → Run
+วิธีใช้: OpenMarket → New indicator → Blank → วางโค้ดทั้งไฟล์ `main/msnr-ob-qt-super-main.ts` → Run
 
 ## ที่เปลี่ยนจาก v2
 - ดึงแท่ง H1 จริงย้อนหลัง 5000 แท่ง → H1 / H4 / D มีเลเวล · Storyline · OB TF ใหญ่ครบตั้งแต่เปิดกราฟ (M15/M30 ยังรวมจากแท่งกราฟ)
