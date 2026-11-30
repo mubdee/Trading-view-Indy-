@@ -2446,12 +2446,30 @@ const cdLvA = new StaticArray<f64>(N_CD);
 const cdDirA = new StaticArray<i32>(N_CD);
 const cdBarA = new StaticArray<i32>(N_CD);
 const cdT0A = new StaticArray<f64>(N_CD);
-// เส้น CISD ที่ยังไม่ถูกใช้ ยืดไปทางขวาถึงแท่งล่าสุด
+const cdQA = new StaticArray<bool>(N_CD);
+const cdObA = new StaticArray<i32>(N_CD);
+const cdFvA = new StaticArray<i32>(N_CD);
+const cdLvIA = new StaticArray<i32>(N_CD);
+const cdLvGA = new StaticArray<i32>(N_CD);
+const cdLqA = new StaticArray<i32>(N_CD);
+// เส้น CISD ที่ยังไม่ถูกใช้ ยืดไปทางขวาถึงแท่งล่าสุด (ลบแล้ววาดใหม่ · handle ต้อง delete ก่อน set)
 function cdExtend(xR: f64): void {
+  if (!showCD) return;
   for (let i: i32 = 0; i < N_CD; i++) {
     if (!cdLive[i] || isNaN(cdT0A[i])) continue;
-    cdLn[i].set(cdT0A[i], cdLvA[i], xR, cdLvA[i]);
-    cdLb[i].set(xR, cdLvA[i]);
+    const col = cdQA[i] ? cCD : alpha(cCD, 0.8);
+    const h = cdLn[i];
+    h.delete();
+    h.set(cdT0A[i], cdLvA[i], xR, cdLvA[i]).color(col).width(lw);
+    lnStyle(h, cdQA[i] ? 0 : 1);
+    sb_clear();
+    sb_text(cdQA[i] ? "qCISD" : "tCISD");
+    if (cdKeyAny(cdObA[i], cdFvA[i], cdLvIA[i], cdLqA[i])) { sb_text(" · "); sbCdKey(cdObA[i], cdFvA[i], cdLvIA[i], cdLvGA[i], cdLqA[i]); }
+    sbFit();
+    const lb = cdLb[i];
+    lb.delete();
+    lb.set(xR, cdLvA[i]).text(str_tag_sb);
+    lb.color(col).size(txtSz).align(ALIGN_LEFT).valign(VALIGN_MIDDLE);
   }
 }
 // CISD ที่ราคากลับมาแตะเลเวลแล้ว (ใช้แล้ว) → ลบ · เหลือเฉพาะโซนปัจจุบัน / ยังไม่ถูกใช้
@@ -3264,6 +3282,12 @@ function cdDraw(e: CisdEv): void {
   cdLive[id] = true;
   cdLvA[id] = e.lv;
   cdT0A[id] = e.t0;
+  cdQA[id] = e.q;
+  cdObA[id] = e.kOb;
+  cdFvA[id] = e.kFv;
+  cdLvIA[id] = e.kLvI;
+  cdLvGA[id] = e.kLvG;
+  cdLqA[id] = e.kLq;
   cdDirA[id] = e == cdU ? 1 : -1;
   cdBarA[id] = bi;
   e.drawn = true;
