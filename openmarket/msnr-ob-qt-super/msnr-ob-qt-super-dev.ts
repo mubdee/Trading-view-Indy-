@@ -178,6 +178,7 @@ input("x_low", ohlcv.low, { symbol: "@smt_sym", missing: "nan", description: "�
 input("x_close", ohlcv.close, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Close" });
 // แท่ง H1 จริงย้อนหลัง 5000 แท่ง (~7-8 เดือน) → H1 · H4 · D มีเลเวลครบตั้งแต่เปิดกราฟ (ใช้ 1 slot · รวมตัวอินดี้ = 2 slots)
 input("g1h", candles.cells, { interval: "1h", bars: 5000, max_cells: 5010, chart_interval_below: "1h", description: "แท่ง H1 ย้อนหลัง" });
+input("g1d", candles.cells, { interval: "1d", bars: 300, max_cells: 310, chart_interval_below: "1w", description: "แท่ง D ย้อนหลัง (สร้าง Weekly CRT)" });
 
 // ───────── Outputs · alerts ─────────
 output("storyline", none, overlay, { description: "Storyline: 1 ขึ้น · -1 ลง · 0 ไม่มี" });
@@ -1130,7 +1131,7 @@ let A1H = new Agg();
 let A4H = new Agg();
 let A1D = new Agg();
 let A1W = new Agg();    // Weekly (CRT อย่างเดียว)
-let wkFedT: f64 = NaN;  // เวลาแท่ง H1 stream ล่าสุดที่ป้อน Weekly
+let wkFedT: f64 = NaN;  // เวลาแท่ง D stream ล่าสุดที่ป้อน Weekly
 let styWick = true;
 let styBos = false;
 let crtOn = true;
@@ -5250,8 +5251,6 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
     const gv = in_g1h_view();
     // ความกว้างต่อแท่งอ่านจากขนาดข้อมูลจริง (offset · o · h · l · c · ...)
     const sd = gv.length / gn;
-    // Weekly เคยรวมจากแท่งกราฟ → เริ่มใหม่จากแท่ง H1 จริง
-    if (isNaN(wkFedT) && !isNaN(A1W.key)) { A1W = new Agg(); A1W.setup(604800.0, 10080); A1W.sh = 345600.0; }
     for (let j: i32 = 0; j < gn && sd >= 5; j++) {
       const b0 = j * sd;
       const tc = t + gv[b0] / 1000.0;
@@ -5265,15 +5264,29 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
       const i = i32(k % f64(XR_N));
       if (xrK[i] == k) { xh = xrH[i]; xl = xrL[i]; }
       A1H.pushClosed(tc, go, gh, gl, gc, xh, xl);
-      nyS.update(tc);
-      const off = f64(nyS.offsetSec());
-      // Weekly: สร้างจากแท่ง H1 จริงทั้งชุด (กราฟเล็กโหลดย้อนหลังไม่ถึง 2 สัปดาห์)
-      if (isNaN(wkFedT) || tc > wkFedT) { A1W.feed(tc, off, go, gh, gl, gc, NaN, NaN); wkFedT = tc; }
       // ย้อนหลังก่อนแท่งแรกของกราฟ → สร้างแท่ง H4 / D จากแท่ง H1 จริง
       if (!seeded && tc < t) {
+        nyS.update(tc);
+        const off = f64(nyS.offsetSec());
         A4H.feed(tc, off, go, gh, gl, gc, NaN, NaN);
         A1D.feed(tc, off, go, gh, gl, gc, NaN, NaN);
       }
+    }
+  }
+  // Weekly: สร้างจากแท่ง D จริง (กราฟเล็กโหลดย้อนหลังไม่ถึง 2 สัปดาห์) · ใช้เวลากลางแท่ง D จัดสัปดาห์
+  const dn = in_g1d_cells();
+  if (dn > 0) {
+    const dv = in_g1d_view();
+    const dd = dv.length / dn;
+    if (isNaN(wkFedT) && !isNaN(A1W.key)) { A1W = new Agg(); A1W.setup(604800.0, 10080); A1W.sh = 345600.0; }
+    for (let j: i32 = 0; j < dn && dd >= 5; j++) {
+      const b0 = j * dd;
+      const tc = t + dv[b0] / 1000.0;
+      if (!isNaN(wkFedT) && tc <= wkFedT) continue;
+      const tm = tc + 43200.0;
+      nyS.update(tm);
+      A1W.feed(tm, f64(nyS.offsetSec()), dv[b0 + 1], dv[b0 + 2], dv[b0 + 3], dv[b0 + 4], NaN, NaN);
+      wkFedT = tc;
     }
   }
   seeded = true;
