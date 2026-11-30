@@ -1130,6 +1130,7 @@ let A1H = new Agg();
 let A4H = new Agg();
 let A1D = new Agg();
 let A1W = new Agg();    // Weekly (CRT อย่างเดียว)
+let wkFedT: f64 = NaN;  // เวลาแท่ง H1 stream ล่าสุดที่ป้อน Weekly
 let styWick = true;
 let styBos = false;
 let crtOn = true;
@@ -5249,6 +5250,8 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
     const gv = in_g1h_view();
     // ความกว้างต่อแท่งอ่านจากขนาดข้อมูลจริง (offset · o · h · l · c · ...)
     const sd = gv.length / gn;
+    // Weekly เคยรวมจากแท่งกราฟ → เริ่มใหม่จากแท่ง H1 จริง
+    if (isNaN(wkFedT) && !isNaN(A1W.key)) { A1W = new Agg(); A1W.setup(604800.0, 10080); A1W.sh = 345600.0; }
     for (let j: i32 = 0; j < gn && sd >= 5; j++) {
       const b0 = j * sd;
       const tc = t + gv[b0] / 1000.0;
@@ -5262,13 +5265,14 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
       const i = i32(k % f64(XR_N));
       if (xrK[i] == k) { xh = xrH[i]; xl = xrL[i]; }
       A1H.pushClosed(tc, go, gh, gl, gc, xh, xl);
+      nyS.update(tc);
+      const off = f64(nyS.offsetSec());
+      // Weekly: สร้างจากแท่ง H1 จริงทั้งชุด (กราฟเล็กโหลดย้อนหลังไม่ถึง 2 สัปดาห์)
+      if (isNaN(wkFedT) || tc > wkFedT) { A1W.feed(tc, off, go, gh, gl, gc, NaN, NaN); wkFedT = tc; }
       // ย้อนหลังก่อนแท่งแรกของกราฟ → สร้างแท่ง H4 / D จากแท่ง H1 จริง
       if (!seeded && tc < t) {
-        nyS.update(tc);
-        const off = f64(nyS.offsetSec());
         A4H.feed(tc, off, go, gh, gl, gc, NaN, NaN);
         A1D.feed(tc, off, go, gh, gl, gc, NaN, NaN);
-        A1W.feed(tc, off, go, gh, gl, gc, NaN, NaN);
       }
     }
   }
@@ -5278,7 +5282,7 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
   A1H.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A4H.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A1D.feed(t, nyOff, o, h, l, c, xh0, xl0);
-  A1W.feed(t, nyOff, o, h, l, c, xh0, xl0);
+  if (isNaN(wkFedT)) A1W.feed(t, nyOff, o, h, l, c, xh0, xl0);   // ไม่มี stream H1 → ใช้แท่งกราฟ
   A1H.formTick(t, o, h, l, c);
 }
 
