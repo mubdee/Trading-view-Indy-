@@ -1172,78 +1172,59 @@ f_htfAll(int L, int R, float gk, float tA, float mA, int cap, bool gapOn, bool f
 [h2S, h2A, h2P, h2K, h2B, h2G, h2T, h2F, o2T, o2B, o2S, o2t, o2M, w4H, w4HT, w4WH, w4L, w4LT, w4WL, w4T, g2L, g2H, g2T] = request.security(syminfo.tickerid, tf2E, f_htfAll(pvLH, pvRH, gapA, tolA, mrgHA, 40, useGapH, useFlip, obMaxHAH, obDrawH == "Wick", obMaxH, obRemove == "Wick fully through", hswLen, hswAge, smtLenH), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 float mtH = math.max(nz(h1On ? h1A : h2A) * mrgHA, syminfo.mintick)
 
-// ── CRT (Candle Range Theory): แท่ง 2 กวาดฝั่งเดียวของแท่ง 1 แล้วปิดกลับเข้ากรอบ · คำนวณใน TF นั้น (แท่งที่ปิดแล้ว)
-f_crt(bool keyT) =>
-    var int   d  = 0
-    var float cH = na
-    var float cL = na
-    var float cX = na
-    var int   cT = na
-    var int   cE = na
-    var int   st = 0
-    if d != 0
-        float md = (cH + cL) / 2
-        if d == 1
-            if close < cX
-                d  := 0
-                st := -1
-            else if high >= cH
-                st := 2
-            else if st < 1 and high >= md
-                st := 1
-        else
-            if close > cX
-                d  := 0
-                st := -1
-            else if low <= cL
-                st := 2
-            else if st < 1 and low <= md
-                st := 1
-    int  hNy = hour(time, "America/New_York")
-    bool kOk = not keyT or not crtKey or hNy == 1 or hNy == 5 or hNy == 9
-    bool bu  = low < low[1] and high <= high[1] and close > low[1] and close < high[1]
-    bool be  = high > high[1] and low >= low[1] and close < high[1] and close > low[1]
-    if kOk and (bu or be)
-        d  := bu ? 1 : -1
-        cH := high[1]
-        cL := low[1]
-        cX := bu ? low : high
-        cT := time[1]
-        cE := time_close
-        st := 0
-    [d[1], cH[1], cL[1], cX[1], cT[1], cE[1], st[1]]
-
-// สถานะ 50% / เป้า ระหว่างแท่ง TF ใหญ่: High/Low บนกราฟตั้งแต่แท่ง 2 ปิด
-f_crtLive(int d, float cH, float cL, int cT, int cE, int st0) =>
-    var int   kT  = na
+// ── CRT (Candle Range Theory): แท่ง 2 กวาดฝั่งเดียวของแท่ง 1 แล้วปิดกลับเข้ากรอบ
+// ขอแค่ OHLC ของแท่ง TF ใหญ่ที่ปิดแล้ว 2 แท่งล่าสุด (โค้ดเล็ก) แล้วคำนวณสถานะบนกราฟ
+f_crtRun(float h1, float l1, float h2, float l2, float c1, int t1, int t2, bool keyT) =>
+    var int   d   = 0
+    var float cH  = na
+    var float cL  = na
+    var float cX  = na
+    var int   cT  = na
+    var int   st  = 0
+    var int   lt  = na
     var float mxH = na
     var float mnL = na
-    if cT != kT
-        kT  := cT
-        mxH := na
-        mnL := na
-    if not na(cE) and time >= cE
+    var int   ts  = na
+    if not na(t1) and t1 != lt and not na(h2)
+        lt := t1
+        if d != 0
+            if d == 1 ? c1 < cX : c1 > cX
+                d  := 0
+                st := -1
+        int  hNy = hour(t1, "America/New_York")
+        bool kOk = not keyT or not crtKey or hNy == 1 or hNy == 5 or hNy == 9
+        bool bu  = l1 < l2 and h1 <= h2 and c1 > l2 and c1 < h2
+        bool be  = h1 > h2 and l1 >= l2 and c1 < h2 and c1 > l2
+        if kOk and (bu or be)
+            d   := bu ? 1 : -1
+            cH  := h2
+            cL  := l2
+            cX  := bu ? l1 : h1
+            cT  := t2
+            st  := 0
+            mxH := na
+            mnL := na
+            ts  := time
+    if d != 0 and not na(ts) and time >= ts
         mxH := na(mxH) ? high : math.max(mxH, high)
         mnL := na(mnL) ? low : math.min(mnL, low)
-    int st = nz(st0)
-    if nz(d) != 0 and st >= 0 and not na(cH) and not na(cL)
         float md = (cH + cL) / 2
-        if d == 1 and not na(mxH)
+        if d == 1
             st := mxH >= cH ? 2 : (st < 1 and mxH >= md) ? 1 : st
-        else if d == -1 and not na(mnL)
+        else
             st := mnL <= cL ? 2 : (st < 1 and mnL <= md) ? 1 : st
-    st
+    [d, cH, cL, cX, cT, st]
 
-[crWd, crWh, crWl, crWx, crWt, crWe, crWs0] = request.security(syminfo.tickerid, "W", f_crt(false), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-[crDd, crDh, crDl, crDx, crDt, crDe, crDs0] = request.security(syminfo.tickerid, "D", f_crt(false), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-[cr4d, cr4h, cr4l, cr4x, cr4t, cr4e, cr4s0] = request.security(syminfo.tickerid, "240", f_crt(true), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-[cr1d, cr1h, cr1l, cr1x, cr1t, cr1e, cr1s0] = request.security(syminfo.tickerid, "60", f_crt(false), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-[cr3d, cr3h, cr3l, cr3x, cr3t, cr3e, cr3s0] = request.security(syminfo.tickerid, "30", f_crt(false), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-int crWs = f_crtLive(crWd, crWh, crWl, crWt, crWe, crWs0)
-int crDs = f_crtLive(crDd, crDh, crDl, crDt, crDe, crDs0)
-int cr4s = f_crtLive(cr4d, cr4h, cr4l, cr4t, cr4e, cr4s0)
-int cr1s = f_crtLive(cr1d, cr1h, cr1l, cr1t, cr1e, cr1s0)
-int cr3s = f_crtLive(cr3d, cr3h, cr3l, cr3t, cr3e, cr3s0)
+[wH1, wL1, wH2, wL2, wC1, wT1, wT2] = request.security(syminfo.tickerid, "W", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[dH1, dL1, dH2, dL2, dC1, dT1, dT2] = request.security(syminfo.tickerid, "D", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[fH1, fL1, fH2, fL2, fC1, fT1, fT2] = request.security(syminfo.tickerid, "240", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[gH1, gL1, gH2, gL2, gC1, gT1, gT2] = request.security(syminfo.tickerid, "60", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[mH1, mL1, mH2, mL2, mC1, mT1, mT2] = request.security(syminfo.tickerid, "30", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[crWd, crWh, crWl, crWx, crWt, crWs] = f_crtRun(wH1, wL1, wH2, wL2, wC1, wT1, wT2, false)
+[crDd, crDh, crDl, crDx, crDt, crDs] = f_crtRun(dH1, dL1, dH2, dL2, dC1, dT1, dT2, false)
+[cr4d, cr4h, cr4l, cr4x, cr4t, cr4s] = f_crtRun(fH1, fL1, fH2, fL2, fC1, fT1, fT2, true)
+[cr1d, cr1h, cr1l, cr1x, cr1t, cr1s] = f_crtRun(gH1, gL1, gH2, gL2, gC1, gT1, gT2, false)
+[cr3d, cr3h, cr3l, cr3x, cr3t, cr3s] = f_crtRun(mH1, mL1, mH2, mL2, mC1, mT1, mT2, false)
 // CRT ที่ยังไม่จบ (ยังไม่ถึงอีกฝั่ง · ยังไม่ล้ม)
 f_crLive(int d, int st) => crtOn and nz(d) != 0 and st != 2
 f_crDirTf(string tf) =>
