@@ -785,7 +785,9 @@ class Agg {
     if (this.fSmt) this.calcSmt();
   }
   // ทิศของ TF นี้: CRT ที่ยังทำงาน → ไม่มี → Storyline (Rejection / BOS)
-  sty(): i32 { return crtOn && this.crD != 0 ? this.crD : this.story; }
+  sty(): i32 { return crtOn && this.live() ? this.crD : this.story; }
+  // CRT ที่ยังไม่จบ (ยังไม่ถึงเป้าอีกฝั่ง · ยังไม่ล้ม)
+  live(): bool { return this.crD != 0 && this.crSt != 2; }
   crtStep(ct: f64, ch: f64, cl: f64, cc: f64): void {
     if (this.crD != 0) {
       const md = (this.crH + this.crL) * 0.5;
@@ -4932,11 +4934,12 @@ function drawDash(t: f64, c: f64): void {
       let first = true;
       for (let j: i32 = 0; j < 5; j++) {
         const code = j == 0 ? 10080 : j == 1 ? 1440 : j == 2 ? 240 : j == 3 ? 60 : 30;
-        if (code * 60 <= chSec) continue;
+        if (code * 60 <= chSec || !crtAgg(code).live()) continue;
         if (!first) sb_text(full ? " | " : " · ");
         first = false;
         sbCrt(crtAgg(code), code, full);
       }
+      if (first) sb_text("— ไม่มี CRT ที่ยังไม่จบ");
     }
     sbFit();
     if (pass == 0) str_v15_sb(); else str_t15_sb();
@@ -5331,9 +5334,9 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
   let sc: i32 = stySel == 1 ? tf1Code : tf2Code;
   styCrt = false;
   if (crtOn) {
-    if (crtW && A1W.crD != 0) { sg = A1W.crD; sc = 10080; }
-    else if (crtDy && chSec < 86400 && A1D.crD != 0) { sg = A1D.crD; sc = 1440; }
-    else if (crtH4 && chSec < 14400 && crtAgg(240).crD != 0) { sg = crtAgg(240).crD; sc = 240; }
+    if (crtW && A1W.live()) { sg = A1W.crD; sc = 10080; }
+    else if (crtDy && chSec < 86400 && A1D.live()) { sg = A1D.crD; sc = 1440; }
+    else if (crtH4 && chSec < 14400 && crtAgg(240).live()) { sg = crtAgg(240).crD; sc = 240; }
     styCrt = sg != 0;
   }
   if (sg == 0) sg = stySel == 1 ? (h1On ? aT1.sty() : 0) : (h2On ? aT2.sty() : 0);
