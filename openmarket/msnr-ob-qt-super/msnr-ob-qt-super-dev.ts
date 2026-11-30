@@ -3284,29 +3284,34 @@ function cdSet(e: CisdEv, lv: f64, t0: f64, t1: f64, q: bool): void {
 // CISD ยึดขา: swing (pivot ตาม Swing length) ก่อนจุดสุดของขา → เลเวล = ราคาเปิดแท่งแรกที่ปิดสวนทางนับจาก swing นั้น
 let lgLv: f64 = NaN;
 let lgT: f64 = NaN;
+let lgX: f64 = NaN;   // จุดสุดของขานับจาก swing
+let lgB: i32 = -1;    // bar index ของ swing
 function legAnchor(dn: bool): void {
   lgLv = NaN;
   lgT = NaN;
+  lgX = NaN;
+  lgB = -1;
   const L = imax(sLen, 1);
   const lim = imin(bH.cnt - L - 1, 120);
   let pk: i32 = -1;
-  for (let k: i32 = 1; k <= lim; k++) {
+  for (let k: i32 = L; k <= lim; k++) {
     const v = dn ? bH.ago(k) : bL.ago(k);
     if (isNaN(v)) break;
     let ok = true;
     for (let j: i32 = 1; j <= L && ok; j++) {
       const a = dn ? bH.ago(k - j) : bL.ago(k - j);
       const b = dn ? bH.ago(k + j) : bL.ago(k + j);
-      if (j <= k && (dn ? a > v : a < v)) ok = false;
+      if (dn ? a > v : a < v) ok = false;
       if (!isNaN(b) && (dn ? b > v : b < v)) ok = false;
     }
     if (ok) { pk = k; break; }
   }
   if (pk < 0) return;
+  for (let k: i32 = pk; k >= 0; k--) lgX = dn ? nmin(lgX, bL.ago(k)) : nmax(lgX, bH.ago(k));
   for (let k: i32 = pk; k >= 0; k--) {
     const o = bO.ago(k);
     const c = bC.ago(k);
-    if (dn ? c < o : c > o) { lgLv = o; lgT = bT.ago(pk); return; }
+    if (dn ? c < o : c > o) { lgLv = o; lgT = bT.ago(pk); lgB = bi - pk; return; }
   }
 }
 // ยืนยัน CISD + สร้างชุดแท่งสวนทาง (แท่งที่ปิดแล้ว)
@@ -3341,25 +3346,21 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
     cdDnN += 1;
     cdDnL = Math.min(cdDnL, l);
     cdUpN = 0;
-    // ตั้ง / ย้ายเลเวลเฉพาะตอนขาลงทำ Low ใหม่ (แท่งแดงตอนเด้งกลับไม่ย้ายเลเวล)
-    if (cdDnN >= cdMin && (isNaN(cdBuX) || cdDnL < cdBuX)) {
+    // เลเวลยึด swing ล่าสุดของขา (แท่งแดงตอนเด้งกลับในขาเดิม → swing เดิม → เลเวลไม่ย้าย)
+    if (cdDnN >= cdMin) {
       legAnchor(true);
-      cdBuR = isNaN(lgLv) ? cdDnO : fmax(lgLv, cdDnO);
-      cdBuRT = isNaN(lgLv) ? cdDnT : lgT;
-      if (isNaN(cdBuX)) cdBuB = cdDnI;
-      cdBuX = nmin(cdBuX, cdDnL);
+      if (!isNaN(lgLv) && lgLv > lgX) { cdBuR = lgLv; cdBuRT = lgT; cdBuX = lgX; cdBuB = lgB; }
+      else { cdBuR = cdDnO; cdBuRT = cdDnT; if (isNaN(cdBuX)) cdBuB = cdDnI; cdBuX = nmin(cdBuX, cdDnL); }
     }
   } else if (c > o) {
     if (cdUpN == 0) { cdUpO = o; cdUpT = t; cdUpH = h; cdUpI = bi; }
     cdUpN += 1;
     cdUpH = Math.max(cdUpH, h);
     cdDnN = 0;
-    if (cdUpN >= cdMin && (isNaN(cdBeX) || cdUpH > cdBeX)) {
+    if (cdUpN >= cdMin) {
       legAnchor(false);
-      cdBeR = isNaN(lgLv) ? cdUpO : fmin(lgLv, cdUpO);
-      cdBeRT = isNaN(lgLv) ? cdUpT : lgT;
-      if (isNaN(cdBeX)) cdBeB = cdUpI;
-      cdBeX = nmax(cdBeX, cdUpH);
+      if (!isNaN(lgLv) && lgLv < lgX) { cdBeR = lgLv; cdBeRT = lgT; cdBeX = lgX; cdBeB = lgB; }
+      else { cdBeR = cdUpO; cdBeRT = cdUpT; if (isNaN(cdBeX)) cdBeB = cdUpI; cdBeX = nmax(cdBeX, cdUpH); }
     }
   }
 }
