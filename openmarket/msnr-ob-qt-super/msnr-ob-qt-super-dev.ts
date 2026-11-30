@@ -49,6 +49,7 @@ param.bool("sty_wick", true, { label: "Storyline: swing ใช้ไส้ (ป�
 param.bool("sty_bos", false, { label: "Storyline: BOS ปิดทะลุ swing = เปลี่ยนทิศ", group: "Setup/Storyline · CRT", hint: "ปิด (ค่าเริ่ม) = เปลี่ยนทิศด้วย CRT / Rejection เท่านั้น" });
 param.bool("crt_on", true, { label: "CRT กำหนดทิศ (กวาด High/Low แท่งก่อน แล้วปิดกลับเข้ากรอบ)", group: "Setup/Storyline · CRT", hint: "ทิศของแต่ละ TF = CRT ล่าสุดที่ยังไม่ล้ม · ล้ม = ปิดเลยไส้ที่กวาด · ไม่มี CRT → ใช้ Rejection" });
 param.multi("crt_bias", ["W", "D", "H4"], ["W", "D", "H4"], { label: "ทิศหลัก (Storyline) จาก CRT ของ TF", group: "Setup/Storyline · CRT", when: "crt_on", hint: "ใช้ TF ใหญ่สุดที่มี CRT ทำงานอยู่ · ไม่มีเลย → ใช้ทิศ HTF 2" });
+param.bool("crt_h4_utc", true, { label: "CRT H4 ใช้แท่งตามชั่วโมง UTC (ตรงกับกราฟ OpenMarket)", group: "Setup/Storyline · CRT", when: "crt_on", hint: "ปิด = แท่ง H4 เริ่ม 18:00 NY แบบเดียวกับเลเวล H4" });
 param.bool("crt_lines", true, { label: "วาดกรอบ CRT ของทิศหลัก (High · 50% · Low)", group: "Setup/Storyline · CRT", when: "crt_on" });
 param.choice("entry_at", ["Nearest", "Deepest", "ใกล้ HTF ที่สุด"], "Nearest", { label: "เข้าที่เลเวล", group: "Entry/Entry (MSNR)", hint: "Nearest = เลเวลใกล้ราคาที่สุด | Deepest = ใกล้ไส้ sweep (RR ดีกว่า) | ใกล้ HTF ที่สุด = เลเวลที่ทับเส้น HTF" });
 param.number("conf_atr", 0.5, { min: 0, max: 3, step: 0.05, label: "ระยะที่นับว่าทับเส้น HTF (x ATR)", group: "Entry/Entry (MSNR)" });
@@ -631,6 +632,7 @@ class Agg {
   crT: f64 = NaN;     // เวลาเปิดแท่ง 1
   crSt: i32 = 0;      // 0 ทำงาน · 1 ถึง 50% · 2 ถึงเป้า · -1 ล้ม
   sh: f64 = 0.0;      // เลื่อนจุดเริ่มแท่ง (Weekly เริ่มอาทิตย์ 18:00 NY)
+  utc: bool = false;  // แท่งเริ่มตามชั่วโมง UTC (ตรงกับกราฟ OpenMarket)
   lv: LvPool = new LvPool();
   ob: ObPool = new ObPool();
   // Sweep ของ TF นี้ (ไส้ทะลุ swing แล้วปิดกลับ)
@@ -686,6 +688,7 @@ class Agg {
   // เวลาปิดของแท่ง TF นี้ที่กำลังเดิน (UTC วินาที)
   endTime(off: f64): f64 {
     if (this.streamMode) return this.ct + this.P;
+    if (this.utc) return (this.key + 1.0) * this.P;
     return (this.key + 1.0) * this.P + this.sh - 21600.0 - off;
   }
   beginBar(): void {
@@ -698,7 +701,7 @@ class Agg {
   // โหมดสำรอง (ไม่มีข้อมูล candles stream): รวมแท่งกราฟเป็นแท่ง TF นี้ · วันเทรดเริ่ม 18:00 NY
   feed(t: f64, off: f64, o: f64, h: f64, l: f64, c: f64, xh: f64, xl: f64): bool {
     if (!this.on || this.streamMode) return false;
-    const k = Math.floor((t + off + 21600.0 - this.sh) / this.P);
+    const k = this.utc ? Math.floor(t / this.P) : Math.floor((t + off + 21600.0 - this.sh) / this.P);
     if (k != this.key) {
       if (!isNaN(this.key)) {
         this.close(this.ct, this.co, this.ch, this.cl, this.cc, this.xch, this.xcl);
@@ -1130,6 +1133,8 @@ let A1H = new Agg();
 let A4H = new Agg();
 let A1D = new Agg();
 let A1W = new Agg();    // Weekly (CRT อย่างเดียว)
+let A4C = new Agg();    // H4 แบบ UTC (CRT อย่างเดียว · ตรงกับแท่ง H4 บนกราฟ OpenMarket)
+let crtH4Utc = true;
 let wkFedT: f64 = NaN;  // เวลาแท่ง H1 stream ล่าสุดที่ป้อน Weekly
 let styWick = true;
 let styBos = false;
@@ -4932,7 +4937,7 @@ function drawDash(t: f64, c: f64): void {
   out_dc15(styCrt ? dCol(styG) : 1.0);
 }
 function crtAgg(code: i32): Agg {
-  return code >= 10080 ? A1W : code >= 1440 ? A1D : code >= 240 ? A4H : code >= 60 ? A1H : A30;
+  return code >= 10080 ? A1W : code >= 1440 ? A1D : code >= 240 ? (crtH4Utc ? A4C : A4H) : code >= 60 ? A1H : A30;
 }
 function sbCrt(a: Agg, code: i32, full: bool): void {
   sbTfCode(code);
@@ -5090,6 +5095,7 @@ function onStart(): void {
   crtDy = multiHas(crm, 1);
   crtH4 = multiHas(crm, 2);
   crtLines = pb_crt_lines();
+  crtH4Utc = pb_crt_h4_utc();
   cCRT = fromPacked(p_col_crt());
   const hsm = i32(p_hsw_tfs());
   hsU1 = multiHas(hsm, 0);
@@ -5149,6 +5155,8 @@ function onStart(): void {
   A1H.setup(3600.0, 60);
   A4H.setup(14400.0, 240);
   A1D.setup(86400.0, 1440);
+  A4C.setup(14400.0, 240);
+  A4C.utc = true;
   A1W.setup(604800.0, 10080);
   A1W.sh = 345600.0;   // epoch = พฤหัส → เลื่อนให้แท่งเริ่มจันทร์ (= อาทิตย์ 18:00 NY)
   setAggFlags(A15);
@@ -5244,6 +5252,7 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
   A4H.beginBar();
   A1D.beginBar();
   A1W.beginBar();
+  A4C.beginBar();
   if (chSec < 3600) xrAdd(t, xh0, xl0);
   const gn = in_g1h_cells();
   if (gn > 0) {
@@ -5272,6 +5281,7 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
       // ย้อนหลังก่อนแท่งแรกของกราฟ → สร้างแท่ง H4 / D จากแท่ง H1 จริง
       if (!seeded && tc < t) {
         A4H.feed(tc, off, go, gh, gl, gc, NaN, NaN);
+        A4C.feed(tc, off, go, gh, gl, gc, NaN, NaN);
         A1D.feed(tc, off, go, gh, gl, gc, NaN, NaN);
       }
     }
@@ -5281,6 +5291,7 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
   A30.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A1H.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A4H.feed(t, nyOff, o, h, l, c, xh0, xl0);
+  A4C.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A1D.feed(t, nyOff, o, h, l, c, xh0, xl0);
   if (isNaN(wkFedT)) A1W.feed(t, nyOff, o, h, l, c, xh0, xl0);   // ไม่มี stream H1 → ใช้แท่งกราฟ
   A1H.formTick(t, o, h, l, c);
@@ -5314,7 +5325,7 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
   if (crtOn) {
     if (crtW && A1W.crD != 0) { sg = A1W.crD; sc = 10080; }
     else if (crtDy && chSec < 86400 && A1D.crD != 0) { sg = A1D.crD; sc = 1440; }
-    else if (crtH4 && chSec < 14400 && A4H.crD != 0) { sg = A4H.crD; sc = 240; }
+    else if (crtH4 && chSec < 14400 && crtAgg(240).crD != 0) { sg = crtAgg(240).crD; sc = 240; }
     styCrt = sg != 0;
   }
   if (sg == 0) sg = stySel == 1 ? (h1On ? aT1.sty() : 0) : (h2On ? aT2.sty() : 0);
