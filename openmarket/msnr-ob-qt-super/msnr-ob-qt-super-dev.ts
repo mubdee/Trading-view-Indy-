@@ -179,7 +179,6 @@ input("x_low", ohlcv.low, { symbol: "@smt_sym", missing: "nan", description: "�
 input("x_close", ohlcv.close, { symbol: "@smt_sym", missing: "nan", description: "สินทรัพย์เทียบ SMT: Close" });
 // แท่ง H1 จริงย้อนหลัง 5000 แท่ง (~7-8 เดือน) → H1 · H4 · D มีเลเวลครบตั้งแต่เปิดกราฟ (ใช้ 1 slot · รวมตัวอินดี้ = 2 slots)
 input("g1h", candles.cells, { interval: "1h", bars: 5000, max_cells: 5010, chart_interval_below: "1h", description: "แท่ง H1 ย้อนหลัง" });
-input("g1d", candles.cells, { interval: "1d", bars: 40, max_cells: 50, chart_interval_below: "1w", description: "แท่ง D ย้อนหลัง (W-CRT)" });
 
 // ───────── Outputs · alerts ─────────
 output("storyline", none, overlay, { description: "Storyline: 1 ขึ้น · -1 ลง · 0 ไม่มี" });
@@ -1165,7 +1164,6 @@ function wkIdx(k: f64): i32 {
 function wkAdd(tc: f64, off: f64, o: f64, h: f64, l: f64, c: f64): void {
   if (!wkInit) { for (let j: i32 = 0; j < WK_N; j++) wkK[j] = -1e18; wkInit = true; }
   const k = Math.floor((tc + off + 21600.0 - 345600.0) / 604800.0);
-  if (isNaN(k) || isNaN(h) || isNaN(l)) return;
   let i = wkIdx(k);
   if (i < 0) {
     i = 0;
@@ -5359,18 +5357,6 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
         A4C.feed(tc, off, go, gh, gl, gc, NaN, NaN);
         A1D.feed(tc, off, go, gh, gl, gc, NaN, NaN);
       }
-    }
-  }
-  // แท่ง D จริง → ตาราง Weekly (H1 stream ย้อนหลังได้ไม่ถึง 2 สัปดาห์) · ใช้เวลากลางแท่ง D จัดสัปดาห์
-  const dn = in_g1d_cells();
-  if (dn > 0) {
-    const dv = in_g1d_view();
-    const dd = dv.length / dn;
-    for (let j: i32 = 0; j < dn && dd >= 5; j++) {
-      const b0 = j * dd;
-      const tm = t + dv[b0] / 1000.0 + 43200.0;
-      nyS.update(tm);
-      wkAdd(tm, f64(nyS.offsetSec()), dv[b0 + 1], dv[b0 + 2], dv[b0 + 3], dv[b0 + 4]);
     }
   }
   seeded = true;
