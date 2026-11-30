@@ -131,6 +131,7 @@ param.int("txt_size", 9, { min: 6, max: 16, label: "ขนาดตัวอั�
 param.int("price_dec", 2, { min: 0, max: 6, label: "ทศนิยมราคา", group: "แสดงผล/บนกราฟ", row: "tx" });
 param.bool("lab_short", true, { label: "ป้ายแบบย่อ (Sw H4·M30 แทน Sweep H4 · Sweep M30)", group: "แสดงผล/บนกราฟ" });
 param.int("lab_keep", 4, { min: 0, max: 50, label: "ข้อความป้าย Sweep / SMT: แสดงเฉพาะล่าสุด (อัน) · 0 = ทั้งหมด", group: "แสดงผล/บนกราฟ", hint: "ป้ายเก่ากว่านี้เหลือแค่เส้น (ข้อความหาย) → ป้ายไม่ทับกัน" });
+param.bool("lab_mid", true, { label: "วางข้อความป้าย Sweep / SMT / SSMT ไว้กลางเส้น", group: "แสดงผล/บนกราฟ", hint: "ปิด = ไว้ที่ปลายเส้น (แท่ง Sweep) แบบเดิม" });
 param.bool("show_c", false, { label: "แสดงแท่งเทียน TF ใหญ่ทางขวา", group: "แสดงผล/แท่งเทียน TF ใหญ่" });
 param.choice("c_tf_a", ["H1", "H4", "D"], "H4", { label: "TF A", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "ca", when: "show_c" });
 param.int("c_na", 4, { min: 1, max: 12, label: "จำนวนแท่ง", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "ca", when: "show_c" });
@@ -973,6 +974,7 @@ let offs: i32 = 10;
 let txtSz: i32 = 9;
 let labShort = true;
 let labKeep: i32 = 4;
+let labMid = true;
 let pDec: i32 = 2;
 let showC = true;
 let cTfASel: i32 = 1;
@@ -2414,7 +2416,7 @@ function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
   h.set(t1, p1, t2, p2).color(cSMT).width(lw);
   lnStyle(h, 1);
   hsText(i);
-  hsLb[i].set(t2, p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
+  hsLb[i].set(labMid ? (t1 + t2) * 0.5 : t2, labMid ? (p1 + p2) * 0.5 : p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
   hsLive[i] = true;
   hsMute[i] = false;
   hsTrim();
@@ -2447,7 +2449,8 @@ function ssmtDraw(c: QtC, k: i32, qLen: f64, t: f64): void {
   sb_text(k == 0 ? "วัน" : k == 1 ? "90m" : "Micro");
   sb_text(s == 1 ? " ▲" : " ▼");
   sbFit();
-  ssLb[k].set(t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
+  const x0 = key * qLen - nyOff - 21600.0;
+  ssLb[k].set(labMid ? (x0 + t) * 0.5 : t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(labMid ? ALIGN_DEFAULT : ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
   ssLive[k] = true;
 }
 function evLineDel(id: i32): void {
@@ -2461,6 +2464,14 @@ function evLineDel(id: i32): void {
 const elP = new StaticArray<f64>(N_EVB);
 const elT = new StaticArray<f64>(N_EVB);
 const elW = new StaticArray<f64>(N_EVB);
+const elLx = new StaticArray<f64>(N_EVB);
+const elLy = new StaticArray<f64>(N_EVB);
+// ตำแหน่งข้อความ: กลางเส้น (labMid) · ไม่มีเส้น = ที่จุด Sweep
+function elAnchor(i: i32, x1: f64, y1: f64, x2: f64, y2: f64): void {
+  if (!labMid || isNaN(x1) || isNaN(y1)) return;
+  elLx[i] = (x1 + x2) * 0.5;
+  elLy[i] = (y1 + y2) * 0.5;
+}
 const elUp = new StaticArray<bool>(N_EVB);
 const elKind = new StaticArray<i32>(N_EVB);   // 0 = Sweep/SMT · 1 = MSS
 const elSw = new StaticArray<i32>(N_EVB);     // -1 = ไม่มี Sweep TF กราฟ · 0..6 = tag
@@ -2518,7 +2529,7 @@ function elDraw(i: i32): void {
   sbFit();
   const h = evLb[i];
   if (evLbLive[i]) h.delete();
-  h.set(elT[i], elP[i]).text(str_tag_sb);
+  h.set(elLx[i], elLy[i]).text(str_tag_sb);
   let col = cSw;
   if (elKind[i] == 1) col = elDir[i] == 1 ? cS : cR;
   else if (elSmt[i] != 0 || elSwSmt[i]) col = cSMT;
@@ -2545,6 +2556,8 @@ function elNew(t: f64, p: f64, up: bool, w: f64): i32 {
   evLbHead = (evLbHead + 1) % N_EVB;
   elP[id] = p;
   elT[id] = t;
+  elLx[id] = t;
+  elLy[id] = p;
   elW[id] = w;
   elUp[id] = up;
   elKind[id] = 0;
@@ -2572,23 +2585,24 @@ function smtMark(t1: f64, p1: f64, t2: f64, p2: f64, bit: i32, up: bool, win: f6
   if (i < 0) {
     evLine(t1, p1, t2, p2, cSMT, htf ? 1 : 2);
     i = elNew(t2, p2, up, win);
+    elAnchor(i, t1, p1, t2, p2);
   }
   elSmt[i] = elSmt[i] | (1 << bit);
   elDraw(i);
 }
-function sweepMark(t: f64, p: f64, tag: i32, smt: bool, up: bool): void {
+function sweepMark(t: f64, p: f64, tag: i32, smt: bool, up: bool, x1: f64 = NaN, y1: f64 = NaN): void {
   const w = f64(chSec) * f64(sLen + 1);
   let i = elFind(t, p, w);
-  if (i < 0) i = elNew(t, p, up, w);
+  if (i < 0) { i = elNew(t, p, up, w); elAnchor(i, x1, y1, t, y1); }
   if (elSw[i] < 0) {
     elSw[i] = tag;
     elSwSmt[i] = smt;
   }
   elDraw(i);
 }
-function hswMark(t: f64, p: f64, bit: i32, up: bool, win: f64): void {
+function hswMark(t: f64, p: f64, bit: i32, up: bool, win: f64, x1: f64 = NaN, y1: f64 = NaN): void {
   let i = elFind(t, p, win);
-  if (i < 0) i = elNew(t, p, up, win);
+  if (i < 0) { i = elNew(t, p, up, win); elAnchor(i, x1, y1, t, y1); }
   elHsw[i] = elHsw[i] | (1 << bit);
   elDraw(i);
 }
@@ -2636,13 +2650,13 @@ function hswDraw(a: Agg, bit: i32): void {
     const x1 = exactT(a.swHT, ms, false, a.swH);
     const x2 = exactT(a.swT, ms, false, a.swWH);
     evLine(x1, a.swH, x2, a.swH, cSw, 1);
-    hswMark(x2, a.swWH, bit, false, ms);
+    hswMark(x2, a.swWH, bit, false, ms, x1, a.swH);
   }
   if (!isNaN(a.swL) && !isNaN(a.swLT)) {
     const x1 = exactT(a.swLT, ms, true, a.swL);
     const x2 = exactT(a.swT, ms, true, a.swWL);
     evLine(x1, a.swL, x2, a.swL, cSw, 1);
-    hswMark(x2, a.swWL, bit, true, ms);
+    hswMark(x2, a.swWL, bit, true, ms, x1, a.swL);
   }
 }
 
@@ -3850,7 +3864,7 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
       if (bearSw && hitAH) aH = NaN;
       if (showSM && inDraw) {
         if (!isNaN(swT)) evLine(swT, swP, t, swP, cSw, 2);
-        sweepMark(t, swWk, swTag, swSmt, bullSw);
+        sweepMark(t, swWk, swTag, swSmt, bullSw, swT, swP);
         if (!isNaN(mtm) && !trigCd) msId = evLine(mtm, m, t, m, alpha(bullSw ? cS : cR, 0.6), 1);
       }
     }
@@ -4946,6 +4960,7 @@ function onStart(): void {
   txtSz = i32(p_txt_size());
   labShort = pb_lab_short();
   labKeep = i32(p_lab_keep());
+  labMid = pb_lab_mid();
   pDec = i32(p_price_dec());
   showC = pb_show_c();
   const va = i32(p_c_tf_a());
