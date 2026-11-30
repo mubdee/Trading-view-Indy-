@@ -241,7 +241,7 @@ bool  asiaOn  = chSec <= 3600                                 // Asia H/L: ก�
 bool  pdhOn   = chSec < 86400                                 // PDH/PDL: กราฟเล็กกว่า D
 bool  qtDayOk = chSec <= 3600 and 21600 % chSec == 0          // QT วัน: แท่งต้องตรงขอบ 6 ชม.
 bool  qt90Ok  = chSec <= 1800 and 5400 % chSec == 0           // QT 90m: แท่งต้องตรงขอบ 90 นาที
-bool  qtUOk   = chSec <= 300                                  // QT Micro 22.5m
+bool  qtUOk   = false                                        // QT Micro 22.5m: ตัดออกจากตัว TradingView (ลด token)
 // ระยะห่างขั้นต่ำของป้าย (กันป้ายทับกัน) · อิงกรอบราคาล่าสุด
 float rg300  = ta.highest(high, 300) - ta.lowest(low, 300)
 float labSep = math.max(atr * 0.6, nz(rg300) * labPct / 100)
@@ -1467,8 +1467,6 @@ string QT_REQ = "บังคับ (ต้องตรง AMDX)"
 string qtMode  = input.string(QT_SC, "AMDX: ทิศจุดเข้าตรงทิศที่แบบรอบ QT คาด", options=[QT_OFF, QT_SC, QT_REQ], group=QTG, tooltip="ใช้ผลเดียวกับแถว QT ใน Dashboard: ทิศที่ D คาด (สวน M) หรือทิศ Inversion ถ้าผิดคาด\nดู QT 90m ก่อน ถ้ายังไม่มีทิศ → ใช้ QT วัน\nตรง = ✓AMDX (+1) · สวน / ไม่มีทิศ = ✗AMDX")
 bool   qtNoA   = input.bool(true, "ไม่ตั้ง Limit ใหม่ช่วง Q1 ของวัน (Asia 18:00-00:00 NY = Accumulation)", group=QTG, tooltip="เวลาไทย ≈ 06:00-12:00 (ฤดูหนาว US) / 05:00-11:00 (ฤดูร้อน US)")
 bool   qtLines = input.bool(true, "เส้น True Open 90m · True Day Open · High/Low Q1 เซสชัน", group=QTG)
-bool   qtLineU = input.bool(true, "เส้น TO Micro (Open ต้น Q2 ของรอบ 22.5 นาที · ใช้ TF ≤ M5)", group=QTG, tooltip="ระดับ 'หา SELL เหนือ / BUY ใต้ TO' ของแถว QT Micro")
-bool   qtShowU = input.bool(true, "แถบ Quarter: แถว Micro 22.5 นาที (ใช้ TF ≤ M5 · เฉพาะ 90 นาทีปัจจุบัน)", group=QTG, tooltip="แถวบนสุดของแถบ (ติดราคา) · 4 ช่อง Q1-Q4 ของรอบ Micro ใน 90 นาทีปัจจุบัน")
 bool   qtShow  = input.bool(true, "แถบ Quarter ใต้กราฟ (บน 90 นาที · ล่าง วัน)", group=QTG, tooltip="สี: Q1 เทา (A) · Q2 แดง (M) · Q3 เขียว (D) · Q4 ฟ้า (X) · กรอบเข้ม = ช่วงปัจจุบัน")
 int    qtDays  = input.int(2, "แถบ Quarter: ย้อนหลัง (วัน)", minval=1, maxval=5, group=QTG)
 string QTP_AUTO = "อัตโนมัติ (ฝั่งตรงข้าม Dashboard)"
@@ -1888,28 +1886,16 @@ f_qtText(QtC c, float sideLim, int bias, string bTf, float rP, string rT, float 
 
 var QtC qcD = f_qtNew()      // วัน: Q1 Asia · Q2 London · Q3 NY AM · Q4 NY PM
 var QtC qcS = f_qtNew()      // 90 นาที ในเซสชัน
-var QtC qcU = f_qtNew()      // Micro 22.5 นาที ใน 90 นาที
 int  qtB90 = math.floor(qtMin / 90)
 int  qtUQ  = math.floor((qtMin % 90) * 2 / 45)
-// True Open ของรอบ Micro (Open ต้น Q2 · 22.5 นาที) → เส้น TO Micro
-var float quTO  = na
-var int   quTOT = na
-if qtB90 != qtB90[1]
-    quTO  := na
-    quTOT := na
-else if qtUQ == 1 and qtUQ[1] == 0
-    quTO  := open
-    quTOT := time
 qcD.qcUpd(qtDQ == 0 and qtDQ[1] != 0, qtDQ, qtMin % 360 < 90)
 // กราฟเล็กกว่า M15 ที่ประวัติไม่ครบรอบก่อน: กรอบ Q4 ของรอบก่อน (ใช้ตัดสิน Q1) เอาจาก M15 → ได้แบบรอบวันเดียวกับ TF อื่น
 if chSec < 900 and (na(qcD.pH) or qcD.pPart) and not na(q15H) and not na(q15L)
     qcD.pH := q15H
     qcD.pL := q15L
 qcS.qcUpd(qtDQ != qtDQ[1], qtMQ, qtMin % 90 < 23)
-qcU.qcUpd(qtB90 != qtB90[1], qtUQ, ((qtMin % 90) * 2) % 45 < 12)
 float qtLimD = f_qtSide(qcD, qtSideD * qtAtrH1)
 float qtLimS = f_qtSide(qcS, qtSideS * qtAtrH1)
-float qtLimU = f_qtSide(qcU, qtSideS * 0.5 * qtAtrH1)
 
 // ════════════════════════════════════════════════════════════════
 // ███ MODULE ⛓ CHAIN: Quarter บรรจบกัน (Quarter Sequence · LethalityTrader ต่อยอดจาก QT ของ Daye) ███
@@ -2113,7 +2099,7 @@ f_cdQ(float x, bool lo) =>
             // แบบสาย QT: ต้องมี SSMT ตรงทิศใน Quarter (วัน / 90m / Micro)
             if ok and cdQSs
                 int sd = lo ? 1 : -1
-                ok := (qt90Ok and f_ssmt(qcS) == sd) or (qtUOk and f_ssmt(qcU) == sd) or (qtDayOk and f_ssmt(qcD) == sd)
+                ok := (qt90Ok and f_ssmt(qcS) == sd) or (qtDayOk and f_ssmt(qcD) == sd)
     ok
 
 // FVG ของแท่ง TF ใหญ่ (จากแท่งที่สร้างบนกราฟ · 25 แท่งล่าสุด) ที่ยังไม่ถูกปิดทะลุ และไส้ x แตะ
@@ -2769,7 +2755,7 @@ if barstate.isconfirmed and inCalc
         int    qdDir = qdDirG
         int    qsUse = qt90Ok ? qsDir : 0
         int    qtDir = qsUse != 0 ? qsUse : qtDayOk ? qdDir : 0
-        bool   ssOk  = (qt90Ok and f_ssmt(qcS) == dir) or (qtUOk and f_ssmt(qcU) == dir) or (qtDayOk and f_ssmt(qcD) == dir)
+        bool   ssOk  = (qt90Ok and f_ssmt(qcS) == dir) or (qtDayOk and f_ssmt(qcD) == dir)
         bool   smtOk = smtHit or ssOk
         bool   psp   = pspOn and useSMT and f_psp(bar_index - swBar)
         bool   amdx  = amdOn and not na(ep) and qtDir == dir
@@ -3340,18 +3326,14 @@ if barstate.islast
         string qS  = qsTxG
         int    qSd = qsDirG
         string qSb = qsDbG
-        [qU, qUd, qUb] = f_qtText(qcU, qtLimU, sty, sSrc, nR, tR, nS, tS)
         // ช่วงปัจจุบัน: TF ที่คำนวณได้ใช้เวลาแท่ง · TF ที่คำนวณไม่ได้ใช้เวลาจริง (แท่งใหญ่คร่อมหลายช่วง)
         int    qmN = (hour(timenow, "America/New_York") * 60 + minute(timenow, "America/New_York") + 360) % 1440
         int    qD0 = qtDayOk ? qtDQ : math.floor(qmN / 360)
         int    qM0 = qt90Ok ? qtMQ : math.floor((qmN % 360) / 90)
-        int    qU0 = qtUOk ? qtUQ : math.floor((qmN % 90) * 2 / 45)
         table.cell(dash, 0, 8, "QT วัน · " + qnm.get(qD0), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
         table.cell(dash, 1, 8, qtDayOk ? qD : "ใช้ TF ≤ H1", text_color=qtDayOk and qDd == 1 ? colS : qtDayOk and qDd == -1 ? colR : qtDayOk ? fg : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qtDayOk ? qDb : "")
         table.cell(dash, 0, 9, "QT 90m · Q" + str.tostring(qM0 + 1), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
         table.cell(dash, 1, 9, qt90Ok ? qS : "ใช้ TF ≤ M30", text_color=qt90Ok and qSd == 1 ? colS : qt90Ok and qSd == -1 ? colR : qt90Ok ? fg : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qt90Ok ? qSb : "")
-        table.cell(dash, 0, 10, "QT Micro · Q" + str.tostring(qU0 + 1), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
-        table.cell(dash, 1, 10, qtUOk ? qU : "ใช้ TF ≤ M5", text_color=qtUOk and qUd == 1 ? colS : qtUOk and qUd == -1 ? colR : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qtUOk ? qUb : "")
         // CISD ล่าสุด (▲ / ▼ ที่เกิดหลังสุด)
         bool   cdUp = cdU.bar >= cdD.bar
         CisdEv cdN  = cdUp ? cdU : cdD
@@ -3460,8 +3442,6 @@ if barstate.islast
             if qtMQ > 0
                 f_qtLine(qsH, qsHT, "Q1 H" + (qsMH ? " ✓กวาด" : ""), color.new(colR, 30), line.style_dotted)
                 f_qtLine(qsL, qsLT, "Q1 L" + (qsML ? " ✓กวาด" : ""), color.new(colS, 30), line.style_dotted)
-        if qtUOk and qtLineU and qtUQ >= 1
-            f_qtLine(quTO, quTOT, "TO Micro", color.new(chart.fg_color, 55), line.style_dotted)
 
 // แถบ Quarter: เฉพาะ TF ที่ตรงขอบช่วง (≤ H1) · ข้อความเต็มเมื่อช่วงกว้างพอ · วางฝั่งตรงข้าม Dashboard (ไม่ถูกบัง)
 if qtShow and qtDayOk and barstate.islast
@@ -3477,7 +3457,7 @@ if qtShow and qtDayOk and barstate.islast
     float qh   = qrg * 0.035
     bool  top  = qtPos == "บน" or (qtPos == QTP_AUTO and str.startswith(dashPos, "ล่าง"))
     // แถว Micro (ถ้ามี) ติดราคา → แถว 90m → แถววันอยู่ด้านนอก
-    bool  uRow = qtShowU and qtUOk
+    bool  uRow = false
     float yUa  = top ? qhi + qrg * 0.06 : qlo - qrg * 0.03
     float yUb  = top ? yUa + qh * 0.7 : yUa - qh * 0.7
     float y9a  = uRow ? yUb : yUa
@@ -3500,13 +3480,6 @@ if qtShow and qtDayOk and barstate.islast
                 int  t1 = t0 + m * 5400000
                 bool c2 = cur and m == qtMQ
                 qtB.push(box.new(t1, math.max(y9a, y9b), t1 + 5400000, math.min(y9a, y9b), xloc=xloc.bar_time, border_color=c2 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c2 ? 2 : 1, bgcolor=qc.get(m)))
-    // แถว Micro: 4 ช่อง 22.5 นาทีของ 90 นาทีปัจจุบัน
-    if uRow
-        int tU0 = tCyc + qtB90 * 5400000
-        for u = 0 to 3
-            int  t2 = tU0 + u * 1350000
-            bool c3 = u == qtUQ
-            qtB.push(box.new(t2, math.max(yUa, yUb), t2 + 1350000, math.min(yUa, yUb), xloc=xloc.bar_time, border_color=c3 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c3 ? 2 : 1, bgcolor=qc.get(u)))
 else if barstate.islast and qtB.size() > 0
     while qtB.size() > 0
         box.delete(qtB.pop())
