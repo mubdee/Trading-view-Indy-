@@ -1218,22 +1218,16 @@ f_crtRun(float h1, float l1, float h2, float l2, float c1, int t1, int t2, bool 
 [wH1, wL1, wH2, wL2, wC1, wT1, wT2] = request.security(syminfo.tickerid, "W", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 [dH1, dL1, dH2, dL2, dC1, dT1, dT2] = request.security(syminfo.tickerid, "D", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 [fH1, fL1, fH2, fL2, fC1, fT1, fT2] = request.security(syminfo.tickerid, "240", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-[gH1, gL1, gH2, gL2, gC1, gT1, gT2] = request.security(syminfo.tickerid, "60", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-[mH1, mL1, mH2, mL2, mC1, mT1, mT2] = request.security(syminfo.tickerid, "30", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 [crWd, crWh, crWl, crWx, crWt, crWs] = f_crtRun(wH1, wL1, wH2, wL2, wC1, wT1, wT2, false)
 [crDd, crDh, crDl, crDx, crDt, crDs] = f_crtRun(dH1, dL1, dH2, dL2, dC1, dT1, dT2, false)
 [cr4d, cr4h, cr4l, cr4x, cr4t, cr4s] = f_crtRun(fH1, fL1, fH2, fL2, fC1, fT1, fT2, true)
-[cr1d, cr1h, cr1l, cr1x, cr1t, cr1s] = f_crtRun(gH1, gL1, gH2, gL2, gC1, gT1, gT2, false)
-[cr3d, cr3h, cr3l, cr3x, cr3t, cr3s] = f_crtRun(mH1, mL1, mH2, mL2, mC1, mT1, mT2, false)
 // CRT ที่ยังไม่จบ (ยังไม่ถึงอีกฝั่ง · ยังไม่ล้ม)
 f_crLive(int d, int st) => crtOn and nz(d) != 0 and st != 2
-f_crDirTf(string tf) =>
-    int sec = timeframe.in_seconds(tf)
-    sec == 604800 ? (f_crLive(crWd, crWs) ? crWd : 0) : sec == 86400 ? (f_crLive(crDd, crDs) ? crDd : 0) : sec == 14400 ? (f_crLive(cr4d, cr4s) ? cr4d : 0) : sec == 3600 ? (f_crLive(cr1d, cr1s) ? cr1d : 0) : sec == 1800 ? (f_crLive(cr3d, cr3s) ? cr3d : 0) : 0
+int cr4L = f_crLive(cr4d, cr4s) ? cr4d : 0
 
 // Storyline ของแต่ละ TF: CRT ที่ยังไม่จบ → ไม่มี → Rejection (มาจาก TF นั้นโดยตรง)
-int story1 = h1On ? (f_crDirTf(tf1E) != 0 ? f_crDirTf(tf1E) : nz(h1S)) : 0
-int story2 = h2On ? (f_crDirTf(tf2E) != 0 ? f_crDirTf(tf2E) : nz(h2S)) : 0
+int story1 = h1On ? (tf1E == "240" and cr4L != 0 ? cr4L : nz(h1S)) : 0
+int story2 = h2On ? (tf2E == "240" and cr4L != 0 ? cr4L : nz(h2S)) : 0
 // Storyline ล็อกที่ HTF 2 ที่ตั้งไว้ (เช่น H4) ถ้าใหญ่กว่ากราฟ → ทุก TF กราฟเล็กได้ Storyline เดียวกัน · กราฟ ≥ HTF 2 ใช้ TF ถัดไป
 int    stSel = timeframe.in_seconds(tf2) > chSec ? (timeframe.in_seconds(tf1E) == timeframe.in_seconds(tf2) ? 1 : 2) : 1
 // ทิศหลัก: CRT ที่ยังไม่จบของ TF ใหญ่สุด (W → D → H4) · ไม่มี → ทิศ HTF 2 (ไม่ใช้ H1 แทน)
@@ -2331,17 +2325,11 @@ if (cisdOn or trigCd) and barstate.isconfirmed and inCalc
         cdUpN := 0
         if cdDnN >= cdMin
             [lgLv, lgT, lgX, lgB] = f_leg(true)
-            if not na(lgLv) and lgLv > lgX
-                cdBuR  := lgLv
-                cdBuRT := lgT
-                cdBuX  := lgX
-                cdBuB  := lgB
-            else
-                cdBuR  := cdDnO
-                cdBuRT := cdDnT
-                if na(cdBuX)
-                    cdBuB := cdDnI
-                cdBuX  := na(cdBuX) ? cdDnL : math.min(cdBuX, cdDnL)
+            bool lgOk = not na(lgLv) and lgLv > lgX
+            cdBuR  := lgOk ? lgLv : cdDnO
+            cdBuRT := lgOk ? lgT : cdDnT
+            cdBuB  := lgOk ? lgB : na(cdBuX) ? cdDnI : cdBuB
+            cdBuX  := lgOk ? lgX : na(cdBuX) ? cdDnL : math.min(cdBuX, cdDnL)
     else if close > open
         if cdUpN == 0
             cdUpO := open
@@ -2353,17 +2341,11 @@ if (cisdOn or trigCd) and barstate.isconfirmed and inCalc
         cdDnN := 0
         if cdUpN >= cdMin
             [lgLv, lgT, lgX, lgB] = f_leg(false)
-            if not na(lgLv) and lgLv < lgX
-                cdBeR  := lgLv
-                cdBeRT := lgT
-                cdBeX  := lgX
-                cdBeB  := lgB
-            else
-                cdBeR  := cdUpO
-                cdBeRT := cdUpT
-                if na(cdBeX)
-                    cdBeB := cdUpI
-                cdBeX  := na(cdBeX) ? cdUpH : math.max(cdBeX, cdUpH)
+            bool lgOk = not na(lgLv) and lgLv < lgX
+            cdBeR  := lgOk ? lgLv : cdUpO
+            cdBeRT := lgOk ? lgT : cdUpT
+            cdBeB  := lgOk ? lgB : na(cdBeX) ? cdUpI : cdBeB
+            cdBeX  := lgOk ? lgX : na(cdBeX) ? cdUpH : math.max(cdBeX, cdUpH)
 
 // เส้น CISD ที่ยังไม่ถูกใช้ ยืดไปทางขวาถึงแท่งล่าสุด
 if barstate.islast and cdL.size() > 0
@@ -3447,8 +3429,6 @@ if barstate.islast
             crTx := f_crTxt(crTx, "W", 604800, crWd, crWs)
             crTx := f_crTxt(crTx, "D", 86400, crDd, crDs)
             crTx := f_crTxt(crTx, "H4", 14400, cr4d, cr4s)
-            crTx := f_crTxt(crTx, "H1", 3600, cr1d, cr1s)
-            crTx := f_crTxt(crTx, "M30", 1800, cr3d, cr3s)
         table.cell(dash, 0, 14, "CRT", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
         table.cell(dash, 1, 14, not crtOn ? "ปิด" : crTx == "" ? "— ไม่มี CRT ที่ยังไม่จบ" : crTx, text_color=styCrS != "" ? (styG == 1 ? colS : colR) : dim, text_size=size.tiny, text_halign=text.align_right)
 
