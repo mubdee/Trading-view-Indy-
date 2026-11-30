@@ -49,7 +49,7 @@ param.bool("sty_wick", true, { label: "Storyline: swing ใช้ไส้ (ป�
 param.bool("sty_bos", false, { label: "Storyline: BOS ปิดทะลุ swing = เปลี่ยนทิศ", group: "Setup/Storyline · CRT", hint: "ปิด (ค่าเริ่ม) = เปลี่ยนทิศด้วย CRT / Rejection เท่านั้น" });
 param.bool("crt_on", true, { label: "CRT กำหนดทิศ (กวาด High/Low แท่งก่อน แล้วปิดกลับเข้ากรอบ)", group: "Setup/Storyline · CRT", hint: "ทิศของแต่ละ TF = CRT ล่าสุดที่ยังไม่ล้ม · ล้ม = ปิดเลยไส้ที่กวาด · ไม่มี CRT → ใช้ Rejection" });
 param.multi("crt_bias", ["W", "D", "H4"], ["W", "D", "H4"], { label: "ทิศหลัก (Storyline) จาก CRT ของ TF", group: "Setup/Storyline · CRT", when: "crt_on", hint: "ใช้ TF ใหญ่สุดที่มี CRT ทำงานอยู่ · ไม่มีเลย → ใช้ทิศ HTF 2" });
-param.bool("crt_h4_utc", true, { label: "CRT H4 ใช้แท่งตามชั่วโมง UTC (ตรงกับกราฟ OpenMarket)", group: "Setup/Storyline · CRT", when: "crt_on", hint: "ปิด = แท่ง H4 เริ่ม 18:00 NY แบบเดียวกับเลเวล H4" });
+param.bool("crt_key", true, { label: "CRT H4 เฉพาะแท่ง 2 ที่เปิด 01:00 / 05:00 / 09:00 NY", group: "Setup/Storyline · CRT", when: "crt_on", hint: "แท่ง H4 ของ CRT ใช้กริด NY (17 · 21 · 01 · 05 · 09 · 13) · ปิด = ทุกแท่ง H4" });
 param.bool("crt_lines", true, { label: "วาดกรอบ CRT ของทิศหลัก (High · 50% · Low)", group: "Setup/Storyline · CRT", when: "crt_on" });
 param.choice("entry_at", ["Nearest", "Deepest", "ใกล้ HTF ที่สุด"], "Nearest", { label: "เข้าที่เลเวล", group: "Entry/Entry (MSNR)", hint: "Nearest = เลเวลใกล้ราคาที่สุด | Deepest = ใกล้ไส้ sweep (RR ดีกว่า) | ใกล้ HTF ที่สุด = เลเวลที่ทับเส้น HTF" });
 param.number("conf_atr", 0.5, { min: 0, max: 3, step: 0.05, label: "ระยะที่นับว่าทับเส้น HTF (x ATR)", group: "Entry/Entry (MSNR)" });
@@ -632,7 +632,8 @@ class Agg {
   crT: f64 = NaN;     // เวลาเปิดแท่ง 1
   crSt: i32 = 0;      // 0 ทำงาน · 1 ถึง 50% · 2 ถึงเป้า · -1 ล้ม
   sh: f64 = 0.0;      // เลื่อนจุดเริ่มแท่ง (Weekly เริ่มอาทิตย์ 18:00 NY)
-  utc: bool = false;  // แท่งเริ่มตามชั่วโมง UTC (ตรงกับกราฟ OpenMarket)
+  keyT: bool = false; // CRT: แท่ง 2 ต้องเปิด 01:00 / 05:00 / 09:00 NY
+  lastOff: f64 = 0.0; // offset NY ล่าสุดที่ป้อน (คำนวณชั่วโมง NY ของแท่ง)
   lv: LvPool = new LvPool();
   ob: ObPool = new ObPool();
   // Sweep ของ TF นี้ (ไส้ทะลุ swing แล้วปิดกลับ)
@@ -688,7 +689,6 @@ class Agg {
   // เวลาปิดของแท่ง TF นี้ที่กำลังเดิน (UTC วินาที)
   endTime(off: f64): f64 {
     if (this.streamMode) return this.ct + this.P;
-    if (this.utc) return (this.key + 1.0) * this.P;
     return (this.key + 1.0) * this.P + this.sh - 21600.0 - off;
   }
   beginBar(): void {
@@ -701,7 +701,8 @@ class Agg {
   // โหมดสำรอง (ไม่มีข้อมูล candles stream): รวมแท่งกราฟเป็นแท่ง TF นี้ · วันเทรดเริ่ม 18:00 NY
   feed(t: f64, off: f64, o: f64, h: f64, l: f64, c: f64, xh: f64, xl: f64): bool {
     if (!this.on || this.streamMode) return false;
-    const k = this.utc ? Math.floor(t / this.P) : Math.floor((t + off + 21600.0 - this.sh) / this.P);
+    const k = Math.floor((t + off + 21600.0 - this.sh) / this.P);
+    this.lastOff = off;
     if (k != this.key) {
       if (!isNaN(this.key)) {
         this.close(this.ct, this.co, this.ch, this.cl, this.cc, this.xch, this.xcl);
@@ -778,14 +779,14 @@ class Agg {
     } else {
       this.atr = (this.atr * 13.0 + tr) / 14.0;
     }
-    this.crtStep(ch, cl, cc);
+    this.crtStep(ct, ch, cl, cc);
     if (this.fLv) this.calcLv(now);
     if (this.fSw) this.calcSw(now);
     if (this.fSmt) this.calcSmt();
   }
   // ทิศของ TF นี้: CRT ที่ยังทำงาน → ไม่มี → Storyline (Rejection / BOS)
   sty(): i32 { return crtOn && this.crD != 0 ? this.crD : this.story; }
-  crtStep(ch: f64, cl: f64, cc: f64): void {
+  crtStep(ct: f64, ch: f64, cl: f64, cc: f64): void {
     if (this.crD != 0) {
       const md = (this.crH + this.crL) * 0.5;
       if (this.crD == 1) {
@@ -801,11 +802,17 @@ class Agg {
     const ph = this.H.ago(1);
     const pl = this.L.ago(1);
     if (isNaN(ph) || isNaN(pl)) return;
-    const bu = cl < pl && cc > pl && cc < ph;
-    const be = ch > ph && cc < ph && cc > pl;
+    // แท่ง 2 ต้องเปิดเวลาสำคัญ 01:00 / 05:00 / 09:00 NY (เปิดในตั้งค่า)
+    if (this.keyT && crtKeyOnly) {
+      const sec = ((ct + this.lastOff) % 86400.0 + 86400.0) % 86400.0;
+      const hr = i32(Math.floor(sec / 3600.0 + 0.01));
+      if (hr != 1 && hr != 5 && hr != 9) return;
+    }
+    // กวาดฝั่งเดียว (อีกฝั่งไม่แตะ) แล้วปิดกลับเข้ากรอบแท่ง 1
+    const bu = cl < pl && ch <= ph && cc > pl && cc < ph;
+    const be = ch > ph && cl >= pl && cc < ph && cc > pl;
     let d: i32 = 0;
-    if (bu && be) d = cc >= (ph + pl) * 0.5 ? 1 : -1;
-    else if (bu) d = 1;
+    if (bu) d = 1;
     else if (be) d = -1;
     if (d != 0) {
       this.crD = d;
@@ -1134,7 +1141,7 @@ let A4H = new Agg();
 let A1D = new Agg();
 let A1W = new Agg();    // Weekly (CRT อย่างเดียว)
 let A4C = new Agg();    // H4 แบบ UTC (CRT อย่างเดียว · ตรงกับแท่ง H4 บนกราฟ OpenMarket)
-let crtH4Utc = true;
+let crtKeyOnly = true;
 let wkFedT: f64 = NaN;  // เวลาแท่ง H1 stream ล่าสุดที่ป้อน Weekly
 let styWick = true;
 let styBos = false;
@@ -4937,7 +4944,7 @@ function drawDash(t: f64, c: f64): void {
   out_dc15(styCrt ? dCol(styG) : 1.0);
 }
 function crtAgg(code: i32): Agg {
-  return code >= 10080 ? A1W : code >= 1440 ? A1D : code >= 240 ? (crtH4Utc ? A4C : A4H) : code >= 60 ? A1H : A30;
+  return code >= 10080 ? A1W : code >= 1440 ? A1D : code >= 240 ? A4C : code >= 60 ? A1H : A30;
 }
 function sbCrt(a: Agg, code: i32, full: bool): void {
   sbTfCode(code);
@@ -5095,7 +5102,7 @@ function onStart(): void {
   crtDy = multiHas(crm, 1);
   crtH4 = multiHas(crm, 2);
   crtLines = pb_crt_lines();
-  crtH4Utc = pb_crt_h4_utc();
+  crtKeyOnly = pb_crt_key();
   cCRT = fromPacked(p_col_crt());
   const hsm = i32(p_hsw_tfs());
   hsU1 = multiHas(hsm, 0);
@@ -5156,7 +5163,8 @@ function onStart(): void {
   A4H.setup(14400.0, 240);
   A1D.setup(86400.0, 1440);
   A4C.setup(14400.0, 240);
-  A4C.utc = true;
+  A4C.sh = 10800.0;    // แท่ง H4 ตามกริด forex NY: 17:00 · 21:00 · 01:00 · 05:00 · 09:00 · 13:00
+  A4C.keyT = true;
   A1W.setup(604800.0, 10080);
   A1W.sh = 345600.0;   // epoch = พฤหัส → เลื่อนให้แท่งเริ่มจันทร์ (= อาทิตย์ 18:00 NY)
   setAggFlags(A15);
