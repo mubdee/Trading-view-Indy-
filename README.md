@@ -41,8 +41,8 @@
 
 | Indicator | ไฟล์ | คำอธิบาย |
 |---|---|---|
-| ⭐ **MSNR&OB&QT Super .MD (MSNR × SMC + OB WEEK v3) — MAIN** (ไฟล์หลัก · 2026-11-29) | [openmarket/msnr-ob-qt-super/main/msnr-ob-qt-super-main.ts](openmarket/msnr-ob-qt-super/main/msnr-ob-qt-super-main.ts) | แท่ง H1 จริงย้อนหลัง 5000 แท่ง · SMT M30/H1/H4 + SSMT บนกราฟ · ตัวกรอง ADR / ความลึก Sweep / Storyline H1+H4 / TDO · CE 50% · Breaker/IFVG ใน Dashboard · ใช้ 2 slots · [รายละเอียด](openmarket/msnr-ob-qt-super/README.md) |
-| MSNR × SMC + OB WEEK v3 — DEV (ไฟล์สำรองสำหรับแก้) | [openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts](openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts) | สำเนาเดียวกับ MAIN (2026-11-29) |
+| ⭐ **MSNR&OB&QT Super .MD (MSNR × SMC + OB WEEK v3) — MAIN** (ไฟล์หลัก · 2026-11-30 · รวม DEV: CRT W/D/H4/H1/M30 · Storyline ไส้/Rejection · CISD ยึดขา) | [openmarket/msnr-ob-qt-super/main/msnr-ob-qt-super-main.ts](openmarket/msnr-ob-qt-super/main/msnr-ob-qt-super-main.ts) | แท่ง H1 จริงย้อนหลัง 5000 แท่ง · SMT M30/H1/H4 + SSMT บนกราฟ · ตัวกรอง ADR / ความลึก Sweep / Storyline H1+H4 / TDO · CE 50% · Breaker/IFVG ใน Dashboard · ใช้ 2 slots · [รายละเอียด](openmarket/msnr-ob-qt-super/README.md) |
+| MSNR × SMC + OB WEEK v3 — DEV (ไฟล์สำรองสำหรับแก้) | [openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts](openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts) | สำเนาเดียวกับ MAIN (2026-11-30) |
 | MSNR × SMC + OB WEEK v2 (เวอร์ชันเก่า · มี Alert) | [openmarket/msnr-ob-qt-super/old/msnr-ob-week-v2.ts](openmarket/msnr-ob-qt-super/old/msnr-ob-week-v2.ts) | ใช้เมื่อต้องการ Alert บน cloud (v3 ตั้ง Alert ไม่ได้) · [รายละเอียด](openmarket/msnr-ob-qt-super/old/README-v2.md) |
 | MSNR × SMC + OB WEEK v1 (เวอร์ชันแรก) | [openmarket/msnr-ob-qt-super/old/msnr-ob-week-v1.ts](openmarket/msnr-ob-qt-super/old/msnr-ob-week-v1.ts) | เก็บไว้อ้างอิง |
 | ⭐ **HTF-sweep-CDIS (OpenMarket · v3)** | [openmarket/HTF-sweep-CDIS/](openmarket/HTF-sweep-CDIS/README.md) | พอร์ตตัว TradingView ที่อัปเดต v3: MSNR × SMC + OB DAY · Sweep + MSS (มี Alert) |

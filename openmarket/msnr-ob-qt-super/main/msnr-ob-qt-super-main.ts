@@ -1,6 +1,6 @@
 //@lang=wrun-ts
 // ════════════════════════════════════════════════════════════════
-// MSNR × SMC + OB WEEK v3 — OpenMarket (wrun) · 2026-11-29 (แยกจาก v2 · ตัวเดิมไม่แก้)
+// MSNR × SMC + OB WEEK v3 — OpenMarket (wrun) · 2026-11-29 (แยกจาก v2 · ตัวเดิมไม่แก้) · 2026-11-30 DEV: Storyline เป็นคะแนน · CISD แทน MSS · Entry MSNR (A/V จาก H1/H4) · OB M30 · ไม่วาดเส้นจุดเข้า
 // พอร์ตจาก Pine: indicators/msnr-smc-ob-week/main (WEEK (1) = DAY (1)-(6) ครบ + ⛓ Chain สัปดาห์/เดือน + D + E)
 // repo mubdee/Trading-view-Indy- · ใช้กับ OpenMarket (openmarket.xyz) เท่านั้น
 //
@@ -40,10 +40,17 @@ param.int("sweep_gap", 1, { min: 0, max: 10, label: "แท่ง Sweep ต้�
 param.int("mss_win", 20, { min: 2, max: 200, label: "MSS ต้องเกิดภายใน (แท่งหลัง Sweep)", group: "Setup/SMC: Sweep → MSS" });
 param.bool("req_disp", false, { label: "แท่ง MSS ต้องมี Displacement", group: "Setup/SMC: Sweep → MSS", row: "dsp" });
 param.number("disp_atr", 0.8, { min: 0.1, max: 5, step: 0.1, label: "body ≥ (x ATR)", group: "Setup/SMC: Sweep → MSS", row: "dsp", when: "req_disp" });
+param.choice("trig", ["CISD", "MSS"], "CISD", { label: "ตัวยืนยันหลัง Sweep", group: "Setup/SMC: Sweep → MSS", hint: "CISD = เร็วกว่า (MSS เป็นคะแนน +1) | MSS = แบบเดิม" });
 param.bool("req_fvg", false, { label: "แท่ง MSS ต้องสร้าง FVG", group: "Setup/SMC: Sweep → MSS" });
 
 // หน้า: Entry
-param.bool("need_story", true, { label: "เทรดเฉพาะทิศ Storyline", group: "Entry/Entry (MSNR)" });
+param.choice("story_mode", ["บังคับ (Gate)", "ให้คะแนน (+1)", "ปิด (Off)"], "ให้คะแนน (+1)", { label: "ทิศ Storyline (POI ตรงทิศ H4)", group: "Entry/Entry (MSNR)", hint: "บังคับ = แตะ POI สวนทิศ Storyline ไม่เปิดโซน | ให้คะแนน = เปิดทุกทิศ ตรงทิศ +1 (ไม้เยอะขึ้น) | ปิด = ไม่สนทิศ" });
+param.bool("sty_wick", true, { label: "Storyline: swing ใช้ไส้ (ปิด = ใช้ราคาปิดแบบเดิม)", group: "Setup/Storyline · CRT" });
+param.bool("sty_bos", false, { label: "Storyline: BOS ปิดทะลุ swing = เปลี่ยนทิศ", group: "Setup/Storyline · CRT", hint: "ปิด (ค่าเริ่ม) = เปลี่ยนทิศด้วย CRT / Rejection เท่านั้น" });
+param.bool("crt_on", true, { label: "CRT กำหนดทิศ (กวาด High/Low แท่งก่อน แล้วปิดกลับเข้ากรอบ)", group: "Setup/Storyline · CRT", hint: "ทิศของแต่ละ TF = CRT ล่าสุดที่ยังไม่ล้ม · ล้ม = ปิดเลยไส้ที่กวาด · ไม่มี CRT → ใช้ Rejection" });
+param.multi("crt_bias", ["W", "D", "H4"], ["W", "D", "H4"], { label: "ทิศหลัก (Storyline) จาก CRT ของ TF", group: "Setup/Storyline · CRT", when: "crt_on", hint: "ใช้ TF ใหญ่สุดที่มี CRT ทำงานอยู่ · ไม่มีเลย → ใช้ทิศ HTF 2" });
+param.bool("crt_key", true, { label: "CRT H4 เฉพาะแท่ง 2 ที่เปิด 01:00 / 05:00 / 09:00 NY", group: "Setup/Storyline · CRT", when: "crt_on", hint: "แท่ง H4 ของ CRT ใช้กริด NY (17 · 21 · 01 · 05 · 09 · 13) · ปิด = ทุกแท่ง H4" });
+param.bool("crt_lines", true, { label: "วาดกรอบ CRT ของทิศหลัก (High · 50% · Low)", group: "Setup/Storyline · CRT", when: "crt_on" });
 param.choice("entry_at", ["Nearest", "Deepest", "ใกล้ HTF ที่สุด"], "Nearest", { label: "เข้าที่เลเวล", group: "Entry/Entry (MSNR)", hint: "Nearest = เลเวลใกล้ราคาที่สุด | Deepest = ใกล้ไส้ sweep (RR ดีกว่า) | ใกล้ HTF ที่สุด = เลเวลที่ทับเส้น HTF" });
 param.number("conf_atr", 0.5, { min: 0, max: 3, step: 0.05, label: "ระยะที่นับว่าทับเส้น HTF (x ATR)", group: "Entry/Entry (MSNR)" });
 param.number("sl_atr", 0.1, { min: 0, max: 2, step: 0.05, label: "SL เลยปลายไส้ sweep (x ATR)", group: "Entry/Entry (MSNR)" });
@@ -51,6 +58,7 @@ param.number("min_rr", 1.5, { min: 0.5, max: 10, step: 0.1, label: "TP ต้อ
 param.number("fb_rr", 2.0, { min: 0.5, max: 10, step: 0.1, label: "TP สำรองถ้าไม่มีเลเวล (R)", group: "Entry/Entry (MSNR)", row: "rr" });
 param.int("entry_exp_h", 72, { min: 1, max: 720, label: "จุดเข้าหมดอายุหลัง (ชั่วโมง)", group: "Entry/Entry (MSNR)", when: "track_en" });
 param.int("entry_keep", 20, { min: 1, max: 60, label: "จำนวนจุดเข้าที่เก็บ/แสดงย้อนหลัง", group: "Entry/Entry (MSNR)" });
+param.bool("en_draw", false, { label: "วาดเส้นจุดเข้า + SL/TP บนกราฟ (ปิด = ดูใน Dashboard)", group: "Entry/Entry (MSNR)" });
 param.bool("track_en", true, { label: "ติดตามผลจุดเข้า (✓ TP · ✗ SL · ✗ ล้ม)", group: "Entry/Entry (MSNR)" });
 param.bool("flip_on", true, { label: "Flip: จุดเข้ากลับทิศเมื่อจุดเดิมโดน SL (Breaker)", group: "Entry/Entry (MSNR)", when: "track_en" });
 param.bool("show_weak", true, { label: "แสดงจุดเข้าที่จาง (Score ต่ำ / Q1 / นอก Chain)", group: "Entry/Entry (MSNR)" });
@@ -85,11 +93,11 @@ param.int("ob_ext", 15, { min: 0, max: 200, label: "ยื่นโซนไป�
 param.number("ob_max_ha", 3.0, { min: 0, max: 10, step: 0.5, label: "ความสูงโซน TF กราฟไม่เกิน (x ATR) · 0 = ปิด", group: "OB/คัดคุณภาพ", when: "ob_on" });
 param.number("ob_max_hah", 1.5, { min: 0, max: 10, step: 0.5, label: "ความสูงโซน TF ใหญ่ไม่เกิน (x ATR ของ TF นั้น)", group: "OB/คัดคุณภาพ", when: "ob_on" });
 param.choice("ob_remove", ["Wick fully through", "Close beyond"], "Wick fully through", { label: "ลบโซนเมื่อ", group: "OB/คัดคุณภาพ", when: "ob_on" });
-param.multi("ob_tfs", ["TF กราฟ", "HTF 1", "HTF 2"], ["TF กราฟ", "HTF 1", "HTF 2"], { label: "โซนที่ใช้", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
+param.multi("ob_tfs", ["TF กราฟ", "HTF 1", "HTF 2", "M30"], ["TF กราฟ", "HTF 1", "HTF 2", "M30"], { label: "โซนที่ใช้", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 param.int("ob_max_c", 5, { min: 1, max: 30, label: "TF กราฟ: สูงสุด/ฝั่ง", group: "OB/Timeframe & ใช้ใน Setup", row: "obm", when: "ob_on" });
 param.int("ob_max_h", 4, { min: 1, max: 30, label: "TF ใหญ่: สูงสุด/ฝั่ง/TF", group: "OB/Timeframe & ใช้ใน Setup", row: "obm", when: "ob_on" });
 param.choice("ob_show_tf", ["ทุก TF", "เฉพาะ TF กราฟ", "เฉพาะ TF ใหญ่"], "ทุก TF", { label: "แสดงโซนบนกราฟ (Engine ยังใช้ทุกโซน)", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
-param.int("ob_near", 2, { min: 0, max: 10, label: "แสดงเฉพาะโซนใกล้ราคา (ฝั่งละ) · 0 = ทั้งหมด", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
+param.int("ob_near", 5, { min: 0, max: 10, label: "แสดงเฉพาะโซนใกล้ราคา (ฝั่งละ) · 0 = ทั้งหมด", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 param.bool("ob_score", true, { label: "Score +1 เมื่อ Entry ทับโซน OB", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 param.choice("ob_poi", ["ปิด", "OB TF ใหญ่", "ทุก OB"], "OB TF ใหญ่", { label: "OB เป็น POI (เปิดโซนรอ Sweep)", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 
@@ -112,8 +120,8 @@ param.bool("ch_gate", true, { label: "D: Setup ต้องอยู่ใน Ch
 param.multi("ch_e", ["Q1 สัปดาห์ (จันทร์)", "วันศุกร์", "Q1 เดือน (สัปดาห์แรก)"], ["Q1 สัปดาห์ (จันทร์)"], { label: "E: ไม่ตั้งไม้", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)" });
 param.bool("ch_brg", true, { label: "นับ Q4↔Q1 เป็น Chain (รอยต่อรอบ)", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)" });
 param.bool("ch_no_q1", true, { label: "Chain Q1 (สะสม) → จุดเข้าจาง", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)" });
-param.bool("ch_bg", true, { label: "แรเงาช่วง Chain บนกราฟ", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
-param.bool("ch_lab", true, { label: "ป้าย ⛓ ตอนเริ่ม Chain", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
+param.bool("ch_bg", false, { label: "แรเงาช่วง Chain บนกราฟ", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
+param.bool("ch_lab", false, { label: "ป้าย ⛓ ตอนเริ่ม Chain", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
 
 // หน้า: แสดงผล
 param.bool("show_sm", true, { label: "แสดง Sweep / MSS", group: "แสดงผล/บนกราฟ" });
@@ -125,9 +133,12 @@ param.bool("ob_bars", true, { label: "ระบายแท่ง OB (TF กร�
 param.bool("ltf_near", true, { label: "แสดงเส้นเลเวล TF กราฟเฉพาะในโซนรอบเลเวล HTF", group: "แสดงผล/บนกราฟ" });
 param.int("line_w", 1, { min: 1, max: 3, label: "ความหนาเส้น", group: "แสดงผล/บนกราฟ", row: "lw" });
 param.int("line_ext", 10, { min: 2, max: 60, label: "ยื่นเส้นไปทางขวา (แท่ง)", group: "แสดงผล/บนกราฟ", row: "lw" });
-param.int("txt_size", 11, { min: 8, max: 16, label: "ขนาดตัวอักษรป้าย (px)", group: "แสดงผล/บนกราฟ", row: "tx" });
+param.int("txt_size", 9, { min: 6, max: 16, label: "ขนาดตัวอักษรป้าย (px)", group: "แสดงผล/บนกราฟ", row: "tx" });
 param.int("price_dec", 2, { min: 0, max: 6, label: "ทศนิยมราคา", group: "แสดงผล/บนกราฟ", row: "tx" });
-param.bool("show_c", true, { label: "แสดงแท่งเทียน TF ใหญ่ทางขวา", group: "แสดงผล/แท่งเทียน TF ใหญ่" });
+param.bool("lab_short", true, { label: "ป้ายแบบย่อ (Sw H4·M30 แทน Sweep H4 · Sweep M30)", group: "แสดงผล/บนกราฟ" });
+param.int("lab_keep", 4, { min: 0, max: 50, label: "ข้อความป้าย Sweep / SMT: แสดงเฉพาะล่าสุด (อัน) · 0 = ทั้งหมด", group: "แสดงผล/บนกราฟ", hint: "ป้ายเก่ากว่านี้เหลือแค่เส้น (ข้อความหาย) → ป้ายไม่ทับกัน" });
+param.bool("lab_mid", true, { label: "วางข้อความป้าย Sweep / SMT / SSMT ไว้กลางเส้น", group: "แสดงผล/บนกราฟ", hint: "ปิด = ไว้ที่ปลายเส้น (แท่ง Sweep) แบบเดิม" });
+param.bool("show_c", false, { label: "แสดงแท่งเทียน TF ใหญ่ทางขวา", group: "แสดงผล/แท่งเทียน TF ใหญ่" });
 param.choice("c_tf_a", ["H1", "H4", "D"], "H4", { label: "TF A", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "ca", when: "show_c" });
 param.int("c_na", 4, { min: 1, max: 12, label: "จำนวนแท่ง", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "ca", when: "show_c" });
 param.choice("c_tf_b", ["M15", "M30", "H1", "H4"], "H1", { label: "TF B", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "cb", when: "show_c" });
@@ -147,6 +158,7 @@ param.color("col_ocl", "#ce93d8", { label: "OCL", group: "สี/เส้นแ
 param.color("col_sw", "#b2b5be", { label: "Sweep", group: "สี/เส้นและป้าย", row: "c3" });
 param.color("col_smt", "#b388ff", { label: "SMT", group: "สี/เส้นและป้าย", row: "c3" });
 param.color("col_cd", "#29b6f6", { label: "CISD", group: "สี/เส้นและป้าย", row: "c4" });
+param.color("col_crt", "#ff9800", { label: "CRT", group: "สี/เส้นและป้าย", row: "c5" });
 param.color("col_txt", "#d1d4dc", { label: "ตัวอักษร / TO / แท่งเทียน", group: "สี/เส้นและป้าย", row: "c4" });
 param.color("col_q4", "#2962ff", { label: "Quarter Q4 / Chain Q4", group: "สี/เส้นและป้าย" });
 param.color("ob_c_sup", "#ef5350", { label: "OB TF กราฟ Supply", group: "สี/โซน OB", row: "o1", when: "ob_on" });
@@ -215,6 +227,9 @@ string("v11", { max_bytes: 600 });
 string("v12", { max_bytes: 900 });
 string("v13", { max_bytes: 600 });
 string("v14", { max_bytes: 600 });
+string("k15", { max_bytes: 96 });
+string("v15", { max_bytes: 600 });
+string("t15", { max_bytes: 900 });
 string("t8", { max_bytes: 2200 });
 string("t9", { max_bytes: 2200 });
 string("t10", { max_bytes: 2200 });
@@ -242,11 +257,12 @@ output("dc11", none, overlay, { description: "สีแถว 11" });
 output("dc12", none, overlay, { description: "สีแถว 12" });
 output("dc13", none, overlay, { description: "สีแถว 13" });
 output("dc14", none, overlay, { description: "สีแถว 14" });
+output("dc15", none, overlay, { description: "สีแถว 15" });
 // ลำดับสี: 0 ตัวอักษร · 1 จาง · 2 ขึ้น · 3 ลง · 4 SMT · 5 น้ำเงิน · 6 ส้ม · 7 ฟ้า
 render.table("dash", {
-  rows: 15,
+  rows: 16,
   cols: 2,
-  cells: ["k0", "v0", "k1", "v1", "k2", "v2", "k3", "v3", "k4", "v4", "k5", "v5", "k6", "v6", "k7", "v7", "k8", "v8", "k9", "v9", "k10", "v10", "k11", "v11", "k12", "v12", "k13", "v13", "k14", "v14"],
+  cells: ["k0", "v0", "k1", "v1", "k2", "v2", "k3", "v3", "k4", "v4", "k5", "v5", "k6", "v6", "k7", "v7", "k8", "v8", "k9", "v9", "k10", "v10", "k11", "v11", "k12", "v12", "k13", "v13", "k14", "v14", "k15", "v15"],
   position: "bottom_right",
   position_by: "dash_pos_i",
   positions: ["bottom_right", "top_right", "bottom_left", "top_left"],
@@ -281,6 +297,7 @@ render.table("dash", {
     { cell: "k12", align: "left", text_color: "theme.muted" },
     { cell: "k13", align: "left", text_color: "theme.muted" },
     { cell: "k14", align: "left", text_color: "theme.muted" },
+    { cell: "k15", align: "left", text_color: "theme.muted" },
     { cell: "v0", text_color_by: "dc0", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"] },
     { cell: "v1", text_color_by: "dc1", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"] },
     { cell: "v2", text_color_by: "dc2", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"] },
@@ -296,6 +313,7 @@ render.table("dash", {
     { cell: "v12", text_color_by: "dc12", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"], tooltip: "t12" },
     { cell: "v13", text_color_by: "dc13", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"], tooltip: "t13" },
     { cell: "v14", text_color_by: "dc14", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"] },
+    { cell: "v15", text_color_by: "dc15", text_colors: ["theme.text", "theme.muted", "#26a69a", "#ef5350", "#b388ff", "#5b8cff", "#ff9800", "#29b6f6"], tooltip: "t15" },
   ],
 });
 
@@ -606,6 +624,16 @@ class Agg {
   rL: f64 = NaN;
   rHf: bool = false;
   rLf: bool = false;
+  // CRT (แท่ง 2 กวาด High/Low ของแท่ง 1 แล้วปิดกลับเข้ากรอบ) · crD 1 ขึ้น · -1 ลง · 0 ไม่มี
+  crD: i32 = 0;
+  crH: f64 = NaN;     // High แท่ง 1
+  crL: f64 = NaN;     // Low แท่ง 1
+  crX: f64 = NaN;     // ปลายไส้ที่กวาด (แท่ง 2)
+  crT: f64 = NaN;     // เวลาเปิดแท่ง 1
+  crSt: i32 = 0;      // 0 ทำงาน · 1 ถึง 50% · 2 ถึงเป้า · -1 ล้ม
+  sh: f64 = 0.0;      // เลื่อนจุดเริ่มแท่ง (Weekly เริ่มอาทิตย์ 18:00 NY)
+  keyT: bool = false; // CRT: แท่ง 2 ต้องเปิด 01:00 / 05:00 / 09:00 NY
+  lastOff: f64 = 0.0; // offset NY ล่าสุดที่ป้อน (คำนวณชั่วโมง NY ของแท่ง)
   lv: LvPool = new LvPool();
   ob: ObPool = new ObPool();
   // Sweep ของ TF นี้ (ไส้ทะลุ swing แล้วปิดกลับ)
@@ -661,7 +689,7 @@ class Agg {
   // เวลาปิดของแท่ง TF นี้ที่กำลังเดิน (UTC วินาที)
   endTime(off: f64): f64 {
     if (this.streamMode) return this.ct + this.P;
-    return (this.key + 1.0) * this.P - 21600.0 - off;
+    return (this.key + 1.0) * this.P + this.sh - 21600.0 - off;
   }
   beginBar(): void {
     this.justClosed = false;
@@ -673,7 +701,8 @@ class Agg {
   // โหมดสำรอง (ไม่มีข้อมูล candles stream): รวมแท่งกราฟเป็นแท่ง TF นี้ · วันเทรดเริ่ม 18:00 NY
   feed(t: f64, off: f64, o: f64, h: f64, l: f64, c: f64, xh: f64, xl: f64): bool {
     if (!this.on || this.streamMode) return false;
-    const k = Math.floor((t + off + 21600.0) / this.P);
+    const k = Math.floor((t + off + 21600.0 - this.sh) / this.P);
+    this.lastOff = off;
     if (k != this.key) {
       if (!isNaN(this.key)) {
         this.close(this.ct, this.co, this.ch, this.cl, this.cc, this.xch, this.xcl);
@@ -750,9 +779,51 @@ class Agg {
     } else {
       this.atr = (this.atr * 13.0 + tr) / 14.0;
     }
+    this.crtStep(ct, ch, cl, cc);
     if (this.fLv) this.calcLv(now);
     if (this.fSw) this.calcSw(now);
     if (this.fSmt) this.calcSmt();
+  }
+  // ทิศของ TF นี้: CRT ที่ยังทำงาน → ไม่มี → Storyline (Rejection / BOS)
+  sty(): i32 { return crtOn && this.live() ? this.crD : this.story; }
+  // CRT ที่ยังไม่จบ (ยังไม่ถึงเป้าอีกฝั่ง · ยังไม่ล้ม)
+  live(): bool { return this.crD != 0 && this.crSt != 2; }
+  crtStep(ct: f64, ch: f64, cl: f64, cc: f64): void {
+    if (this.crD != 0) {
+      const md = (this.crH + this.crL) * 0.5;
+      if (this.crD == 1) {
+        if (cc < this.crX) { this.crD = 0; this.crSt = -1; }
+        else if (ch >= this.crH) this.crSt = 2;
+        else if (this.crSt < 1 && ch >= md) this.crSt = 1;
+      } else {
+        if (cc > this.crX) { this.crD = 0; this.crSt = -1; }
+        else if (cl <= this.crL) this.crSt = 2;
+        else if (this.crSt < 1 && cl <= md) this.crSt = 1;
+      }
+    }
+    const ph = this.H.ago(1);
+    const pl = this.L.ago(1);
+    if (isNaN(ph) || isNaN(pl)) return;
+    // แท่ง 2 ต้องเปิดเวลาสำคัญ 01:00 / 05:00 / 09:00 NY (เปิดในตั้งค่า)
+    if (this.keyT && crtKeyOnly) {
+      const sec = ((ct + this.lastOff) % 86400.0 + 86400.0) % 86400.0;
+      const hr = i32(Math.floor(sec / 3600.0 + 0.01));
+      if (hr != 1 && hr != 5 && hr != 9) return;
+    }
+    // กวาดฝั่งเดียว (อีกฝั่งไม่แตะ) แล้วปิดกลับเข้ากรอบแท่ง 1
+    const bu = cl < pl && ch <= ph && cc > pl && cc < ph;
+    const be = ch > ph && cl >= pl && cc < ph && cc > pl;
+    let d: i32 = 0;
+    if (bu) d = 1;
+    else if (be) d = -1;
+    if (d != 0) {
+      this.crD = d;
+      this.crH = ph;
+      this.crL = pl;
+      this.crX = d == 1 ? cl : ch;
+      this.crT = this.T.ago(1);
+      this.crSt = 0;
+    }
   }
   calcLv(now: i32): void {
     const a = this.atr;
@@ -768,17 +839,19 @@ class Agg {
     }
     const ph = pivotHi(this.C, htfL, htfR);
     const pl = pivotLo(this.C, htfL, htfR);
-    // Storyline: ปิดทะลุ swing = BOS · ไส้แตะ swing แล้วปิดแท่งกลับทิศ = Rejection
+    // Storyline: ไส้แตะ swing แล้วปิดแท่งกลับทิศ = Rejection · ปิดทะลุ swing = BOS (เปิดในตั้งค่า) · swing ใช้ไส้ (ค่าเริ่ม) หรือราคาปิด
+    const sph = styWick ? pivotHi(this.H, htfL, htfR) : ph;
+    const spl = styWick ? pivotLo(this.L, htfL, htfR) : pl;
     if (!isNaN(this.rH)) {
-      if (c > this.rH) { this.story = 1; this.rH = NaN; }
+      if (c > this.rH) { if (styBos) this.story = 1; this.rH = NaN; }
       else if (this.rHf && this.lh >= this.rH && c < this.lo) { this.story = -1; this.rHf = false; }
     }
     if (!isNaN(this.rL)) {
-      if (c < this.rL) { this.story = -1; this.rL = NaN; }
+      if (c < this.rL) { if (styBos) this.story = -1; this.rL = NaN; }
       else if (this.rLf && this.ll <= this.rL && c > this.lo) { this.story = 1; this.rLf = false; }
     }
-    if (!isNaN(ph)) { this.rH = ph; this.rHf = true; }
-    if (!isNaN(pl)) { this.rL = pl; this.rLf = true; }
+    if (!isNaN(sph)) { this.rH = sph; this.rHf = true; }
+    if (!isNaN(spl)) { this.rL = spl; this.rLf = true; }
     // เลเวล MSNR ของ TF นี้: ปิดทะลุ → Flip / ลบ · ไส้แตะ = ไม่ Fresh
     this.lv.update(c, this.lh, this.ll, tl, now, true);
     if (!isNaN(ph)) this.lv.add(ph, lvT(this.T.ago(htfR), this.P, false, ph), -1, T_A, now, mt);
@@ -873,6 +946,12 @@ let reqDisp = false;
 let dispAtr: f64 = 0.8;
 let reqFvg = false;
 let needStory = true;
+let storyPt = false;
+let trigCd = true;
+let enShow = false;
+let mssAt = false;
+let obUseM = true;
+let obLd3 = false;
 let entryAt: i32 = 0;
 let confA: f64 = 0.5;
 let slA: f64 = 0.1;
@@ -960,7 +1039,10 @@ let ltfNear = true;
 let labPct: f64 = 3.5;
 let lw: i32 = 1;
 let offs: i32 = 10;
-let txtSz: i32 = 11;
+let txtSz: i32 = 9;
+let labShort = true;
+let labKeep: i32 = 4;
+let labMid = true;
 let pDec: i32 = 2;
 let showC = true;
 let cTfASel: i32 = 1;
@@ -1059,6 +1141,80 @@ let A30 = new Agg();
 let A1H = new Agg();
 let A4H = new Agg();
 let A1D = new Agg();
+let A1W = new Agg();    // Weekly (CRT อย่างเดียว)
+let A4C = new Agg();    // H4 แบบ UTC (CRT อย่างเดียว · ตรงกับแท่ง H4 บนกราฟ OpenMarket)
+let crtKeyOnly = true;
+let wkFedT: f64 = NaN;  // เวลาแท่ง H1 stream ล่าสุดที่ป้อน Weekly
+// ตาราง Weekly จากแท่ง H1 ทุกแท่ง (stream อาจส่งแท่งใหม่ก่อนแท่งเก่า) → W-CRT จาก 2 สัปดาห์ที่ปิดแล้วล่าสุด
+const WK_N: i32 = 8;
+const wkK = new StaticArray<f64>(WK_N);
+const wkH = new StaticArray<f64>(WK_N);
+const wkL = new StaticArray<f64>(WK_N);
+const wkC = new StaticArray<f64>(WK_N);
+const wkT0 = new StaticArray<f64>(WK_N);
+const wkT1 = new StaticArray<f64>(WK_N);
+let wkInit = false;
+let wkLiveK: f64 = NaN;
+let wkLiveH: f64 = NaN;
+let wkLiveL: f64 = NaN;
+function wkIdx(k: f64): i32 {
+  for (let j: i32 = 0; j < WK_N; j++) if (wkK[j] == k) return j;
+  return -1;
+}
+function wkAdd(tc: f64, off: f64, o: f64, h: f64, l: f64, c: f64): void {
+  if (!wkInit) { for (let j: i32 = 0; j < WK_N; j++) wkK[j] = -1e18; wkInit = true; }
+  const k = Math.floor((tc + off + 21600.0 - 345600.0) / 604800.0);
+  let i = wkIdx(k);
+  if (i < 0) {
+    i = 0;
+    for (let j: i32 = 1; j < WK_N; j++) if (wkK[j] < wkK[i]) i = j;
+    if (wkK[i] > k) return;   // เก่ากว่าทุกสัปดาห์ที่เก็บไว้
+    wkK[i] = k; wkH[i] = h; wkL[i] = l; wkC[i] = c; wkT0[i] = tc; wkT1[i] = tc;
+    return;
+  }
+  if (h > wkH[i]) wkH[i] = h;
+  if (l < wkL[i]) wkL[i] = l;
+  if (tc < wkT0[i]) wkT0[i] = tc;
+  if (tc > wkT1[i]) { wkT1[i] = tc; wkC[i] = c; }
+}
+// W-CRT: แท่ง 1 = สัปดาห์ก่อนหน้า 2 · แท่ง 2 = สัปดาห์ที่แล้ว · สถานะ 50% / เป้า จากสัปดาห์นี้
+function wkCrt(): void {
+  if (!wkInit || isNaN(wkLiveK)) return;
+  const i1 = wkIdx(wkLiveK - 2.0);
+  const i2 = wkIdx(wkLiveK - 1.0);
+  if (i1 < 0 || i2 < 0) return;
+  const ph = wkH[i1];
+  const pl = wkL[i1];
+  const ch = wkH[i2];
+  const cl = wkL[i2];
+  const cc = wkC[i2];
+  let d: i32 = 0;
+  if (cl < pl && ch <= ph && cc > pl && cc < ph) d = 1;
+  else if (ch > ph && cl >= pl && cc < ph && cc > pl) d = -1;
+  if (d == 0) { A1W.crD = 0; A1W.crSt = 0; return; }
+  A1W.crD = d;
+  A1W.crH = ph;
+  A1W.crL = pl;
+  A1W.crX = d == 1 ? cl : ch;
+  A1W.crT = wkT0[i1];
+  const i3 = wkIdx(wkLiveK);
+  const hi = nmax(wkLiveH, i3 >= 0 ? wkH[i3] : NaN);
+  const lo = nmin(wkLiveL, i3 >= 0 ? wkL[i3] : NaN);
+  const md = (ph + pl) * 0.5;
+  let st: i32 = 0;
+  if (d == 1) st = hi >= ph ? 2 : hi >= md ? 1 : 0;
+  else st = lo <= pl ? 2 : lo <= md ? 1 : 0;
+  A1W.crSt = st;
+}
+let styWick = true;
+let styBos = false;
+let crtOn = true;
+let crtW = true;
+let crtDy = true;
+let crtH4 = true;
+let crtLines = true;
+let styCrt = false;     // ทิศหลักมาจาก CRT
+let cCRT: i32 = 0;
 // บทบาท (ชี้ไปที่ตัวของ TF นั้น)
 let aT1: Agg = A1H;     // HTF 1 (เลเวล · OB · Sweep · SMT)
 let aT2: Agg = A4H;     // HTF 2 (เลเวล · Storyline · OB · Sweep · SMT)
@@ -1547,7 +1703,7 @@ function keyTouch(d: i32, fromP: f64, ext: f64): void {
     const hit = d == 1 ? (e > fromP && e <= ext + tol) : (e < fromP && e >= ext - tol);
     if (hit && (isNaN(bd) || Math.abs(e - fromP) < bd)) {
       bd = Math.abs(e - fromP);
-      ktFound = true; ktPrice = e; ktIsOb = true; ktTf = zSrc[i] == 1 ? tf1Code : tf2Code; ktIdx = -1;
+      ktFound = true; ktPrice = e; ktIsOb = true; ktTf = srcCode(zSrc[i]); ktIdx = -1;
     }
   }
 }
@@ -1809,12 +1965,13 @@ function sbPrice(v: f64): void {
   else sb_f64(v, pDec);
 }
 function sbTfCode(code: i32): void {
-  if (code >= 1440) sb_text("D");
+  if (code >= 10080) sb_text("W");
+  else if (code >= 1440) sb_text("D");
   else if (code >= 60) { sb_text("H"); sb_int(i64(code / 60)); }
   else { sb_text("M"); sb_int(i64(code)); }
 }
 function chartCode(): i32 { return imax(1, chSec / 60); }
-function srcCode(src: i32): i32 { return src == 0 ? chartCode() : src == 1 ? tf1Code : tf2Code; }
+function srcCode(src: i32): i32 { return src == 0 ? chartCode() : src == 1 ? tf1Code : src == 3 ? 30 : tf2Code; }
 function sbTags(m: i32): void {
   let first = true;
   if ((m & T_A) != 0) { sb_text("A"); first = false; }
@@ -2059,7 +2216,7 @@ function obHitCode(d: i32, e: f64): i32 {
   if (isNaN(e)) return -1;
   let best: i32 = -1;
   for (let i: i32 = 0; i < zN; i++) {
-    if (zSup[i] == (d == -1) && (!zMit[i] || zTouch[i] >= swBar) && e <= zTop[i] + tol && e >= zBot[i] - tol && zSrc[i] > best) best = zSrc[i];
+    if (zSup[i] == (d == -1) && (!zMit[i] || zTouch[i] >= swBar) && e <= zTop[i] + tol && e >= zBot[i] - tol && (best < 0 || srcCode(zSrc[i]) > srcCode(best))) best = zSrc[i];
   }
   return best < 0 ? -1 : srcCode(best);
 }
@@ -2154,6 +2311,7 @@ function entryOf(d: i32, wick: f64, rbs: f64, zp: f64, eq: f64, close: f64): f64
     let nm: i32 = -1;
     if (i >= 0) {
       if (lvL.kind[i] != d || !lvL.fresh[i]) continue;
+      if ((lvL.tags[i] & ~(T_A | T_V)) == 0) continue;   // A/V ใช้ของ H1/H4 (ลูปล่าง)
       p = lvL.p[i];
       if (!((d == 1 && p > wick && p < close) || (d == -1 && p < wick && p > close))) continue;
       nm = lvL.tags[i];
@@ -2168,6 +2326,21 @@ function entryOf(d: i32, wick: f64, rbs: f64, zp: f64, eq: f64, close: f64): f64
       else pick = Math.abs(p - zp) < Math.abs(best - zp);
     }
     if (pick) { best = p; bn = nm; }
+  }
+  // เลเวล MSNR ของ H1/H4 (A · V · QM · RBS/SBR · OCL) ที่ยัง Fresh ในขา
+  for (let i: i32 = 0; i < hN; i++) {
+    if (hKind[i] != d || !hFresh[i]) continue;
+    const p = hP[i];
+    if (!((d == 1 && p > wick && p < close) || (d == -1 && p < wick && p > close))) continue;
+    const inPD = d == 1 ? p <= eq : p >= eq;
+    if (reqPD && !inPD) continue;
+    let pick = isNaN(best);
+    if (!pick) {
+      if (entryAt == 0) pick = d == 1 ? p > best : p < best;
+      else if (entryAt == 1) pick = d == 1 ? p < best : p > best;
+      else pick = Math.abs(p - zp) < Math.abs(best - zp);
+    }
+    if (pick) { best = p; bn = 4096 + ((hTfm[i] & 15) << 8) + ((hSrc[i] & 3) << 6) + (hTag[i] & 63); }
   }
   const ct = Math.max(atr * confA, mint);
   epName = bn;
@@ -2265,9 +2438,47 @@ const lvlLive = new StaticArray<bool>(N_LVL);
 const obLive = new StaticArray<bool>(N_OB);
 const evLnLive = new StaticArray<bool>(N_EVL);
 const evLbLive = new StaticArray<bool>(N_EVB);
+const elMute = new StaticArray<bool>(N_EVB);
 const enLnLive = new StaticArray<bool>(N_ENL);
 const enLbLive = new StaticArray<bool>(N_ENL);
 const cdLive = new StaticArray<bool>(N_CD);
+const cdLvA = new StaticArray<f64>(N_CD);
+const cdDirA = new StaticArray<i32>(N_CD);
+const cdBarA = new StaticArray<i32>(N_CD);
+const cdT0A = new StaticArray<f64>(N_CD);
+const cdQA = new StaticArray<bool>(N_CD);
+const cdObA = new StaticArray<i32>(N_CD);
+const cdFvA = new StaticArray<i32>(N_CD);
+const cdLvIA = new StaticArray<i32>(N_CD);
+const cdLvGA = new StaticArray<i32>(N_CD);
+const cdLqA = new StaticArray<i32>(N_CD);
+// เส้น CISD ที่ยังไม่ถูกใช้ ยืดไปทางขวาถึงแท่งล่าสุด (ลบแล้ววาดใหม่ · handle ต้อง delete ก่อน set)
+function cdExtend(xR: f64): void {
+  if (!showCD) return;
+  for (let i: i32 = 0; i < N_CD; i++) {
+    if (!cdLive[i] || isNaN(cdT0A[i])) continue;
+    const col = cdQA[i] ? cCD : alpha(cCD, 0.8);
+    const h = cdLn[i];
+    h.delete();
+    h.set(cdT0A[i], cdLvA[i], xR, cdLvA[i]).color(col).width(lw);
+    lnStyle(h, cdQA[i] ? 0 : 1);
+    sb_clear();
+    sb_text(cdQA[i] ? "qCISD" : "tCISD");
+    if (cdKeyAny(cdObA[i], cdFvA[i], cdLvIA[i], cdLqA[i])) { sb_text(" · "); sbCdKey(cdObA[i], cdFvA[i], cdLvIA[i], cdLvGA[i], cdLqA[i]); }
+    sbFit();
+    const lb = cdLb[i];
+    lb.delete();
+    lb.set(xR, cdLvA[i]).text(str_tag_sb);
+    lb.color(col).size(txtSz).align(ALIGN_LEFT).valign(VALIGN_MIDDLE);
+  }
+}
+// CISD ที่ราคากลับมาแตะเลเวลแล้ว (ใช้แล้ว) → ลบ · เหลือเฉพาะโซนปัจจุบัน / ยังไม่ถูกใช้
+function cdPrune(h: f64, l: f64): void {
+  for (let i: i32 = 0; i < N_CD; i++) {
+    if (!cdLive[i] || bi <= cdBarA[i] + 1) continue;
+    if ((cdDirA[i] == 1 && l <= cdLvA[i]) || (cdDirA[i] == -1 && h >= cdLvA[i])) { cdLn[i].delete(); cdLb[i].delete(); cdLive[i] = false; }
+  }
+}
 const chLive = new StaticArray<bool>(N_CH);
 const qtLnLive = new StaticArray<bool>(N_QTL);
 const qtLbLive = new StaticArray<bool>(N_QTL);
@@ -2335,6 +2546,17 @@ const hsT = new StaticArray<f64>(N_HS);
 const hsP = new StaticArray<f64>(N_HS);
 const hsB = new StaticArray<i32>(N_HS);
 const hsUp = new StaticArray<bool>(N_HS);
+const hsMute = new StaticArray<bool>(N_HS);
+function hsTrim(): void {
+  if (labKeep <= 0) return;
+  let n: i32 = 0;
+  for (let k: i32 = 1; k <= N_HS; k++) {
+    const i = (hsHead - k + N_HS * 2) % N_HS;
+    if (!hsLive[i]) continue;
+    n++;
+    if (n > labKeep && !hsMute[i]) { sb_clear(); hsLb[i].text(str_tag_sb); hsMute[i] = true; }
+  }
+}
 let hsHead: i32 = 0;
 function hsText(i: i32): void {
   sb_clear();
@@ -2352,6 +2574,7 @@ function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
       hsB[i] = hsB[i] | (1 << s);
       hsText(i);
       hsLb[i].text(str_tag_sb);
+      hsMute[i] = false;
       return;
     }
   }
@@ -2363,8 +2586,10 @@ function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
   h.set(t1, p1, t2, p2).color(cSMT).width(lw);
   lnStyle(h, 1);
   hsText(i);
-  hsLb[i].set(t2, p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
+  hsLb[i].set(labMid ? (t1 + t2) * 0.5 : t2, labMid ? (p1 + p2) * 0.5 : p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
   hsLive[i] = true;
+  hsMute[i] = false;
+  hsTrim();
 }
 const ssLn = mkLines(ID_SS_LN, N_SS);
 const ssLb = mkLabels(ID_SS_LB, N_SS);
@@ -2394,7 +2619,8 @@ function ssmtDraw(c: QtC, k: i32, qLen: f64, t: f64): void {
   sb_text(k == 0 ? "วัน" : k == 1 ? "90m" : "Micro");
   sb_text(s == 1 ? " ▲" : " ▼");
   sbFit();
-  ssLb[k].set(t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
+  const x0 = key * qLen - nyOff - 21600.0;
+  ssLb[k].set(labMid ? (x0 + t) * 0.5 : t, lv).text(str_tag_sb).color(cSMT).size(txtSz).align(labMid ? ALIGN_DEFAULT : ALIGN_LEFT).valign(s == 1 ? VALIGN_TOP : VALIGN_BOTTOM);
   ssLive[k] = true;
 }
 function evLineDel(id: i32): void {
@@ -2408,6 +2634,14 @@ function evLineDel(id: i32): void {
 const elP = new StaticArray<f64>(N_EVB);
 const elT = new StaticArray<f64>(N_EVB);
 const elW = new StaticArray<f64>(N_EVB);
+const elLx = new StaticArray<f64>(N_EVB);
+const elLy = new StaticArray<f64>(N_EVB);
+// ตำแหน่งข้อความ: กลางเส้น (labMid) · ไม่มีเส้น = ที่จุด Sweep
+function elAnchor(i: i32, x1: f64, y1: f64, x2: f64, y2: f64): void {
+  if (!labMid || isNaN(x1) || isNaN(y1)) return;
+  elLx[i] = (x1 + x2) * 0.5;
+  elLy[i] = (y1 + y2) * 0.5;
+}
 const elUp = new StaticArray<bool>(N_EVB);
 const elKind = new StaticArray<i32>(N_EVB);   // 0 = Sweep/SMT · 1 = MSS
 const elSw = new StaticArray<i32>(N_EVB);     // -1 = ไม่มี Sweep TF กราฟ · 0..6 = tag
@@ -2439,19 +2673,19 @@ function elText(i: i32): void {
   let first = true;
   for (let b: i32 = 3; b >= 0; b--) {
     if (!hasBit(elHsw[i], b)) continue;
-    if (!first) sb_text(" · ");
-    sb_text("Sweep ");
+    if (labShort) { sb_text(first ? "Sw " : "·"); }
+    else { if (!first) sb_text(" · "); sb_text("Sweep "); }
     sbTfCode(hswCode(b));
     first = false;
   }
   if (elSw[i] >= 0) {
-    if (!first) sb_text(" · ");
-    sb_text("Sweep");
+    if (!first) sb_text(labShort ? "·" : " · ");
+    sb_text(labShort ? "Sw" : "Sweep");
     if (elSw[i] > 0) { sb_text(" "); sbSwTag(elSw[i]); }
     first = false;
   }
   if (elSmt[i] != 0 || elSwSmt[i]) {
-    if (!first) sb_text(" · ");
+    if (!first) sb_text(labShort ? " | " : " · ");
     sb_text("SMT");
     if (hasBit(elSmt[i], 0)) { sb_text(" "); sbTfCode(chartCode()); }
     if (hasBit(elSmt[i], 3)) sb_text(" M30");
@@ -2465,7 +2699,7 @@ function elDraw(i: i32): void {
   sbFit();
   const h = evLb[i];
   if (evLbLive[i]) h.delete();
-  h.set(elT[i], elP[i]).text(str_tag_sb);
+  h.set(elLx[i], elLy[i]).text(str_tag_sb);
   let col = cSw;
   if (elKind[i] == 1) col = elDir[i] == 1 ? cS : cR;
   else if (elSmt[i] != 0 || elSwSmt[i]) col = cSMT;
@@ -2473,12 +2707,27 @@ function elDraw(i: i32): void {
   if (elKind[i] == 1) h.align(ALIGN_RIGHT).valign(VALIGN_BOTTOM);
   else h.align(ALIGN_DEFAULT).valign(elUp[i] ? VALIGN_TOP : VALIGN_BOTTOM);
   evLbLive[i] = true;
+  elMute[i] = false;
+  evTrim();
+}
+// ป้าย Sweep/SMT เก่ากว่า labKeep อัน → ลบข้อความ (เส้นยังอยู่) กันป้ายทับกัน
+function evTrim(): void {
+  if (labKeep <= 0) return;
+  let n: i32 = 0;
+  for (let k: i32 = 1; k <= N_EVB; k++) {
+    const i = (evLbHead - k + N_EVB * 2) % N_EVB;
+    if (!evLbLive[i] || elKind[i] != 0) continue;
+    n++;
+    if (n > labKeep && !elMute[i]) { sb_clear(); evLb[i].text(str_tag_sb); elMute[i] = true; }
+  }
 }
 function elNew(t: f64, p: f64, up: bool, w: f64): i32 {
   const id = evLbHead;
   evLbHead = (evLbHead + 1) % N_EVB;
   elP[id] = p;
   elT[id] = t;
+  elLx[id] = t;
+  elLy[id] = p;
   elW[id] = w;
   elUp[id] = up;
   elKind[id] = 0;
@@ -2506,23 +2755,24 @@ function smtMark(t1: f64, p1: f64, t2: f64, p2: f64, bit: i32, up: bool, win: f6
   if (i < 0) {
     evLine(t1, p1, t2, p2, cSMT, htf ? 1 : 2);
     i = elNew(t2, p2, up, win);
+    elAnchor(i, t1, p1, t2, p2);
   }
   elSmt[i] = elSmt[i] | (1 << bit);
   elDraw(i);
 }
-function sweepMark(t: f64, p: f64, tag: i32, smt: bool, up: bool): void {
+function sweepMark(t: f64, p: f64, tag: i32, smt: bool, up: bool, x1: f64 = NaN, y1: f64 = NaN): void {
   const w = f64(chSec) * f64(sLen + 1);
   let i = elFind(t, p, w);
-  if (i < 0) i = elNew(t, p, up, w);
+  if (i < 0) { i = elNew(t, p, up, w); elAnchor(i, x1, y1, t, y1); }
   if (elSw[i] < 0) {
     elSw[i] = tag;
     elSwSmt[i] = smt;
   }
   elDraw(i);
 }
-function hswMark(t: f64, p: f64, bit: i32, up: bool, win: f64): void {
+function hswMark(t: f64, p: f64, bit: i32, up: bool, win: f64, x1: f64 = NaN, y1: f64 = NaN): void {
   let i = elFind(t, p, win);
-  if (i < 0) i = elNew(t, p, up, win);
+  if (i < 0) { i = elNew(t, p, up, win); elAnchor(i, x1, y1, t, y1); }
   elHsw[i] = elHsw[i] | (1 << bit);
   elDraw(i);
 }
@@ -2570,13 +2820,13 @@ function hswDraw(a: Agg, bit: i32): void {
     const x1 = exactT(a.swHT, ms, false, a.swH);
     const x2 = exactT(a.swT, ms, false, a.swWH);
     evLine(x1, a.swH, x2, a.swH, cSw, 1);
-    hswMark(x2, a.swWH, bit, false, ms);
+    hswMark(x2, a.swWH, bit, false, ms, x1, a.swH);
   }
   if (!isNaN(a.swL) && !isNaN(a.swLT)) {
     const x1 = exactT(a.swLT, ms, true, a.swL);
     const x2 = exactT(a.swT, ms, true, a.swWL);
     evLine(x1, a.swL, x2, a.swL, cSw, 1);
-    hswMark(x2, a.swWL, bit, true, ms);
+    hswMark(x2, a.swWL, bit, true, ms, x1, a.swL);
   }
 }
 
@@ -2638,6 +2888,8 @@ const CK_PSP: i32 = 11;
 const CK_CD: i32 = 12;
 const CK_CH: i32 = 13;
 const CK_CHS: i32 = 14;
+const CK_STY: i32 = 15;
+const CK_MSS: i32 = 16;
 
 function ck(i: i32, b: i32): void {
   sb_text(hasBit(enCk[i], b) ? "✓" : "✗");
@@ -2681,6 +2933,8 @@ function sbCheck(i: i32): void {
     if (enInCh[i]) { sbChainPk(enChV[i]); sb_text(" "); sbChQs(enChP[i]); }
   }
   if (chSOn) { sb_text(" "); ck(i, CK_CHS); sb_text("⛓S"); }
+  if (storyPt) { sb_text(" "); ck(i, CK_STY); sb_text("Story"); }
+  if (trigCd) { sb_text(" "); ck(i, CK_MSS); sb_text("MSS"); }
 }
 // แบบย่อ: แสดงเฉพาะข้อที่ไม่ผ่าน (ข้อความเต็มอยู่ใน tooltip)
 function ckF(i: i32, b: i32, nm: string): i32 {
@@ -2705,6 +2959,8 @@ function sbCheckFails(i: i32): void {
   if (cisdOn) n += ckF(i, CK_CD, "CISD");
   if (chOn) n += ckF(i, CK_CH, "⛓");
   if (chSOn) n += ckF(i, CK_CHS, "⛓S");
+  if (storyPt) n += ckF(i, CK_STY, "Story");
+  if (trigCd) n += ckF(i, CK_MSS, "MSS");
   if (n == 0) sb_text("ผ่านครบ ✓");
 }
 // ข้อความป้ายจุดเข้า (Pine txt)
@@ -2722,6 +2978,7 @@ function sbEntry(i: i32): void {
     sb_text(" · ");
     if (enName[i] == -2) sb_text("CE 50%");
     else if (enName[i] < 0) sb_text(d == 1 ? "RBS" : "SBR");
+    else if (enName[i] >= 4096) { const nm = enName[i]; sbTfm((nm >> 8) & 15, (nm >> 6) & 3); sb_text(" "); sbTags(nm & 63); }
     else sbTags(enName[i]);
     if (enOv[i]) sb_text(" ✦");
     sb_text(" · ");
@@ -2755,6 +3012,7 @@ function enKill(i: i32): void {
 }
 // วาดจุดเข้า: เส้น Entry + SL/TP อ้างอิงจาง + ป้าย 3 อัน
 function enDraw(i: i32): void {
+  if (!enShow) { if (enDrawn[i]) enKill(i); return; }
   if (!inDraw && !enDrawn[i]) return;
   const d = enD[i];
   const st = enSt[i];
@@ -3022,6 +3280,16 @@ function cdDraw(e: CisdEv): void {
   lb.set(e.t1, e.lv).text(str_tag_sb);
   lb.color(col).size(txtSz).align(ALIGN_LEFT).valign(VALIGN_MIDDLE);
   cdLive[id] = true;
+  cdLvA[id] = e.lv;
+  cdT0A[id] = e.t0;
+  cdQA[id] = e.q;
+  cdObA[id] = e.kOb;
+  cdFvA[id] = e.kFv;
+  cdLvIA[id] = e.kLvI;
+  cdLvGA[id] = e.kLvG;
+  cdLqA[id] = e.kLq;
+  cdDirA[id] = e == cdU ? 1 : -1;
+  cdBarA[id] = bi;
   e.drawn = true;
 }
 function cdSet(e: CisdEv, lv: f64, t0: f64, t1: f64, q: bool): void {
@@ -3037,6 +3305,39 @@ function cdSet(e: CisdEv, lv: f64, t0: f64, t1: f64, q: bool): void {
   e.kLq = kyLq;
   e.drawn = false;
 }
+// CISD ยึดขา: swing (pivot ตาม Swing length) ก่อนจุดสุดของขา → เลเวล = ราคาเปิดแท่งแรกที่ปิดสวนทางนับจาก swing นั้น
+let lgLv: f64 = NaN;
+let lgT: f64 = NaN;
+let lgX: f64 = NaN;   // จุดสุดของขานับจาก swing
+let lgB: i32 = -1;    // bar index ของ swing
+function legAnchor(dn: bool): void {
+  lgLv = NaN;
+  lgT = NaN;
+  lgX = NaN;
+  lgB = -1;
+  const L = imax(sLen, 1);
+  const lim = imin(bH.cnt - L - 1, 120);
+  let pk: i32 = -1;
+  for (let k: i32 = L; k <= lim; k++) {
+    const v = dn ? bH.ago(k) : bL.ago(k);
+    if (isNaN(v)) break;
+    let ok = true;
+    for (let j: i32 = 1; j <= L && ok; j++) {
+      const a = dn ? bH.ago(k - j) : bL.ago(k - j);
+      const b = dn ? bH.ago(k + j) : bL.ago(k + j);
+      if (dn ? a > v : a < v) ok = false;
+      if (!isNaN(b) && (dn ? b > v : b < v)) ok = false;
+    }
+    if (ok) { pk = k; break; }
+  }
+  if (pk < 0) return;
+  for (let k: i32 = pk; k >= 0; k--) lgX = dn ? nmin(lgX, bL.ago(k)) : nmax(lgX, bH.ago(k));
+  for (let k: i32 = pk; k >= 0; k--) {
+    const o = bO.ago(k);
+    const c = bC.ago(k);
+    if (dn ? c < o : c > o) { lgLv = o; lgT = bT.ago(pk); lgB = bi - pk; return; }
+  }
+}
 // ยืนยัน CISD + สร้างชุดแท่งสวนทาง (แท่งที่ปิดแล้ว)
 function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
   if (!isNaN(cdBuR)) {
@@ -3045,7 +3346,6 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
       const hit = cdKey(cdBuX, true, cdBuB, h, l, c);
       if (!cdKeyOn || hit) {
         cdSet(cdU, cdBuR, cdBuRT, t, cdQ(cdBuX, true));
-        if (inDraw && (cdU.q || cdAll)) cdDraw(cdU);
       }
       cdBuR = NaN;
       cdBuX = NaN;
@@ -3058,7 +3358,6 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
       const hit = cdKey(cdBeX, false, cdBeB, h, l, c);
       if (!cdKeyOn || hit) {
         cdSet(cdD, cdBeR, cdBeRT, t, cdQ(cdBeX, false));
-        if (inDraw && (cdD.q || cdAll)) cdDraw(cdD);
       }
       cdBeR = NaN;
       cdBeX = NaN;
@@ -3071,11 +3370,11 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
     cdDnN += 1;
     cdDnL = Math.min(cdDnL, l);
     cdUpN = 0;
+    // เลเวลยึด swing ล่าสุดของขา (แท่งแดงตอนเด้งกลับในขาเดิม → swing เดิม → เลเวลไม่ย้าย)
     if (cdDnN >= cdMin) {
-      cdBuR = cdDnO;
-      cdBuRT = cdDnT;
-      if (isNaN(cdBuX)) cdBuB = cdDnI;
-      cdBuX = nmin(cdBuX, cdDnL);
+      legAnchor(true);
+      if (!isNaN(lgLv) && lgLv > lgX) { cdBuR = lgLv; cdBuRT = lgT; cdBuX = lgX; cdBuB = lgB; }
+      else { cdBuR = cdDnO; cdBuRT = cdDnT; if (isNaN(cdBuX)) cdBuB = cdDnI; cdBuX = nmin(cdBuX, cdDnL); }
     }
   } else if (c > o) {
     if (cdUpN == 0) { cdUpO = o; cdUpT = t; cdUpH = h; cdUpI = bi; }
@@ -3083,10 +3382,9 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
     cdUpH = Math.max(cdUpH, h);
     cdDnN = 0;
     if (cdUpN >= cdMin) {
-      cdBeR = cdUpO;
-      cdBeRT = cdUpT;
-      if (isNaN(cdBeX)) cdBeB = cdUpI;
-      cdBeX = nmax(cdBeX, cdUpH);
+      legAnchor(false);
+      if (!isNaN(lgLv) && lgLv < lgX) { cdBeR = lgLv; cdBeRT = lgT; cdBeX = lgX; cdBeB = lgB; }
+      else { cdBeR = cdUpO; cdBeRT = cdUpT; if (isNaN(cdBeX)) cdBeB = cdUpI; cdBeX = nmax(cdBeX, cdUpH); }
     }
   }
 }
@@ -3369,7 +3667,13 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
   if (ss == 2 && bi > swBar) {
     if ((dir == 1 && l < swWk) || (dir == -1 && h > swWk)) {
       evLineDel(msId); msId = -1; ss = zoneAlive ? 1 : 0;
-    } else if ((dir == 1 && c > mLvl) || (dir == -1 && c < mLvl)) {
+    } else if (trigCd && (dir == 1 ? cdU : cdD).bar >= swBar && (dir == 1 ? cdU : cdD).bar <= bi) {
+      // CISD ตรงทิศหลัง Sweep → ยืนยันทันที (MSS = คะแนน +1 ถ้าปิดทะลุแล้ว)
+      mssAt = (dir == 1 && c > mLvl) || (dir == -1 && c < mLvl);
+      mDisp = Math.abs(c - o);
+      kzHit = kzHit || inKz;
+      ss = reqFvg ? 3 : 31;
+    } else if (!trigCd && ((dir == 1 && c > mLvl) || (dir == -1 && c < mLvl))) {
       const dispOk = !reqDisp || Math.abs(c - o) >= dispAtr * atr;
       if (dispOk) {
         mDisp = Math.abs(c - o);
@@ -3408,7 +3712,7 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     const mx = reqFvg ? bT.ago(1) : t;
     evLineDel(msId);
     msId = -1;
-    if (showSM && inDraw) {
+    if (showSM && inDraw && (!trigCd || mssAt)) {
       evLine(mT, mLvl, mx, mLvl, dir == 1 ? cS : cR, 0);
       mssMark(mx, mLvl, dir);
     }
@@ -3447,8 +3751,9 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     const amdx = amdOn && !isNaN(ep) && qtDir == dir;
     // CISD ตรงทิศ เกิดตั้งแต่แท่ง Sweep ถึงแท่ง MSS นี้
     const cdE = dir == 1 ? cdU : cdD;
-    const cdOk = cisdOn && cdE.bar >= swBar && cdE.bar <= bi;
-    if (cdOk && inDraw) cdDraw(cdE);
+    const cdHit = cdE.bar >= swBar && cdE.bar <= bi;
+    const cdOk = cisdOn && cdHit && (!trigCd || cdE.q);
+    if (cdHit && inDraw) cdDraw(cdE);
     sc += (obOk ? 1 : 0) + (qtMode == 1 && amdx ? 1 : 0) + (ssmtPt ? (ssOk ? 1 : 0) : (smtOk && !smtHit ? 1 : 0)) + (psp ? 1 : 0) + (cdOk ? 1 : 0);
     // ⛓ Chain: อยู่ใน Chain ตอน Sweep หรือตอน MSS · เฟสใช้ Chain ตอน MSS ก่อน (ไม่มี → ตอน Sweep)
     const chSw = swChN > 0;
@@ -3459,7 +3764,9 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     const chExp = chPU == 2 ? (qtDir != 0 ? qtDir : sty) : chPU == 3 ? (qdDirG != 0 ? qdDirG : qtDir) : 0;
     const chB = inCh && ((chPU == 1 || chPU == 4) ? chSw && swChP == chPU : (chPU == 2 || chPU == 3) ? chExp == dir : false);
     const chSm = chSOn && inCh && (ssOk || (cdOk && cdE.q));
-    sc += (chB ? 1 : 0) + (chSm ? 1 : 0);
+    const styOk = storyPt && sty == dir;
+    const msOk = trigCd && mssAt;
+    sc += (chB ? 1 : 0) + (chSm ? 1 : 0) + (styOk ? 1 : 0) + (msOk ? 1 : 0);
     // D: แท่ง MSS อยู่ใน Chain + Sweep เกิดก่อน Chain เริ่มไม่เกิน 90 นาที · E: Q1 สัปดาห์ / ศุกร์ / Q1 เดือน
     const chGOk = chAct && !isNaN(swTm) && !isNaN(chT0) && swTm >= chT0 - 5400.0;
     let chWhy: i32 = 0;
@@ -3487,8 +3794,10 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
     if (cdOk) ckm |= 1 << CK_CD;
     if (chB) ckm |= 1 << CK_CH;
     if (chSm) ckm |= 1 << CK_CHS;
+    if (styOk) ckm |= 1 << CK_STY;
+    if (msOk) ckm |= 1 << CK_MSS;
     if (qtWhy == 0 && adrOut(dir, c)) qtWhy = 9;
-    if (qtWhy == 0 && needStory && h1On && h2On && (aT1.story != dir || aT2.story != dir)) qtWhy = 10;
+    if (qtWhy == 0 && needStory && h1On && h2On && (aT1.sty() != dir || aT2.sty() != dir)) qtWhy = 10;
     if (qtWhy == 0 && qtDayOk && !isNaN(qdTO) && !isNaN(ep) && (dir == 1 ? ep > qdTO : ep < qdTO)) qtWhy = 11;
     if (isNaN(ep)) {
       skipCode = 2; skipDir = dir;
@@ -3764,8 +4073,8 @@ function engine(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): voi
       if (bearSw && hitAH) aH = NaN;
       if (showSM && inDraw) {
         if (!isNaN(swT)) evLine(swT, swP, t, swP, cSw, 2);
-        sweepMark(t, swWk, swTag, swSmt, bullSw);
-        if (!isNaN(mtm)) msId = evLine(mtm, m, t, m, alpha(bullSw ? cS : cR, 0.6), 1);
+        sweepMark(t, swWk, swTag, swSmt, bullSw, swT, swP);
+        if (!isNaN(mtm) && !trigCd) msId = evLine(mtm, m, t, m, alpha(bullSw ? cS : cR, 0.6), 1);
       }
     }
   }
@@ -4361,6 +4670,8 @@ function drawLast(t: f64, c: f64): void {
   for (let i: i32 = coN; i < 2; i++) if (cOpLive[i]) { cOp[i].delete(); cOpLive[i] = false; }
   drawQtBand(t, c);
   drawSmtLive();
+  drawCrt(xR);
+  cdExtend(xR);
   drawDash(t, c);
 }
 
@@ -4374,7 +4685,7 @@ function phCol(p: i32): f64 { return p == 0 ? 1.0 : p == 1 ? 3.0 : p == 2 ? 2.0 
 function drawDash(t: f64, c: f64): void {
   out_dash_pos_i(f64(dashPos));
   out_dash_fs(f64(dashFont));
-  out_dash_rows(showDash ? 15.0 : 0.0);
+  out_dash_rows(showDash ? 16.0 : 0.0);
   if (!showDash) return;
   const sty = styG;
   const cmp = dashCompact;
@@ -4386,8 +4697,14 @@ function drawDash(t: f64, c: f64): void {
   else if (sty == -1) sb_text("▼ Bearish (");
   else sb_text("— No trend (");
   sbTfCode(styTfCode);
+  if (styCrt) sb_text("-CRT");
   sb_text(")");
-  if (h1On && h2On && aT1.story != aT2.story) sb_text(" · H1/H4 ไม่ตรง");
+  if (h1On && h2On) {
+    const y1 = aT1.sty();
+    const y2 = aT2.sty();
+    if (y2 == 0) { sb_text(" · "); sbTfCode(tf2Code); sb_text(" รอยืนยัน"); }
+    else if (y1 != 0 && y1 != y2) { sb_text(" · "); sbTfCode(tf1Code); sb_text("/"); sbTfCode(tf2Code); sb_text(" ไม่ตรง"); }
+  }
   if (!isNaN(wkO)) { sb_text(c >= wkO ? " · เหนือ WO" : " · ใต้ WO"); }
   sbFit(); str_v0_sb();
   out_dc0(dCol(sty));
@@ -4734,6 +5051,66 @@ function drawDash(t: f64, c: f64): void {
   sb_text(" ("); sb_int(i64(statDays)); sb_text(" วัน)");
   sbFit(); str_v14_sb();
   out_dc14(dn == 0 ? 1.0 : nTp * 2 >= dn ? 2.0 : 3.0);
+
+  // 15 CRT ทุก TF (แบบย่อ · tooltip = กวาด / 50% / เป้า)
+  str_k15("CRT");
+  for (let pass: i32 = 0; pass < 2; pass++) {
+    const full = pass == 1;
+    sb_clear();
+    if (!crtOn) sb_text("ปิด");
+    else {
+      let first = true;
+      for (let j: i32 = 0; j < 5; j++) {
+        const code = j == 0 ? 10080 : j == 1 ? 1440 : j == 2 ? 240 : j == 3 ? 60 : 30;
+        if (code * 60 <= chSec || !crtAgg(code).live()) continue;
+        if (!first) sb_text(full ? " | " : " · ");
+        first = false;
+        sbCrt(crtAgg(code), code, full);
+      }
+      if (first) sb_text("— ไม่มี CRT ที่ยังไม่จบ");
+    }
+    sbFit();
+    if (pass == 0) str_v15_sb(); else str_t15_sb();
+  }
+  out_dc15(styCrt ? dCol(styG) : 1.0);
+}
+function crtAgg(code: i32): Agg {
+  return code >= 10080 ? A1W : code >= 1440 ? A1D : code >= 240 ? A4C : code >= 60 ? A1H : A30;
+}
+function sbCrt(a: Agg, code: i32, full: bool): void {
+  sbTfCode(code);
+  sb_text(" ");
+  if (a.crD == 0) { sb_text(a.crSt == -1 ? "✗ล้ม" : "—"); return; }
+  sb_text(a.crD == 1 ? "▲" : "▼");
+  if (full) {
+    sb_text(" กวาด "); sbPrice(a.crX);
+    sb_text(" · 50% "); sbPrice((a.crH + a.crL) * 0.5); if (a.crSt >= 1) sb_text(" ✓");
+    sb_text(" · เป้า "); sbPrice(a.crD == 1 ? a.crH : a.crL); if (a.crSt == 2) sb_text(" ✓");
+  } else if (a.crSt == 2) sb_text(" เป้า✓");
+  else if (a.crSt == 1) sb_text(" 50%✓");
+}
+
+// กรอบ CRT ของทิศหลัก (High · 50% · Low)
+const ID_CRT_LN: i32 = 1500;
+const ID_CRT_LB: i32 = 1503;
+const crLn = mkLines(ID_CRT_LN, 3);
+const crLb = mkLabels(ID_CRT_LB, 3);
+const crLive = new StaticArray<bool>(3);
+function drawCrt(xR: f64): void {
+  const ok = crtOn && crtLines && styCrt;
+  const a = crtAgg(styTfCode);
+  for (let i: i32 = 0; i < 3; i++) {
+    if (crLive[i]) { crLn[i].delete(); crLb[i].delete(); crLive[i] = false; }
+    if (!ok || isNaN(a.crT)) continue;
+    const y = i == 0 ? a.crH : i == 1 ? (a.crH + a.crL) * 0.5 : a.crL;
+    crLn[i].set(a.crT, y, xR, y).color(cCRT).width(lw);
+    lnStyle(crLn[i], i == 1 ? 2 : 1);
+    sb_clear();
+    sbTfCode(styTfCode);
+    sb_text(i == 0 ? "-CRT H" : i == 1 ? "-CRT 50%" : "-CRT L");
+    crLb[i].set(xR, y).text(str_tag_sb).color(cCRT).size(txtSz).align(ALIGN_LEFT).valign(VALIGN_MIDDLE);
+    crLive[i] = true;
+  }
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -4759,7 +5136,11 @@ function onStart(): void {
   mssWin = i32(p_mss_win());
   reqDisp = pb_req_disp();
   dispAtr = p_disp_atr();
-  needStory = pb_need_story();
+  const vst = i32(p_story_mode());
+  needStory = vst == i32(pc_story_mode_gate);
+  storyPt = vst == i32(pc_story_mode_1);
+  trigCd = i32(p_trig()) == i32(pc_trig_cisd);
+  enShow = pb_en_draw();
   const ve = i32(p_entry_at());
   entryAt = ve == i32(pc_entry_at_nearest) ? 0 : ve == i32(pc_entry_at_deepest) ? 1 : 2;
   confA = p_conf_atr();
@@ -4807,6 +5188,7 @@ function onStart(): void {
   obUseC = multiHas(otm, 0);
   obUseA = multiHas(otm, 1);
   obUseB = multiHas(otm, 2);
+  obUseM = multiHas(otm, 3);
   obMaxC = i32(p_ob_max_c());
   obMaxH = i32(p_ob_max_h());
   obShowTf = i32(p_ob_show_tf());
@@ -4843,6 +5225,16 @@ function onStart(): void {
   chLab = pb_ch_lab();
   showSM = pb_show_sm();
   showHSw = pb_show_hsw();
+  styWick = pb_sty_wick();
+  styBos = pb_sty_bos();
+  crtOn = pb_crt_on();
+  const crm = i32(p_crt_bias());
+  crtW = multiHas(crm, 0);
+  crtDy = multiHas(crm, 1);
+  crtH4 = multiHas(crm, 2);
+  crtLines = pb_crt_lines();
+  crtKeyOnly = pb_crt_key();
+  cCRT = fromPacked(p_col_crt());
   const hsm = i32(p_hsw_tfs());
   hsU1 = multiHas(hsm, 0);
   hsU2 = multiHas(hsm, 1);
@@ -4853,6 +5245,9 @@ function onStart(): void {
   lw = i32(p_line_w());
   offs = i32(p_line_ext());
   txtSz = i32(p_txt_size());
+  labShort = pb_lab_short();
+  labKeep = i32(p_lab_keep());
+  labMid = pb_lab_mid();
   pDec = i32(p_price_dec());
   showC = pb_show_c();
   const va = i32(p_c_tf_a());
@@ -4898,6 +5293,11 @@ function onStart(): void {
   A1H.setup(3600.0, 60);
   A4H.setup(14400.0, 240);
   A1D.setup(86400.0, 1440);
+  A4C.setup(14400.0, 240);
+  A4C.sh = 10800.0;    // แท่ง H4 ตามกริด forex NY: 17:00 · 21:00 · 01:00 · 05:00 · 09:00 · 13:00
+  A4C.keyT = true;
+  A1W.setup(604800.0, 10080);
+  A1W.sh = 345600.0;   // epoch = พฤหัส → เลื่อนให้แท่งเริ่มจันทร์ (= อาทิตย์ 18:00 NY)
   setAggFlags(A15);
   setAggFlags(A30);
   setAggFlags(A1H);
@@ -4968,7 +5368,7 @@ function configure(): void {
   chMinE = imin(chMin, chNAv);
   chOn = chMode && qt90Ok;
   chSOn = chOn && (useSMT || cisdOn);
-  scMax += (chOn ? 1 : 0) + (chSOn ? 1 : 0);
+  scMax += (chOn ? 1 : 0) + (chSOn ? 1 : 0) + (storyPt ? 1 : 0) + (trigCd ? 1 : 0);
 }
 
 function inWin(m: i32, s: i32, e: i32): bool {
@@ -4990,12 +5390,16 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
   A1H.beginBar();
   A4H.beginBar();
   A1D.beginBar();
+  A1W.beginBar();
+  A4C.beginBar();
   if (chSec < 3600) xrAdd(t, xh0, xl0);
   const gn = in_g1h_cells();
   if (gn > 0) {
     const gv = in_g1h_view();
     // ความกว้างต่อแท่งอ่านจากขนาดข้อมูลจริง (offset · o · h · l · c · ...)
     const sd = gv.length / gn;
+    // Weekly เคยรวมจากแท่งกราฟ → เริ่มใหม่จากแท่ง H1 จริง
+    if (isNaN(wkFedT) && !isNaN(A1W.key)) { A1W = new Agg(); A1W.setup(604800.0, 10080); A1W.sh = 345600.0; }
     for (let j: i32 = 0; j < gn && sd >= 5; j++) {
       const b0 = j * sd;
       const tc = t + gv[b0] / 1000.0;
@@ -5009,11 +5413,15 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
       const i = i32(k % f64(XR_N));
       if (xrK[i] == k) { xh = xrH[i]; xl = xrL[i]; }
       A1H.pushClosed(tc, go, gh, gl, gc, xh, xl);
+      nyS.update(tc);
+      const off = f64(nyS.offsetSec());
+      // Weekly: สร้างจากแท่ง H1 จริงทั้งชุด (กราฟเล็กโหลดย้อนหลังไม่ถึง 2 สัปดาห์)
+      if (isNaN(wkFedT) || tc > wkFedT) { A1W.feed(tc, off, go, gh, gl, gc, NaN, NaN); wkFedT = tc; }
+      wkAdd(tc, off, go, gh, gl, gc);   // ตาราง Weekly ไม่ขึ้นกับลำดับที่ stream ส่งมา
       // ย้อนหลังก่อนแท่งแรกของกราฟ → สร้างแท่ง H4 / D จากแท่ง H1 จริง
       if (!seeded && tc < t) {
-        nyS.update(tc);
-        const off = f64(nyS.offsetSec());
         A4H.feed(tc, off, go, gh, gl, gc, NaN, NaN);
+        A4C.feed(tc, off, go, gh, gl, gc, NaN, NaN);
         A1D.feed(tc, off, go, gh, gl, gc, NaN, NaN);
       }
     }
@@ -5023,7 +5431,13 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
   A30.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A1H.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A4H.feed(t, nyOff, o, h, l, c, xh0, xl0);
+  A4C.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A1D.feed(t, nyOff, o, h, l, c, xh0, xl0);
+  if (isNaN(wkFedT)) A1W.feed(t, nyOff, o, h, l, c, xh0, xl0);   // ไม่มี stream H1 → ใช้แท่งกราฟ
+  // High/Low ของสัปดาห์ปัจจุบันจากแท่งกราฟ (รวมแท่งที่กำลังเดิน)
+  const wk = Math.floor((t + nyOff + 21600.0 - 345600.0) / 604800.0);
+  if (wk != wkLiveK) { wkLiveK = wk; wkLiveH = h; wkLiveL = l; }
+  else { if (h > wkLiveH) wkLiveH = h; if (l < wkLiveL) wkLiveL = l; }
   A1H.formTick(t, o, h, l, c);
 }
 
@@ -5048,11 +5462,20 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
   zAtr = chSec <= 3600 && !isNaN(qtAtrH1) ? qtAtrH1 : atr;
 
   // ── Storyline (มาจาก TF นั้นโดยตรง)
-  const s1 = h1On ? aT1.story : 0;
-  const s2 = h2On ? aT2.story : 0;
-  const styM = stySel == 1 ? s1 : s2;
-  styG = styM != 0 ? styM : stySel == 1 ? s2 : s1;
-  styTfCode = styM != 0 ? (stySel == 1 ? tf1Code : tf2Code) : (stySel == 1 ? tf2Code : tf1Code);
+  wkCrt();
+  // ทิศหลัก: CRT TF ใหญ่สุดที่ยังทำงาน (W → D → H4) · ไม่มี → ทิศ HTF 2 (ไม่ใช้ H1 แทน)
+  let sg: i32 = 0;
+  let sc: i32 = stySel == 1 ? tf1Code : tf2Code;
+  styCrt = false;
+  if (crtOn) {
+    if (crtW && A1W.live()) { sg = A1W.crD; sc = 10080; }
+    else if (crtDy && chSec < 86400 && A1D.live()) { sg = A1D.crD; sc = 1440; }
+    else if (crtH4 && chSec < 14400 && crtAgg(240).live()) { sg = crtAgg(240).crD; sc = 240; }
+    styCrt = sg != 0;
+  }
+  if (sg == 0) sg = stySel == 1 ? (h1On ? aT1.sty() : 0) : (h2On ? aT2.sty() : 0);
+  styG = sg;
+  styTfCode = sc;
 
   // ── PDH/PDL (วันเทรดเริ่ม 18:00 NY) · Asia H/L · Killzone
   const dk = nyT.dayKey();
@@ -5087,6 +5510,7 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
     }
     if (obUseA && h1On && (aT1.justClosed || !obLd1)) { zLoad(1, aT1.ob); obLd1 = true; }
     if (obUseB && h2On && (aT2.justClosed || !obLd2)) { zLoad(2, aT2.ob); obLd2 = true; }
+    if (obUseM && chSec < 1800 && tf1Code != 30 && tf2Code != 30 && (A30.justClosed || !obLd3)) { zLoad(3, A30.ob); obLd3 = true; }
     zUpdate(h, l, c);
   }
   ifvgUpdate(h, l, c);
@@ -5169,7 +5593,8 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
   }
 
   // ── CISD (แท่งปิด · ก่อน Engine ลบ swing ที่ถูกกวาด)
-  if (cisdOn && !last) cisdStep(o, h, l, c, t);
+  if ((cisdOn || trigCd) && !last) cisdStep(o, h, l, c, t);
+  if (!last) cdPrune(h, l);
 
   // ── ขึ้นวันเทรดใหม่ (18:00 NY) → ยกเลิกโซน / Setup ที่ค้างจากวันก่อน
   if (newDay && !last && ss != 0 && !isNaN(zTime) && zTime < t) {
