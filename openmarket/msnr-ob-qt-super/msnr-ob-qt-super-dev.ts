@@ -2445,6 +2445,15 @@ const cdLive = new StaticArray<bool>(N_CD);
 const cdLvA = new StaticArray<f64>(N_CD);
 const cdDirA = new StaticArray<i32>(N_CD);
 const cdBarA = new StaticArray<i32>(N_CD);
+const cdT0A = new StaticArray<f64>(N_CD);
+// เส้น CISD ที่ยังไม่ถูกใช้ ยืดไปทางขวาถึงแท่งล่าสุด
+function cdExtend(xR: f64): void {
+  for (let i: i32 = 0; i < N_CD; i++) {
+    if (!cdLive[i] || isNaN(cdT0A[i])) continue;
+    cdLn[i].set(cdT0A[i], cdLvA[i], xR, cdLvA[i]);
+    cdLb[i].set(xR, cdLvA[i]);
+  }
+}
 // CISD ที่ราคากลับมาแตะเลเวลแล้ว (ใช้แล้ว) → ลบ · เหลือเฉพาะโซนปัจจุบัน / ยังไม่ถูกใช้
 function cdPrune(h: f64, l: f64): void {
   for (let i: i32 = 0; i < N_CD; i++) {
@@ -3254,6 +3263,7 @@ function cdDraw(e: CisdEv): void {
   lb.color(col).size(txtSz).align(ALIGN_LEFT).valign(VALIGN_MIDDLE);
   cdLive[id] = true;
   cdLvA[id] = e.lv;
+  cdT0A[id] = e.t0;
   cdDirA[id] = e == cdU ? 1 : -1;
   cdBarA[id] = bi;
   e.drawn = true;
@@ -3270,6 +3280,34 @@ function cdSet(e: CisdEv, lv: f64, t0: f64, t1: f64, q: bool): void {
   e.kLvG = kyLvG;
   e.kLq = kyLq;
   e.drawn = false;
+}
+// CISD ยึดขา: swing (pivot ตาม Swing length) ก่อนจุดสุดของขา → เลเวล = ราคาเปิดแท่งแรกที่ปิดสวนทางนับจาก swing นั้น
+let lgLv: f64 = NaN;
+let lgT: f64 = NaN;
+function legAnchor(dn: bool): void {
+  lgLv = NaN;
+  lgT = NaN;
+  const L = imax(sLen, 1);
+  const lim = imin(bH.cnt - L - 1, 120);
+  let pk: i32 = -1;
+  for (let k: i32 = 1; k <= lim; k++) {
+    const v = dn ? bH.ago(k) : bL.ago(k);
+    if (isNaN(v)) break;
+    let ok = true;
+    for (let j: i32 = 1; j <= L && ok; j++) {
+      const a = dn ? bH.ago(k - j) : bL.ago(k - j);
+      const b = dn ? bH.ago(k + j) : bL.ago(k + j);
+      if (j <= k && (dn ? a > v : a < v)) ok = false;
+      if (!isNaN(b) && (dn ? b > v : b < v)) ok = false;
+    }
+    if (ok) { pk = k; break; }
+  }
+  if (pk < 0) return;
+  for (let k: i32 = pk; k >= 0; k--) {
+    const o = bO.ago(k);
+    const c = bC.ago(k);
+    if (dn ? c < o : c > o) { lgLv = o; lgT = bT.ago(pk); return; }
+  }
 }
 // ยืนยัน CISD + สร้างชุดแท่งสวนทาง (แท่งที่ปิดแล้ว)
 function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
@@ -3303,9 +3341,11 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
     cdDnN += 1;
     cdDnL = Math.min(cdDnL, l);
     cdUpN = 0;
-    if (cdDnN >= cdMin) {
-      cdBuR = cdDnO;
-      cdBuRT = cdDnT;
+    // ตั้ง / ย้ายเลเวลเฉพาะตอนขาลงทำ Low ใหม่ (แท่งแดงตอนเด้งกลับไม่ย้ายเลเวล)
+    if (cdDnN >= cdMin && (isNaN(cdBuX) || cdDnL < cdBuX)) {
+      legAnchor(true);
+      cdBuR = isNaN(lgLv) ? cdDnO : fmax(lgLv, cdDnO);
+      cdBuRT = isNaN(lgLv) ? cdDnT : lgT;
       if (isNaN(cdBuX)) cdBuB = cdDnI;
       cdBuX = nmin(cdBuX, cdDnL);
     }
@@ -3314,9 +3354,10 @@ function cisdStep(o: f64, h: f64, l: f64, c: f64, t: f64): void {
     cdUpN += 1;
     cdUpH = Math.max(cdUpH, h);
     cdDnN = 0;
-    if (cdUpN >= cdMin) {
-      cdBeR = cdUpO;
-      cdBeRT = cdUpT;
+    if (cdUpN >= cdMin && (isNaN(cdBeX) || cdUpH > cdBeX)) {
+      legAnchor(false);
+      cdBeR = isNaN(lgLv) ? cdUpO : fmin(lgLv, cdUpO);
+      cdBeRT = isNaN(lgLv) ? cdUpT : lgT;
       if (isNaN(cdBeX)) cdBeB = cdUpI;
       cdBeX = nmax(cdBeX, cdUpH);
     }
@@ -4605,6 +4646,7 @@ function drawLast(t: f64, c: f64): void {
   drawQtBand(t, c);
   drawSmtLive();
   drawCrt(xR);
+  cdExtend(xR);
   drawDash(t, c);
 }
 
