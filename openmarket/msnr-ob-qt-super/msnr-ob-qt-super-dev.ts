@@ -1145,6 +1145,67 @@ let A1W = new Agg();    // Weekly (CRT อย่างเดียว)
 let A4C = new Agg();    // H4 แบบ UTC (CRT อย่างเดียว · ตรงกับแท่ง H4 บนกราฟ OpenMarket)
 let crtKeyOnly = true;
 let wkFedT: f64 = NaN;  // เวลาแท่ง H1 stream ล่าสุดที่ป้อน Weekly
+// ตาราง Weekly จากแท่ง H1 ทุกแท่ง (stream อาจส่งแท่งใหม่ก่อนแท่งเก่า) → W-CRT จาก 2 สัปดาห์ที่ปิดแล้วล่าสุด
+const WK_N: i32 = 8;
+const wkK = new StaticArray<f64>(WK_N);
+const wkH = new StaticArray<f64>(WK_N);
+const wkL = new StaticArray<f64>(WK_N);
+const wkC = new StaticArray<f64>(WK_N);
+const wkT0 = new StaticArray<f64>(WK_N);
+const wkT1 = new StaticArray<f64>(WK_N);
+let wkInit = false;
+let wkLiveK: f64 = NaN;
+let wkLiveH: f64 = NaN;
+let wkLiveL: f64 = NaN;
+function wkIdx(k: f64): i32 {
+  for (let j: i32 = 0; j < WK_N; j++) if (wkK[j] == k) return j;
+  return -1;
+}
+function wkAdd(tc: f64, off: f64, o: f64, h: f64, l: f64, c: f64): void {
+  if (!wkInit) { for (let j: i32 = 0; j < WK_N; j++) wkK[j] = -1e18; wkInit = true; }
+  const k = Math.floor((tc + off + 21600.0 - 345600.0) / 604800.0);
+  let i = wkIdx(k);
+  if (i < 0) {
+    i = 0;
+    for (let j: i32 = 1; j < WK_N; j++) if (wkK[j] < wkK[i]) i = j;
+    if (wkK[i] > k) return;   // เก่ากว่าทุกสัปดาห์ที่เก็บไว้
+    wkK[i] = k; wkH[i] = h; wkL[i] = l; wkC[i] = c; wkT0[i] = tc; wkT1[i] = tc;
+    return;
+  }
+  if (h > wkH[i]) wkH[i] = h;
+  if (l < wkL[i]) wkL[i] = l;
+  if (tc < wkT0[i]) wkT0[i] = tc;
+  if (tc > wkT1[i]) { wkT1[i] = tc; wkC[i] = c; }
+}
+// W-CRT: แท่ง 1 = สัปดาห์ก่อนหน้า 2 · แท่ง 2 = สัปดาห์ที่แล้ว · สถานะ 50% / เป้า จากสัปดาห์นี้
+function wkCrt(): void {
+  if (!wkInit || isNaN(wkLiveK)) return;
+  const i1 = wkIdx(wkLiveK - 2.0);
+  const i2 = wkIdx(wkLiveK - 1.0);
+  if (i1 < 0 || i2 < 0) return;
+  const ph = wkH[i1];
+  const pl = wkL[i1];
+  const ch = wkH[i2];
+  const cl = wkL[i2];
+  const cc = wkC[i2];
+  let d: i32 = 0;
+  if (cl < pl && ch <= ph && cc > pl && cc < ph) d = 1;
+  else if (ch > ph && cl >= pl && cc < ph && cc > pl) d = -1;
+  if (d == 0) { A1W.crD = 0; A1W.crSt = 0; return; }
+  A1W.crD = d;
+  A1W.crH = ph;
+  A1W.crL = pl;
+  A1W.crX = d == 1 ? cl : ch;
+  A1W.crT = wkT0[i1];
+  const i3 = wkIdx(wkLiveK);
+  const hi = nmax(wkLiveH, i3 >= 0 ? wkH[i3] : NaN);
+  const lo = nmin(wkLiveL, i3 >= 0 ? wkL[i3] : NaN);
+  const md = (ph + pl) * 0.5;
+  let st: i32 = 0;
+  if (d == 1) st = hi >= ph ? 2 : hi >= md ? 1 : 0;
+  else st = lo <= pl ? 2 : lo <= md ? 1 : 0;
+  A1W.crSt = st;
+}
 let styWick = true;
 let styBos = false;
 let crtOn = true;
@@ -5289,6 +5350,7 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
       const off = f64(nyS.offsetSec());
       // Weekly: สร้างจากแท่ง H1 จริงทั้งชุด (กราฟเล็กโหลดย้อนหลังไม่ถึง 2 สัปดาห์)
       if (isNaN(wkFedT) || tc > wkFedT) { A1W.feed(tc, off, go, gh, gl, gc, NaN, NaN); wkFedT = tc; }
+      wkAdd(tc, off, go, gh, gl, gc);   // ตาราง Weekly ไม่ขึ้นกับลำดับที่ stream ส่งมา
       // ย้อนหลังก่อนแท่งแรกของกราฟ → สร้างแท่ง H4 / D จากแท่ง H1 จริง
       if (!seeded && tc < t) {
         A4H.feed(tc, off, go, gh, gl, gc, NaN, NaN);
@@ -5305,6 +5367,10 @@ function feedAggs(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64): v
   A4C.feed(t, nyOff, o, h, l, c, xh0, xl0);
   A1D.feed(t, nyOff, o, h, l, c, xh0, xl0);
   if (isNaN(wkFedT)) A1W.feed(t, nyOff, o, h, l, c, xh0, xl0);   // ไม่มี stream H1 → ใช้แท่งกราฟ
+  // High/Low ของสัปดาห์ปัจจุบันจากแท่งกราฟ (รวมแท่งที่กำลังเดิน)
+  const wk = Math.floor((t + nyOff + 21600.0 - 345600.0) / 604800.0);
+  if (wk != wkLiveK) { wkLiveK = wk; wkLiveH = h; wkLiveL = l; }
+  else { if (h > wkLiveH) wkLiveH = h; if (l < wkLiveL) wkLiveL = l; }
   A1H.formTick(t, o, h, l, c);
 }
 
@@ -5329,6 +5395,7 @@ function pre(t: f64, o: f64, h: f64, l: f64, c: f64, xh0: f64, xl0: f64, last: b
   zAtr = chSec <= 3600 && !isNaN(qtAtrH1) ? qtAtrH1 : atr;
 
   // ── Storyline (มาจาก TF นั้นโดยตรง)
+  wkCrt();
   // ทิศหลัก: CRT TF ใหญ่สุดที่ยังทำงาน (W → D → H4) · ไม่มี → ทิศ HTF 2 (ไม่ใช้ H1 แทน)
   let sg: i32 = 0;
   let sc: i32 = stySel == 1 ? tf1Code : tf2Code;
