@@ -91,7 +91,7 @@ param.multi("ob_tfs", ["TF กราฟ", "HTF 1", "HTF 2", "M30"], ["TF กร�
 param.int("ob_max_c", 5, { min: 1, max: 30, label: "TF กราฟ: สูงสุด/ฝั่ง", group: "OB/Timeframe & ใช้ใน Setup", row: "obm", when: "ob_on" });
 param.int("ob_max_h", 4, { min: 1, max: 30, label: "TF ใหญ่: สูงสุด/ฝั่ง/TF", group: "OB/Timeframe & ใช้ใน Setup", row: "obm", when: "ob_on" });
 param.choice("ob_show_tf", ["ทุก TF", "เฉพาะ TF กราฟ", "เฉพาะ TF ใหญ่"], "ทุก TF", { label: "แสดงโซนบนกราฟ (Engine ยังใช้ทุกโซน)", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
-param.int("ob_near", 2, { min: 0, max: 10, label: "แสดงเฉพาะโซนใกล้ราคา (ฝั่งละ) · 0 = ทั้งหมด", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
+param.int("ob_near", 5, { min: 0, max: 10, label: "แสดงเฉพาะโซนใกล้ราคา (ฝั่งละ) · 0 = ทั้งหมด", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 param.bool("ob_score", true, { label: "Score +1 เมื่อ Entry ทับโซน OB", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 param.choice("ob_poi", ["ปิด", "OB TF ใหญ่", "ทุก OB"], "OB TF ใหญ่", { label: "OB เป็น POI (เปิดโซนรอ Sweep)", group: "OB/Timeframe & ใช้ใน Setup", when: "ob_on" });
 
@@ -114,8 +114,8 @@ param.bool("ch_gate", true, { label: "D: Setup ต้องอยู่ใน Ch
 param.multi("ch_e", ["Q1 สัปดาห์ (จันทร์)", "วันศุกร์", "Q1 เดือน (สัปดาห์แรก)"], ["Q1 สัปดาห์ (จันทร์)"], { label: "E: ไม่ตั้งไม้", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)" });
 param.bool("ch_brg", true, { label: "นับ Q4↔Q1 เป็น Chain (รอยต่อรอบ)", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)" });
 param.bool("ch_no_q1", true, { label: "Chain Q1 (สะสม) → จุดเข้าจาง", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)" });
-param.bool("ch_bg", true, { label: "แรเงาช่วง Chain บนกราฟ", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
-param.bool("ch_lab", true, { label: "ป้าย ⛓ ตอนเริ่ม Chain", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
+param.bool("ch_bg", false, { label: "แรเงาช่วง Chain บนกราฟ", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
+param.bool("ch_lab", false, { label: "ป้าย ⛓ ตอนเริ่ม Chain", group: "QT · Chain/⛓ Chain (Quarter บรรจบกัน)", row: "chs" });
 
 // หน้า: แสดงผล
 param.bool("show_sm", true, { label: "แสดง Sweep / MSS", group: "แสดงผล/บนกราฟ" });
@@ -127,8 +127,10 @@ param.bool("ob_bars", true, { label: "ระบายแท่ง OB (TF กร�
 param.bool("ltf_near", true, { label: "แสดงเส้นเลเวล TF กราฟเฉพาะในโซนรอบเลเวล HTF", group: "แสดงผล/บนกราฟ" });
 param.int("line_w", 1, { min: 1, max: 3, label: "ความหนาเส้น", group: "แสดงผล/บนกราฟ", row: "lw" });
 param.int("line_ext", 10, { min: 2, max: 60, label: "ยื่นเส้นไปทางขวา (แท่ง)", group: "แสดงผล/บนกราฟ", row: "lw" });
-param.int("txt_size", 11, { min: 8, max: 16, label: "ขนาดตัวอักษรป้าย (px)", group: "แสดงผล/บนกราฟ", row: "tx" });
+param.int("txt_size", 9, { min: 6, max: 16, label: "ขนาดตัวอักษรป้าย (px)", group: "แสดงผล/บนกราฟ", row: "tx" });
 param.int("price_dec", 2, { min: 0, max: 6, label: "ทศนิยมราคา", group: "แสดงผล/บนกราฟ", row: "tx" });
+param.bool("lab_short", true, { label: "ป้ายแบบย่อ (Sw H4·M30 แทน Sweep H4 · Sweep M30)", group: "แสดงผล/บนกราฟ" });
+param.int("lab_keep", 4, { min: 0, max: 50, label: "ข้อความป้าย Sweep / SMT: แสดงเฉพาะล่าสุด (อัน) · 0 = ทั้งหมด", group: "แสดงผล/บนกราฟ", hint: "ป้ายเก่ากว่านี้เหลือแค่เส้น (ข้อความหาย) → ป้ายไม่ทับกัน" });
 param.bool("show_c", false, { label: "แสดงแท่งเทียน TF ใหญ่ทางขวา", group: "แสดงผล/แท่งเทียน TF ใหญ่" });
 param.choice("c_tf_a", ["H1", "H4", "D"], "H4", { label: "TF A", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "ca", when: "show_c" });
 param.int("c_na", 4, { min: 1, max: 12, label: "จำนวนแท่ง", group: "แสดงผล/แท่งเทียน TF ใหญ่", row: "ca", when: "show_c" });
@@ -968,7 +970,9 @@ let ltfNear = true;
 let labPct: f64 = 3.5;
 let lw: i32 = 1;
 let offs: i32 = 10;
-let txtSz: i32 = 11;
+let txtSz: i32 = 9;
+let labShort = true;
+let labKeep: i32 = 4;
 let pDec: i32 = 2;
 let showC = true;
 let cTfASel: i32 = 1;
@@ -2289,6 +2293,7 @@ const lvlLive = new StaticArray<bool>(N_LVL);
 const obLive = new StaticArray<bool>(N_OB);
 const evLnLive = new StaticArray<bool>(N_EVL);
 const evLbLive = new StaticArray<bool>(N_EVB);
+const elMute = new StaticArray<bool>(N_EVB);
 const enLnLive = new StaticArray<bool>(N_ENL);
 const enLbLive = new StaticArray<bool>(N_ENL);
 const cdLive = new StaticArray<bool>(N_CD);
@@ -2369,6 +2374,17 @@ const hsT = new StaticArray<f64>(N_HS);
 const hsP = new StaticArray<f64>(N_HS);
 const hsB = new StaticArray<i32>(N_HS);
 const hsUp = new StaticArray<bool>(N_HS);
+const hsMute = new StaticArray<bool>(N_HS);
+function hsTrim(): void {
+  if (labKeep <= 0) return;
+  let n: i32 = 0;
+  for (let k: i32 = 1; k <= N_HS; k++) {
+    const i = (hsHead - k + N_HS * 2) % N_HS;
+    if (!hsLive[i]) continue;
+    n++;
+    if (n > labKeep && !hsMute[i]) { sb_clear(); hsLb[i].text(str_tag_sb); hsMute[i] = true; }
+  }
+}
 let hsHead: i32 = 0;
 function hsText(i: i32): void {
   sb_clear();
@@ -2386,6 +2402,7 @@ function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
       hsB[i] = hsB[i] | (1 << s);
       hsText(i);
       hsLb[i].text(str_tag_sb);
+      hsMute[i] = false;
       return;
     }
   }
@@ -2399,6 +2416,8 @@ function hsMark(t1: f64, p1: f64, t2: f64, p2: f64, s: i32, up: bool): void {
   hsText(i);
   hsLb[i].set(t2, p2).text(str_tag_sb).color(cSMT).size(txtSz).align(ALIGN_DEFAULT).valign(up ? VALIGN_TOP : VALIGN_BOTTOM);
   hsLive[i] = true;
+  hsMute[i] = false;
+  hsTrim();
 }
 const ssLn = mkLines(ID_SS_LN, N_SS);
 const ssLb = mkLabels(ID_SS_LB, N_SS);
@@ -2473,19 +2492,19 @@ function elText(i: i32): void {
   let first = true;
   for (let b: i32 = 3; b >= 0; b--) {
     if (!hasBit(elHsw[i], b)) continue;
-    if (!first) sb_text(" · ");
-    sb_text("Sweep ");
+    if (labShort) { sb_text(first ? "Sw " : "·"); }
+    else { if (!first) sb_text(" · "); sb_text("Sweep "); }
     sbTfCode(hswCode(b));
     first = false;
   }
   if (elSw[i] >= 0) {
-    if (!first) sb_text(" · ");
-    sb_text("Sweep");
+    if (!first) sb_text(labShort ? "·" : " · ");
+    sb_text(labShort ? "Sw" : "Sweep");
     if (elSw[i] > 0) { sb_text(" "); sbSwTag(elSw[i]); }
     first = false;
   }
   if (elSmt[i] != 0 || elSwSmt[i]) {
-    if (!first) sb_text(" · ");
+    if (!first) sb_text(labShort ? " | " : " · ");
     sb_text("SMT");
     if (hasBit(elSmt[i], 0)) { sb_text(" "); sbTfCode(chartCode()); }
     if (hasBit(elSmt[i], 3)) sb_text(" M30");
@@ -2507,6 +2526,19 @@ function elDraw(i: i32): void {
   if (elKind[i] == 1) h.align(ALIGN_RIGHT).valign(VALIGN_BOTTOM);
   else h.align(ALIGN_DEFAULT).valign(elUp[i] ? VALIGN_TOP : VALIGN_BOTTOM);
   evLbLive[i] = true;
+  elMute[i] = false;
+  evTrim();
+}
+// ป้าย Sweep/SMT เก่ากว่า labKeep อัน → ลบข้อความ (เส้นยังอยู่) กันป้ายทับกัน
+function evTrim(): void {
+  if (labKeep <= 0) return;
+  let n: i32 = 0;
+  for (let k: i32 = 1; k <= N_EVB; k++) {
+    const i = (evLbHead - k + N_EVB * 2) % N_EVB;
+    if (!evLbLive[i] || elKind[i] != 0) continue;
+    n++;
+    if (n > labKeep && !elMute[i]) { sb_clear(); evLb[i].text(str_tag_sb); elMute[i] = true; }
+  }
 }
 function elNew(t: f64, p: f64, up: bool, w: f64): i32 {
   const id = evLbHead;
@@ -4912,6 +4944,8 @@ function onStart(): void {
   lw = i32(p_line_w());
   offs = i32(p_line_ext());
   txtSz = i32(p_txt_size());
+  labShort = pb_lab_short();
+  labKeep = i32(p_lab_keep());
   pDec = i32(p_price_dec());
   showC = pb_show_c();
   const va = i32(p_c_tf_a());
