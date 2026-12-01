@@ -501,7 +501,7 @@ if showDash and barstate.islast and dashMd == "เต็ม"
     tb.merge_cells(1, 10, 7, 10)
 
 // ── Dashboard กระทัดรัด (แบบ MSNR&OB&QT Super): 2 คอลัมน์ หัวข้อซ้าย · ค่าขวา · ตัวเล็ก · ชี้ค้างดูรายละเอียด (tooltip) ──
-var table td = table.new(pos, 2, 13, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 21, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_k(int r, string k, string v, color c, string tip) =>
     td.cell(0, r, k, text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, r, v, text_color = c, text_size = tsz, text_halign = text.align_right, tooltip = tip)
@@ -520,30 +520,63 @@ f_qr(int r, string nm, int L, int q, int b, int t, float tOp, float h, float l, 
 f_toT(string nm, float v, int d) =>
     na(v) ? "" : nm + " " + str.tostring(v, format.mintick) + ((d > 0 ? close < v : close > v) ? " ✓\n" : " รอ " + str.tostring(math.abs(close - v), format.mintick) + "\n")
 
+// High / Low ของวันเทรดนี้ (18:00 NY) → ใช้วาง SL
+float atrD = ta.atr(14)
+var float dLo = na
+var float dHi = na
+if cID != cID[1]
+    dLo := low
+    dHi := high
+else
+    dLo := math.min(dLo, low)
+    dHi := math.max(dHi, high)
+f_sec(int r, string t) =>
+    td.cell(0, r, t, text_color = color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_left, bgcolor = color.new(chart.fg_color, 93))
+    td.merge_cells(0, r, 1, r)
+f_pm(int q) =>
+    q == 0 ? "A สะสม · ดูกรอบ ยังไม่เทรด" : q == 1 ? "M หลอก (Judas) · ระวังโดนกวาด" : q == 2 ? "D วิ่งจริง · ช่วงทำกำไร" : "X พัก/กลับตัว · ทยอยปิดกำไร"
+
 if showDash and barstate.islast and dashMd != "เต็ม"
     color fg = chart.fg_color
-    f_qr(1, "เดือน", 0, cQM, mB, mT, mTO, mH, mL, m50, mWJ, mNJ, mWB, mNB)
-    f_qr(2, "สัปดาห์", 1, cQW, wB, wT, wTO, wH, wL, w50, wWJ, wNJ, wWB, wNB)
-    f_qr(3, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dNJ, dWB, dNB)
-    f_qr(4, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sNJ, sWB, sNB)
-    f_qr(5, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uNJ, uWB, uNB)
-    f_k(6, "สอดคล้อง", str.tostring(score, "#.#") + "/9 " + (score >= minAl ? "▲ BUY" : score <= -minAl ? "▼ SELL" : "· รอ"), score >= minAl ? cBu : score <= -minAl ? cBe : fg, "คะแนนเต็ม 9 (เดือน 1 · สัปดาห์ 2 · วัน 3 · 6 ชม. 2 · 90 น. 1)")
     int dd = score >= minAl ? 1 : score <= -minAl ? -1 : dB > 0 ? 1 : dB < 0 ? -1 : 0
+    color dc = dd > 0 ? cBu : dd < 0 ? cBe : fg
     float to1 = cQD >= 1 ? dTO : na
     string a2 = dd > 0 ? "▲ " : "▼ "
     bool inZ = not na(to1) and (dd > 0 ? close < to1 : close > to1)
     bool cf  = dd != 0 and math.sign(sB) == dd and math.abs(sB) == 2
-    string stp = dd == 0 ? "รอ Bias วัน (ยังไม่กวาด Q1)" : cf and inZ ? a2 + "6 ชม. ยืนยันแล้ว · เข้าได้ → เป้า T50" : inZ ? a2 + "อยู่โซน" + (dd > 0 ? "ซื้อ (ใต้ TDO)" : "ขาย (เหนือ TDO)") + " · รอ 6 ชม. ผ่าน TSO" : cf ? a2 + "กำลังไป · รอย่อกลับ" + (dd > 0 ? "ใต้" : "เหนือ") + " TDO" : a2 + "รอราคา" + (dd > 0 ? "ย่อลงใต้" : "เด้งขึ้นเหนือ") + " TDO"
-    f_k(0, "Setup", stp, dd > 0 ? cBu : dd < 0 ? cBe : chart.fg_color, "BUY: วัน ▲ + ราคาใต้ TDO + 6 ชม. กวาด/ผ่าน TSO ขึ้น\nSELL: กลับกัน")
+    string stp = dd == 0 ? "รอ Bias วัน (ยังไม่กวาด Q1)" : cf and inZ ? a2 + "ยืนยันแล้ว · เข้าได้" : inZ ? a2 + "อยู่โซน" + (dd > 0 ? "ซื้อ" : "ขาย") + " · รอ 6 ชม. ยืนยัน" : cf ? a2 + "วิ่งไปแล้ว · รอย่อกลับ TDO" : a2 + "รอราคา" + (dd > 0 ? "ย่อลงใต้" : "เด้งขึ้นเหนือ") + " TDO"
+    // ── สรุป
+    td.cell(0, 0, "QT FRACTAL · " + syminfo.ticker, text_color = fg, text_size = tsz, text_halign = text.align_left)
+    td.cell(1, 0, dd > 0 ? "▲ ฝั่ง BUY" : dd < 0 ? "▼ ฝั่ง SELL" : "รอ · ยังไม่มีฝั่ง", text_color = dc, text_size = tsz, text_halign = text.align_right)
+    f_k(1, "สถานะ", stp, dc, "ลำดับ: ① วันกวาด Q1 (ได้ Bias) → ② ราคาอยู่ฝั่งเข้า (BUY ใต้ / SELL เหนือ TDO) → ③ 6 ชม. ยืนยัน (ผ่าน TSO ตามทิศ) → เข้า")
+    f_k(2, "TF สอดคล้อง", str.tostring(score, "#.#") + " / 9 · " + (math.abs(score) >= 6 ? "แรง" : math.abs(score) >= minAl ? "พอใช้" : "อ่อน · ระวัง"), math.abs(score) >= minAl ? dc : fg, "น้ำหนัก: เดือน 1 · สัปดาห์ 2 · วัน 3 · 6 ชม. 2 · 90 น. 1\n≥ " + str.tostring(minAl) + " = ทุก TF ไปทางเดียวกันพอจะเทรด")
+    f_k(3, "ช่วงเวลาตอนนี้", f_dn(cQD) + " · " + f_pm(cQD), f_cq(cQD), "Q1 A สะสม → Q2 M หลอก → Q3 D วิ่งจริง → Q4 X พัก/กลับตัว\n90 น.: Q" + str.tostring(cQU + 1) + " " + f_pm(cQU))
+    // ── QT ทุกรอบ
+    f_sec(4, "QT ทุกรอบ (ใหญ่ → เล็ก)")
+    f_qr(5, "เดือน", 0, cQM, mB, mT, mTO, mH, mL, m50, mWJ, mNJ, mWB, mNB)
+    f_qr(6, "สัปดาห์", 1, cQW, wB, wT, wTO, wH, wL, w50, wWJ, wNJ, wWB, wNB)
+    f_qr(7, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dNJ, dWB, dNB)
+    f_qr(8, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sNJ, sWB, sNB)
+    f_qr(9, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uNJ, uWB, uNB)
+    // ── แผนเทรด
+    f_sec(10, "แผนเทรด (อิงรอบวัน)")
+    float en = dd == 0 ? na : inZ ? close : to1
+    float sl = dd == 0 ? na : dd > 0 ? dLo - 0.1 * atrD : dHi + 0.1 * atrD
+    float rr = na(en) or na(sl) or na(dT50) or en == sl ? na : math.abs(dT50 - en) / math.abs(en - sl)
     string allTo = f_toT("TDO", to1, dd) + f_toT("TSO", cQS >= 1 ? sTO : na, dd) + f_toT("TO µ", cQU >= 1 ? uTO : na, dd) + f_toT("TWO", cQW >= 1 ? wTO : na, dd)
-    string ev = dd == 0 or na(to1) ? "—" : (dd > 0 ? "BUY ใต้ TDO " : "SELL เหนือ TDO ") + str.tostring(to1, format.mintick) + ((dd > 0 ? close < to1 : close > to1) ? " ✓" : " · รอ " + str.tostring(math.abs(close - to1), format.mintick))
-    f_k(7, "ควรเข้า", ev, dd > 0 ? cBu : dd < 0 ? cBe : fg, allTo + (math.abs(score) < minAl ? "ใช้ Bias วัน (TF ยังไม่สอดคล้อง)" : ""))
-    f_k(8, "เป้าวัน T50 · T75", dB == 0 or cQD == 0 or na(dT50) ? "—" : str.tostring(dT50, format.mintick) + " · " + str.tostring(dT75, format.mintick), dB > 0 ? cBu : dB < 0 ? cBe : fg, "T25 " + str.tostring(dT25, format.mintick))
-    f_k(9, "มักไปสุดช่วง", na(dBQP) ? "—" : "Q" + str.tostring(dBQ + 1) + " " + f_dn(dBQ) + " " + f_p(dBQP), fg, "Quarter ของวันที่มักทำจุดสุดตามทิศ (สถิติย้อนหลัง)")
+    f_k(11, "จุดเข้า", na(en) ? "—" : (dd > 0 ? "BUY " : "SELL ") + str.tostring(en, format.mintick) + (inZ ? " (ราคาตอนนี้)" : " (TDO · รออีก " + str.tostring(math.abs(close - to1), format.mintick) + ")"), dc, "ซื้อใต้ / ขายเหนือ True Open (Discount / Premium)\n" + allTo)
+    f_k(12, "SL", na(sl) ? "—" : str.tostring(sl, format.mintick) + (dd > 0 ? " (ใต้ Low วัน)" : " (เหนือ High วัน)"), cBe, "หลังจุดสุดของวันเทรดนี้ (รวมไส้ที่กวาด) + 0.1 ATR")
+    f_k(13, "TP1 · TP2", dB == 0 or na(dT50) ? "—" : "T50 " + str.tostring(dT50, format.mintick) + " · T75 " + str.tostring(dT75, format.mintick), cBu, "เป้าจากสถิติ: ระยะที่วันแบบเดียวกันไปถึง 50% / 75% ของครั้ง\nT25 " + str.tostring(dT25, format.mintick))
+    f_k(14, "RR (ถึง TP1)", na(rr) ? "—" : "1 : " + str.tostring(rr, "#.#") + (rr < 1 ? " · ต่ำ ไม่คุ้ม" : rr >= 2 ? " · ดี" : ""), na(rr) ? fg : rr >= 2 ? cBu : rr < 1 ? cBe : fg, "")
+    // ── สถิติ / เวลา
+    f_sec(15, "สถิติย้อนหลัง & เวลา")
+    float wd = dT == 2 ? dWB : dWJ
+    f_k(16, "Win% Setup วันนี้", dB == 0 ? "—" : (dT == 1 ? "Judas " : "Breakout ") + f_p(wd) + " (" + str.tostring(dT == 1 ? dNJ : dNB) + " วัน)", na(wd) or dB == 0 ? fg : wd >= 60 ? cBu : wd < 50 ? cBe : fg, "Judas " + f_p(dWJ) + " (" + str.tostring(dNJ) + ") · Breakout " + f_p(dWB) + " (" + str.tostring(dNB) + ")\nTF ใหญ่ตาม " + f_p(dWA) + " · สวน " + f_p(dWX))
+    f_k(17, "มักไปสุดช่วง", na(dBQP) ? "—" : "Q" + str.tostring(dBQ + 1) + " " + f_dn(dBQ) + " (" + f_p(dBQP) + ")", fg, "Quarter ของวันที่มักทำจุดสุดตามทิศ → วางแผนปิดกำไรช่วงนี้")
     float dr2 = dH - dL
-    f_k(10, "โมเดลวัน", cQD == 0 or na(dQA) ? "—" : dr2 > 1.5 * dQA ? "XAMD? (Q1 กว้าง)" : dr2 < 0.6 * dQA ? "AMDX (Q1 แคบ)" : "AMDX", fg, "")
-    f_k(11, "SSMT", ssOn ? lastSS : "ปิด", str.contains(lastSS, "Bear") ? cBe : str.contains(lastSS, "Bull") ? cBu : fg, ssSym)
-    f_k(12, "เหลือ 90 น. · 6 ชม.", str.tostring(90 - nyMin % 90) + " · " + str.tostring(360 - nyMin % 360) + " น.", fg, "")
+    f_k(18, "โมเดลวัน", cQD == 0 or na(dQA) ? "—" : dr2 > 1.5 * dQA ? "XAMD? Q1 กว้าง " + str.tostring(dr2 / dQA, "#.#") + "× → Q2 มักพัก" : dr2 < 0.6 * dQA ? "AMDX · Q1 แคบ → Q2 มัก Judas แรง" : "AMDX · Q1 ปกติ", fg, "AMDX = สะสม → หลอก → วิ่ง → กลับตัว\nXAMD = เลื่อน 1 ช่วง (Q1 วิ่งไปแล้ว)")
+    f_k(19, "SSMT", ssOn ? lastSS : "ปิด", str.contains(lastSS, "Bear") ? cBe : str.contains(lastSS, "Bull") ? cBu : fg, "เทียบกับ " + ssSym + " · ทองทำจุดใหม่แต่อีกตัวไม่ทำ = สัญญาณกลับตัว")
+    f_k(20, "เหลือ 90 น. · 6 ชม.", str.tostring(90 - nyMin % 90) + " · " + str.tostring(360 - nyMin % 360) + " นาที", fg, "")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(buy, "QT FRACTAL BUY", "QT FRACTAL: BUY (Judas วัน + Session ยืนยัน)")
