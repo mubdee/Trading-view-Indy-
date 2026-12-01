@@ -427,7 +427,7 @@ if barstate.islast
 // ═══════════════════════════ DASHBOARD ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table tb = table.new(pos, 8, 10, bgcolor = color.new(#0e1118, 8), border_color = color.new(#2a2e39, 0), border_width = 1)
+var table tb = table.new(pos, 8, 11, bgcolor = color.new(#0e1118, 8), border_color = color.new(#2a2e39, 0), border_width = 1)
 
 f_qn(int L, int q) =>
     L == 0 ? "สัปดาห์ " + str.tostring(q + 1) : L == 1 ? (q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส") : L == 2 ? f_dn(q) : "Q" + str.tostring(q + 1)
@@ -454,6 +454,10 @@ f_row(int r, string nm, int L, int q, int b, int t, float tOp, float h, float l,
     f_c("J " + f_p(wJ) + " (" + str.tostring(nJ) + ") · B " + f_p(wB) + " (" + str.tostring(nB) + ")", 5, r, na(w) or b == 0 ? wc : w >= 60 ? cBu : w < 50 ? cBe : wc, false)
     f_c(L == 0 ? "—" : f_p(wA) + " · " + f_p(wX), 6, r, na(wA) or na(wX) ? color.gray : wA > wX ? cBu : cBe, false)
     f_c(na(bqp) ? "—" : "Q" + str.tostring(bq + 1) + " " + f_qn(L, bq) + " " + f_p(bqp), 7, r, wc, false)
+
+// TO ฝั่งเข้า: ✓ = ราคาอยู่ฝั่งเข้าแล้ว · รอ = ต้องรอราคาย่อ/เด้งมาก่อน (บอกระยะ)
+f_toS(string nm, float v, int d) =>
+    na(v) ? "" : nm + " " + str.tostring(v, format.mintick) + ((d > 0 ? close < v : close > v) ? " ✓" : " รอ " + str.tostring(math.abs(close - v), format.mintick))
 
 if showDash and barstate.islast
     color hc = color.new(color.white, 40)
@@ -485,6 +489,15 @@ if showDash and barstate.islast
     f_c("เวลา", 0, 9, color.white, true)
     f_c("Session เหลือ " + str.tostring(360 - nyMin % 360) + " น. · 90m เหลือ " + str.tostring(90 - nyMin % 90) + " น. · TYO " + (na(tyo) ? "—" : str.tostring(tyo, format.mintick) + (close > tyo ? " ↑" : " ↓")), 1, 9, color.gray, true)
     tb.merge_cells(1, 9, 7, 9)
+    // ควรเข้าฝั่งไหนของ True Open: BUY ใต้ TO (Discount) · SELL เหนือ TO (Premium) · ✓ = ราคาอยู่ฝั่งเข้าแล้ว
+    int dd = score >= minAl ? 1 : score <= -minAl ? -1 : dB > 0 ? 1 : dB < 0 ? -1 : 0
+    string ent = "รอ Bias (ยังไม่สอดคล้อง)"
+    if dd != 0
+        string pr = dd > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ "
+        ent := pr + f_toS("TDO", cQD >= 1 ? dTO : na, dd) + f_toS(" · TSO", cQS >= 1 ? sTO : na, dd) + f_toS(" · TO µ", cQU >= 1 ? uTO : na, dd) + f_toS(" · TWO", cQW >= 1 ? wTO : na, dd) + (math.abs(score) < minAl ? "  (ใช้ Bias วัน · TF ยังไม่สอดคล้อง)" : "")
+    f_c("ควรเข้า", 0, 10, color.white, true)
+    f_c(ent, 1, 10, dd > 0 ? cBu : dd < 0 ? cBe : color.gray, true)
+    tb.merge_cells(1, 10, 7, 10)
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(buy, "QT FRACTAL BUY", "QT FRACTAL: BUY (Judas วัน + Session ยืนยัน)")
