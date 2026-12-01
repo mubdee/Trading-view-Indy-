@@ -6,7 +6,7 @@
 // + OB PRO (TF กราฟ · ใกล้ราคา บน 5 / ล่าง 5 โซน) จาก MSNR&OB&QT Super · + Sweep + MSS (M15 · M30 · H1 · H4) จาก sweep-mss v6
 // กล่อง Quarter = สูงกว่า TF กราฟ 1 ระดับ (M1 → 22.5 น. · ≤M5 → 90 น. · ≤M30 → 6 ชม. · ≤H4 → วัน · ใหญ่กว่า → สัปดาห์)
 // เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO DEV • Quarterly Theory", "QT FRACTAL DEV", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500)
+indicator("QT FRACTAL PRO DEV • Quarterly Theory", "QT FRACTAL DEV", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 5000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
