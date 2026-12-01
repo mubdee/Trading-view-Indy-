@@ -486,30 +486,7 @@ alertcondition(ssBear or ssBull, "QT SSMT", "QT FRACTAL: SSMT ระหว่า
 
 // ════════════════════════════════════════════════════════════════
 // ███ OB PRO (TF กราฟ) — จาก MSNR&OB&QT Super · Supply & Demand / Orderblocks 3 แท่ง ███
-// แสดงเฉพาะโซนใกล้ราคา แยกต่อ TF: เหนือราคา (รวมโซนที่ราคาอยู่ข้างใน) obUpN · ใต้ราคา obDnN
-ob_up(ObZone z) => z.bot >= close or (z.top >= close and z.bot <= close and z.isSup)
-ob_d(ObZone z) => ob_up(z) ? math.max(z.bot - close, 0.0) : math.max(close - z.top, 0.0)
-ob_vis(string tx, bool on) =>
-    array<float> dU = array.new<float>()
-    array<float> dL = array.new<float>()
-    for z in obZones
-        if z.tf == tx and not (obFilter == "Fresh Only" and z.mitigated)
-            (ob_up(z) ? dU : dL).push(ob_d(z))
-    dU.sort()
-    dL.sort()
-    for z in obZones
-        if z.tf == tx
-            array<float> arr = ob_up(z) ? dU : dL
-            int nN = ob_up(z) ? obUpN : obDnN
-            bool vis = on and not (obFilter == "Fresh Only" and z.mitigated) and nN > 0 and arr.size() > 0 and ob_d(z) <= arr.get(math.min(nN, arr.size()) - 1)
-            z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
-            z.bx.set_text_color(vis ? (z.isSup ? color.red : color.green) : color(na))
-            z.bx.set_border_color(vis and tx != obTxt ? color.new(z.isSup ? color.red : color.green, 50) : color(na))
-if barstate.islast and obZones.size() > 0
-    ob_vis(obTxt, obOn)
-    if ob2Tx != obTxt
-        ob_vis(ob2Tx, obOn and ob2On)
-
+// แสดงเฉพาะโซนใกล้ราคา: เหนือราคา N โซน / ใต้ราคา N โซน (ค่าเริ่ม 5 / 5) · OB TF 2 เปิด/ปิดได้
 // ════════════════════════════════════════════════════════════════
 OBG1 = "⑥ OB (TF กราฟ)"
 obOn      = input.bool(true, "เปิดโซน OB", group = OBG1)
@@ -633,26 +610,29 @@ if obZones.size() > 0
         else
             z.bx.set_right(time + obExtMs)
 
-// แสดงเฉพาะโซนใกล้ราคา: เหนือราคา (รวมโซนที่ราคาอยู่ข้างใน) obUpN · ใต้ราคา obDnN
-if barstate.islast and obZones.size() > 0
+// แสดงเฉพาะโซนใกล้ราคา แยกต่อ TF: เหนือราคา (รวมโซนที่ราคาอยู่ข้างใน) obUpN · ใต้ราคา obDnN
+ob_up(ObZone z) => z.bot >= close or (z.top >= close and z.bot <= close and z.isSup)
+ob_d(ObZone z) => ob_up(z) ? math.max(z.bot - close, 0.0) : math.max(close - z.top, 0.0)
+ob_vis(string tx, bool on) =>
     array<float> dU = array.new<float>()
     array<float> dL = array.new<float>()
     for z in obZones
-        if not (obFilter == "Fresh Only" and z.mitigated)
-            if z.bot >= close or (z.top >= close and z.bot <= close and z.isSup)
-                dU.push(math.max(z.bot - close, 0.0))
-            else
-                dL.push(math.max(close - z.top, 0.0))
+        if z.tf == tx and not (obFilter == "Fresh Only" and z.mitigated)
+            (ob_up(z) ? dU : dL).push(ob_d(z))
     dU.sort()
     dL.sort()
     for z in obZones
-        bool up  = z.bot >= close or (z.top >= close and z.bot <= close and z.isSup)
-        float d  = up ? math.max(z.bot - close, 0.0) : math.max(close - z.top, 0.0)
-        array<float> arr = up ? dU : dL
-        int   nN = up ? obUpN : obDnN
-        bool vis = obOn and not (obFilter == "Fresh Only" and z.mitigated) and nN > 0 and arr.size() > 0 and d <= arr.get(math.min(nN, arr.size()) - 1)
-        z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
-        z.bx.set_text_color(vis ? (z.isSup ? color.red : color.green) : color(na))
+        if z.tf == tx
+            array<float> arr = ob_up(z) ? dU : dL
+            int nN = ob_up(z) ? obUpN : obDnN
+            bool vis = on and not (obFilter == "Fresh Only" and z.mitigated) and nN > 0 and arr.size() > 0 and ob_d(z) <= arr.get(math.min(nN, arr.size()) - 1)
+            z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
+            z.bx.set_text_color(vis ? (z.isSup ? color.red : color.green) : color(na))
+            z.bx.set_border_color(vis and tx != obTxt ? color.new(z.isSup ? color.red : color.green, 50) : color(na))
+if barstate.islast and obZones.size() > 0
+    ob_vis(obTxt, obOn)
+    if ob2Tx != obTxt
+        ob_vis(ob2Tx, obOn and ob2On)
 
 // ════════════════════════════════════════════════════════════════
 // ███ Sweep + MSS (MTF: M15 · M30 · H1 · H4) — จาก sweep-mss v6 (ไม่มี Dashboard แยก) ███
