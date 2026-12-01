@@ -14,7 +14,7 @@ tfM = input.timeframe("240", "เดือน (Q = สัปดาห์ 1–4)"
 tfW = input.timeframe("60",  "สัปดาห์ (Q = จ. อ. พ. พฤ.)", group = G1)
 tfD = input.timeframe("15",  "วัน (Q = 6 ชม.)", group = G1)
 tfS = input.timeframe("5",   "Session 6 ชม. (Q = 90 นาที)", group = G1)
-tfU = input.timeframe("1",   "90 นาที (Q = 22.5 นาที)", group = G1)
+tfU = input.timeframe("5",   "90 นาที (Q = 22.5 นาที)", group = G1)
 
 G2 = "② สัญญาณเข้า (Judas วัน + Session ยืนยัน)"
 sigOn = input.bool(true, "แสดงสัญญาณ BUY / SELL (กราฟ ≤ M15)", group = G2)
@@ -110,6 +110,9 @@ f_level(int L, int hb) =>
     var int   winA  = 0
     var int   nX  = 0
     var int   winX  = 0
+    var array<float> pJ = array.new<float>(3, na)
+    var array<float> pB = array.new<float>(3, na)
+    var float qa = na
     if nc
         float rg = q1H - q1L
         if fs != 0 and rg > 0 and not na(tOp)
@@ -125,6 +128,8 @@ f_level(int L, int hb) =>
                 tqJ.set(k, tqJ.get(k) + 1)
                 if exJ.size() > 400
                     exJ.shift()
+                for j = 0 to 2
+                    pJ.set(j, exJ.percentile_nearest_rank(25 * (j + 1)))
             else
                 exB.push(e)
                 nB += 1
@@ -132,6 +137,8 @@ f_level(int L, int hb) =>
                 tqB.set(k, tqB.get(k) + 1)
                 if exB.size() > 400
                     exB.shift()
+                for j = 0 to 2
+                    pB.set(j, exB.percentile_nearest_rank(25 * (j + 1)))
             if hs == dr
                 nA += 1
                 winA += win ? 1 : 0
@@ -142,6 +149,7 @@ f_level(int L, int hb) =>
             q1r.push(rg)
             if q1r.size() > 100
                 q1r.shift()
+            qa := q1r.avg()
         tOp := na
         q1H := high
         q1L := low
@@ -181,7 +189,7 @@ f_level(int L, int hb) =>
     int dr = ct == 0 ? 0 : ct == 1 ? fs : -fs
     int b  = q >= 1 and dr != 0 and not na(tOp) ? dr * ((dr > 0 ? close > tOp : close < tOp) ? 2 : 1) : 0
     bool useB = ct == 2
-    array<float> ex = useB ? exB : exJ
+    array<float> pp = useB ? pB : pJ
     array<int>   tq = useB ? tqB : tqJ
     int n = useB ? nB : nJ
     int bq = 0
@@ -190,10 +198,9 @@ f_level(int L, int hb) =>
         if tq.get(i) > mx
             mx := tq.get(i)
             bq := i
-    float e25 = ex.size() > 0 ? ex.percentile_nearest_rank(25) : na
-    float e50 = ex.size() > 0 ? ex.percentile_nearest_rank(50) : na
-    float e75 = ex.size() > 0 ? ex.percentile_nearest_rank(75) : na
-    float qa  = q1r.size() > 0 ? q1r.avg() : na
+    float e25 = pp.get(0)
+    float e50 = pp.get(1)
+    float e75 = pp.get(2)
     [q, tOp, q1H, q1L, b, ct, e25, e50, e75, bq, n > 0 ? 100.0 * mx / n : na, qa, nJ, nJ > 0 ? 100.0 * winJ / nJ : na, nB, nB > 0 ? 100.0 * winB / nB : na, nA, nA > 0 ? 100.0 * winA / nA : na, nX, nX > 0 ? 100.0 * winX / nX : na]
 
 f_b(int L) =>
