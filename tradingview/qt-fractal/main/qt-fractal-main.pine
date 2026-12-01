@@ -189,6 +189,7 @@ bool intra = chS < 21600
 f_tg(int b, int t, float h, float l, float e) =>
     float rg = h - l
     b == 0 ? na : t == 1 ? (b > 0 ? l + e * rg : h - e * rg) : (b > 0 ? h + e * rg : l - e * rg)
+float dT25 = f_tg(dB, dT, dH, dL, d25)
 float dT50 = f_tg(dB, dT, dH, dL, d50)
 float dT75 = f_tg(dB, dT, dH, dL, d75)
 float sT50 = f_tg(sB, sT, sH, sL, s50)
