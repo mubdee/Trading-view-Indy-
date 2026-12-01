@@ -215,9 +215,9 @@ f_ctx(int L, int H) =>
     [q[RO], tOp[RO], h[RO], l[RO], b[RO], ct[RO], e25[RO], e50[RO], e75[RO], bq[RO], bqp[RO], qa[RO], nJ[RO], wJ[RO], nB[RO], wB[RO], nA[RO], wA[RO], nX[RO], wX[RO]]
 
 string tk = syminfo.tickerid
-[mq, mTO, mH, mL, mB, mT, m25, m50, m75, mBQ, mBQP, mQA, mNJ, mWJ, mNB, mWB, mNA, mWA, mNX, mWX] = request.security(tk, tfM, f_ctx(0, -1), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
-[wq, wTO, wH, wL, wB, wT, w25, w50, w75, wBQ, wBQP, wQA, wNJ, wWJ, wNB, wWB, wNA, wWA, wNX, wWX] = request.security(tk, tfW, f_ctx(1, 0), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
-[dq, dTO, dH, dL, dB, dT, d25, d50, d75, dBQ, dBQP, dQA, dNJ, dWJ, dNB, dWB, dNA, dWA, dNX, dWX] = request.security(tk, tfD, f_ctx(2, 1), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
+[mq, mTO, mH, mL, mB, mT, m25, m50, m75, mBQ, mBQP, mQA, mNJ, mWJ, mNB, mWB, mNA, mWA, mNX, mWX] = request.security(tk, tfM, f_ctx(0, -1), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on, calc_bars_count = 1500)
+[wq, wTO, wH, wL, wB, wT, w25, w50, w75, wBQ, wBQP, wQA, wNJ, wWJ, wNB, wWB, wNA, wWA, wNX, wWX] = request.security(tk, tfW, f_ctx(1, 0), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on, calc_bars_count = 2500)
+[dq, dTO, dH, dL, dB, dT, d25, d50, d75, dBQ, dBQP, dQA, dNJ, dWJ, dNB, dWB, dNA, dWA, dNX, dWX] = request.security(tk, tfD, f_ctx(2, 1), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on, calc_bars_count = 3000)
 [sq, sTO, sH, sL, sB, sT, s25, s50, s75, sBQ, sBQP, sQA, sNJ, sWJ, sNB, sWB, sNA, sWA, sNX, sWX] = request.security(tk, tfS, f_ctx(3, 2), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
 [uq, uTO, uH, uL, uB, uT, u25, u50, u75, uBQ, uBQP, uQA, uNJ, uWJ, uNB, uWB, uNA, uWA, uNX, uWX] = request.security(tk, tfU, f_ctx(4, 3), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
 
@@ -228,7 +228,7 @@ f_tyo() =>
     if m == 4 and m1 != 4
         y := open
     y
-tyo = request.security(tk, "M", f_tyo(), lookahead = barmerge.lookahead_on)
+tyo = request.security(tk, "M", f_tyo(), lookahead = barmerge.lookahead_on, calc_bars_count = 24)
 
 // Quarter ปัจจุบัน (ตามเวลาแท่งบนกราฟ)
 [cQM, cIM] = f_q(0)
@@ -670,7 +670,7 @@ string ob2Tx = f_tfs(timeframe.in_seconds(ob2Tf))
 f_ob2() =>
     [a, b, c, d, e, f, g] = ob_detect(0, obMaxHA, obDraw == "Wick")
     [a[1], b[1], c[1], d[1], e[1], f[1], g[1], time[1]]
-[o2S, o2ST, o2SB, o2D, o2DT, o2DB, o2T1, o2t] = request.security(tk, ob2Tf, f_ob2(), lookahead = barmerge.lookahead_on)
+[o2S, o2ST, o2SB, o2D, o2DT, o2DB, o2T1, o2t] = request.security(tk, ob2Tf, f_ob2(), lookahead = barmerge.lookahead_on, calc_bars_count = 1500)
 int obExtMs = int(chS * 1000 * obExt)
 
 type ObZone
@@ -828,10 +828,10 @@ f_swC() =>
     [t, a, b, c, d] = f_sw(pivLen, liqAge, gap)
     [t[1], a[1], b[1], c[1], d[1]]
 
-[x1t, x1u, x1uT, x1d, x1dT] = request.security(tk, tf1, f_swC(), lookahead = barmerge.lookahead_on)
-[x2t, x2u, x2uT, x2d, x2dT] = request.security(tk, tf2, f_swC(), lookahead = barmerge.lookahead_on)
-[x3t, x3u, x3uT, x3d, x3dT] = request.security(tk, tf3, f_swC(), lookahead = barmerge.lookahead_on)
-[x4t, x4u, x4uT, x4d, x4dT] = request.security(tk, tf4, f_swC(), lookahead = barmerge.lookahead_on)
+[x1t, x1u, x1uT, x1d, x1dT] = request.security(tk, tf1, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 1200)
+[x2t, x2u, x2uT, x2d, x2dT] = request.security(tk, tf2, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 1200)
+[x3t, x3u, x3uT, x3d, x3dT] = request.security(tk, tf3, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 1200)
+[x4t, x4u, x4uT, x4d, x4dT] = request.security(tk, tf4, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 1200)
 
 // จับคู่เวลาแท่ง TF ใหญ่ → แท่งจริงบนกราฟที่ทำ High / Low (เส้นตรงไส้เทียน)
 f_trk(string tf) =>
@@ -939,14 +939,14 @@ bool o4 = swOn and u4 and timeframe.in_seconds(tf4) > chS
 bool o3 = swOn and u3 and timeframe.in_seconds(tf3) > chS
 bool o2 = swOn and u2 and timeframe.in_seconds(tf2) > chS
 bool o1 = swOn and u1 and timeframe.in_seconds(tf1) > chS
-bool bu4 = f_dsw(o4, n4, x4u, f_at(k4, l4, x4uT), f_at(k4, l4, x4t), 1, f_tfStr(tf4), f_cl(k4, lc4, x4t) < x4u, timeframe.in_seconds(tf4) * 1000)
-bool be4 = f_dsw(o4, n4, x4d, f_at(k4, h4, x4dT), f_at(k4, h4, x4t), -1, f_tfStr(tf4), f_cl(k4, hc4, x4t) > x4d, timeframe.in_seconds(tf4) * 1000)
-bool bu3 = f_dsw(o3, n3, x3u, f_at(k3, l3, x3uT), f_at(k3, l3, x3t), 1, f_tfStr(tf3), f_cl(k3, lc3, x3t) < x3u, timeframe.in_seconds(tf3) * 1000)
-bool be3 = f_dsw(o3, n3, x3d, f_at(k3, h3, x3dT), f_at(k3, h3, x3t), -1, f_tfStr(tf3), f_cl(k3, hc3, x3t) > x3d, timeframe.in_seconds(tf3) * 1000)
-bool bu2 = f_dsw(o2, n2, x2u, f_at(k2, l2, x2uT), f_at(k2, l2, x2t), 1, f_tfStr(tf2), f_cl(k2, lc2, x2t) < x2u, timeframe.in_seconds(tf2) * 1000)
-bool be2 = f_dsw(o2, n2, x2d, f_at(k2, h2, x2dT), f_at(k2, h2, x2t), -1, f_tfStr(tf2), f_cl(k2, hc2, x2t) > x2d, timeframe.in_seconds(tf2) * 1000)
-bool bu1 = f_dsw(o1, n1, x1u, f_at(k1, l1, x1uT), f_at(k1, l1, x1t), 1, f_tfStr(tf1), f_cl(k1, lc1, x1t) < x1u, timeframe.in_seconds(tf1) * 1000)
-bool be1 = f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), f_at(k1, h1, x1t), -1, f_tfStr(tf1), f_cl(k1, hc1, x1t) > x1d, timeframe.in_seconds(tf1) * 1000)
+bool bu4 = o4 and n4 and not na(x4u) and f_dsw(o4, n4, x4u, f_at(k4, l4, x4uT), f_at(k4, l4, x4t), 1, f_tfStr(tf4), f_cl(k4, lc4, x4t) < x4u, timeframe.in_seconds(tf4) * 1000)
+bool be4 = o4 and n4 and not na(x4d) and f_dsw(o4, n4, x4d, f_at(k4, h4, x4dT), f_at(k4, h4, x4t), -1, f_tfStr(tf4), f_cl(k4, hc4, x4t) > x4d, timeframe.in_seconds(tf4) * 1000)
+bool bu3 = o3 and n3 and not na(x3u) and f_dsw(o3, n3, x3u, f_at(k3, l3, x3uT), f_at(k3, l3, x3t), 1, f_tfStr(tf3), f_cl(k3, lc3, x3t) < x3u, timeframe.in_seconds(tf3) * 1000)
+bool be3 = o3 and n3 and not na(x3d) and f_dsw(o3, n3, x3d, f_at(k3, h3, x3dT), f_at(k3, h3, x3t), -1, f_tfStr(tf3), f_cl(k3, hc3, x3t) > x3d, timeframe.in_seconds(tf3) * 1000)
+bool bu2 = o2 and n2 and not na(x2u) and f_dsw(o2, n2, x2u, f_at(k2, l2, x2uT), f_at(k2, l2, x2t), 1, f_tfStr(tf2), f_cl(k2, lc2, x2t) < x2u, timeframe.in_seconds(tf2) * 1000)
+bool be2 = o2 and n2 and not na(x2d) and f_dsw(o2, n2, x2d, f_at(k2, h2, x2dT), f_at(k2, h2, x2t), -1, f_tfStr(tf2), f_cl(k2, hc2, x2t) > x2d, timeframe.in_seconds(tf2) * 1000)
+bool bu1 = o1 and n1 and not na(x1u) and f_dsw(o1, n1, x1u, f_at(k1, l1, x1uT), f_at(k1, l1, x1t), 1, f_tfStr(tf1), f_cl(k1, lc1, x1t) < x1u, timeframe.in_seconds(tf1) * 1000)
+bool be1 = o1 and n1 and not na(x1d) and f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), f_at(k1, h1, x1t), -1, f_tfStr(tf1), f_cl(k1, hc1, x1t) > x1d, timeframe.in_seconds(tf1) * 1000)
 bool c0  = swOn and u0 and barstate.isconfirmed
 bool bu0 = f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe.period), false, chS * 1000)
 bool be0 = f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false, chS * 1000)
