@@ -339,7 +339,10 @@ if showDB
 
 // ═══════════════════════════ เส้น TRUE OPEN / Q1 / เป้า ═══════════════════════════
 int xb = int(chS * 1000 * 40)
-int xe = int(chS * 1000 * 12)
+int xe = int(chS * 1000 * 19)   // ป้ายเส้นอยู่ขวาของกล่อง OB (ค่าเริ่ม 15 แท่ง)
+float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.022   // ~1 บรรทัดตัวอักษร
+var array<float> lvY = array.new<float>()
+var array<int>   lvK = array.new<int>()
 f_nl(string st) => line.new(time, close, time, close, xloc = xloc.bar_time, style = st)
 f_nb() => label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, size = size.small)
 var line  lY  = f_nl(line.style_solid)
@@ -367,12 +370,26 @@ var label b50 = f_nb()
 var label b75 = f_nb()
 var label bS5 = f_nb()
 
+// ป้ายที่ราคาใกล้กัน → เลื่อนไปขวาทีละคอลัมน์ ไม่ให้ตัวหนังสือทับกัน
 f_lv(line l, label b, bool on, float y, string t, color c, int off) =>
     if on and not na(y)
+        int k = 0
+        bool hit = true
+        while hit and k < 6
+            hit := false
+            if lvY.size() > 0
+                for i = 0 to lvY.size() - 1
+                    if math.abs(lvY.get(i) - y) < lvTol and lvK.get(i) == k
+                        hit := true
+            if hit
+                k += 1
+        lvY.push(y)
+        lvK.push(k)
+        int xo = time + xe + k * int(chS * 1000 * 11)
         l.set_xy1(time - xb, y)
-        l.set_xy2(time + xe + off, y)
+        l.set_xy2(xo, y)
         l.set_color(c)
-        b.set_xy(time + xe + off, y)
+        b.set_xy(xo, y)
         b.set_text(t + " " + str.tostring(y, format.mintick))
         b.set_textcolor(c)
     else
@@ -382,7 +399,9 @@ f_lv(line l, label b, bool on, float y, string t, color c, int off) =>
 if barstate.islast
     color tc = dB > 0 ? cBu : cBe
     color sc = sB > 0 ? cBu : cBe
-    int o2 = int(chS * 1000 * 10)
+    int o2 = 0
+    lvY.clear()
+    lvK.clear()
     f_lv(lY, bY, showTO, tyo, "TYO", color.new(cTO, 40), o2)
     f_lv(lM, bM, showTO and cQM >= 1, mTO, "TMO", color.new(cTO, 20), o2)
     f_lv(lW, bW, showTO and cQW >= 1, wTO, "TWO", cTO, 0)
@@ -547,7 +566,7 @@ ob_create(bool isSup, float top, float bot, int t1) =>
                 o.bx.delete()
                 obZones.remove(i)
     ObZone z = ObZone.new(na, isSup, false, top, bot, bar_index)
-    z.bx := box.new(left = t1, top = top, right = time + obExtMs, bottom = bot, xloc = xloc.bar_time, border_color = color(na), border_width = 0, bgcolor = ob_color(z), text = obShowLbl ? obTxt + (isSup ? " Supply OB" : " Demand OB") : "", text_color = isSup ? color.red : color.green, text_size = size.small, text_halign = text.align_right, text_valign = text.align_top)
+    z.bx := box.new(left = t1, top = top, right = time + obExtMs, bottom = bot, xloc = xloc.bar_time, border_color = color(na), border_width = 0, bgcolor = ob_color(z), text = obShowLbl ? obTxt + (isSup ? " Supply OB" : " Demand OB") : "", text_color = isSup ? color.red : color.green, text_size = size.small, text_halign = text.align_right, text_valign = text.align_center)
     obZones.push(z)
     if obZones.size() > 80
         obZones.shift().bx.delete()
@@ -903,7 +922,7 @@ f_side(Dw d, array<Dw> peers, bool nw, bool swEv, float swP, int swX, int wkX, f
         if not na(d.sl)
             if showFail
                 line.set_color(d.sl, color.new(swWait, 70))
-                label.set_color(d.sb, color.new(swWait, 80))
+                label.set_textcolor(d.sb, color.new(swWait, 60))
                 label.set_text(d.sb, label.get_text(d.sb) + " ✗")
             else
                 line.delete(d.sl)
@@ -918,7 +937,7 @@ f_side(Dw d, array<Dw> peers, bool nw, bool swEv, float swP, int swX, int wkX, f
             line.delete(d.ml)
         if not na(d.sl)
             line.set_color(d.sl, color.new(c, 30))
-            label.set_color(d.sb, color.new(c, 15))
+            label.set_textcolor(d.sb, c)
         // MSS ระดับเดียวกันจาก TF อื่น → รวมเป็นป้ายเดียว
         bool merged = false
         if mssP.size() > 0
@@ -931,7 +950,7 @@ f_side(Dw d, array<Dw> peers, bool nw, bool swEv, float swP, int swX, int wkX, f
                     break
         if not merged
             line.new(okX, okM, brX, okM, xloc = xloc.bar_time, color = c, width = d.w + 1)
-            label lb = label.new(brX, okM, "MSS " + d.tn, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(c, 10), textcolor = color.white, size = size.small)
+            label lb = label.new(int((okX + brX) / 2), okM, "MSS " + d.tn, xloc = xloc.bar_time, style = d.bull ? label.style_label_down : label.style_label_up, color = #00000000, textcolor = c, size = size.small)
             mssP.push(okM)
             mssL.push(lb)
             mssB.push(bar_index)
@@ -957,7 +976,7 @@ f_side(Dw d, array<Dw> peers, bool nw, bool swEv, float swP, int swX, int wkX, f
                 label.set_text(host.sb, label.get_text(host.sb) + " · " + d.tn)
         else
             d.sl := line.new(swX, swP, wkX, swP, xloc = xloc.bar_time, color = swWait, width = d.w)
-            d.sb := label.new(wkX, wick, "Sweep " + d.tn, xloc = xloc.bar_time, style = b ? label.style_label_up : label.style_label_down, color = color.new(swWait, 15), textcolor = color.white, size = size.small)
+            d.sb := label.new(int((swX + wkX) / 2), swP, "Sweep " + d.tn, xloc = xloc.bar_time, style = b ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = swWait, size = size.small)
         bool samePend = not na(host) and not na(host.ml) and math.abs(host.mP - mss) <= tol
         if showPend and not samePend
             d.ml := line.new(mX, mss, time, mss, xloc = xloc.bar_time, color = color.new(c, 40), style = line.style_dashed, width = 1)
