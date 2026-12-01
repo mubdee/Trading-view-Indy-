@@ -44,6 +44,8 @@ cBu = input.color(#089981, "Bull", inline = "c", group = G5)
 cBe = input.color(#f23645, "Bear", inline = "c", group = G5)
 cTO = input.color(color.orange, "True Open", inline = "c", group = G5)
 cQ1 = input.color(color.gray, "Q1", inline = "c", group = G5)
+rtOn = input.bool(true, "เรียลไทม์ (QT ไม่รอแท่ง TF ใหญ่ปิด)", group = G5)
+int RO = rtOn ? 0 : 1
 
 // ═══════════════════════════ เวลา / QUARTER ═══════════════════════════
 string NY  = "America/New_York"
@@ -198,18 +200,18 @@ f_b(int L) =>
     [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19] = f_level(L, 0)
     a4
 
-// ค่าแท่ง HTF ที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
+// เรียลไทม์: ค่าแท่ง TF ใหญ่ปัจจุบัน · ปิดเรียลไทม์: ค่าแท่งที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
 f_ctx(int L, int H) =>
     int hx = f_b(math.max(H, 0))
     [q, tOp, h, l, b, ct, e25, e50, e75, bq, bqp, qa, nJ, wJ, nB, wB, nA, wA, nX, wX] = f_level(L, H < 0 ? 0 : hx)
-    [q[1], tOp[1], h[1], l[1], b[1], ct[1], e25[1], e50[1], e75[1], bq[1], bqp[1], qa[1], nJ[1], wJ[1], nB[1], wB[1], nA[1], wA[1], nX[1], wX[1]]
+    [q[RO], tOp[RO], h[RO], l[RO], b[RO], ct[RO], e25[RO], e50[RO], e75[RO], bq[RO], bqp[RO], qa[RO], nJ[RO], wJ[RO], nB[RO], wB[RO], nA[RO], wA[RO], nX[RO], wX[RO]]
 
 string tk = syminfo.tickerid
-[mq, mTO, mH, mL, mB, mT, m25, m50, m75, mBQ, mBQP, mQA, mNJ, mWJ, mNB, mWB, mNA, mWA, mNX, mWX] = request.security(tk, tfM, f_ctx(0, -1), lookahead = barmerge.lookahead_on)
-[wq, wTO, wH, wL, wB, wT, w25, w50, w75, wBQ, wBQP, wQA, wNJ, wWJ, wNB, wWB, wNA, wWA, wNX, wWX] = request.security(tk, tfW, f_ctx(1, 0), lookahead = barmerge.lookahead_on)
-[dq, dTO, dH, dL, dB, dT, d25, d50, d75, dBQ, dBQP, dQA, dNJ, dWJ, dNB, dWB, dNA, dWA, dNX, dWX] = request.security(tk, tfD, f_ctx(2, 1), lookahead = barmerge.lookahead_on)
-[sq, sTO, sH, sL, sB, sT, s25, s50, s75, sBQ, sBQP, sQA, sNJ, sWJ, sNB, sWB, sNA, sWA, sNX, sWX] = request.security(tk, tfS, f_ctx(3, 2), lookahead = barmerge.lookahead_on)
-[uq, uTO, uH, uL, uB, uT, u25, u50, u75, uBQ, uBQP, uQA, uNJ, uWJ, uNB, uWB, uNA, uWA, uNX, uWX] = request.security(tk, tfU, f_ctx(4, 3), lookahead = barmerge.lookahead_on)
+[mq, mTO, mH, mL, mB, mT, m25, m50, m75, mBQ, mBQP, mQA, mNJ, mWJ, mNB, mWB, mNA, mWA, mNX, mWX] = request.security(tk, tfM, f_ctx(0, -1), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
+[wq, wTO, wH, wL, wB, wT, w25, w50, w75, wBQ, wBQP, wQA, wNJ, wWJ, wNB, wWB, wNA, wWA, wNX, wWX] = request.security(tk, tfW, f_ctx(1, 0), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
+[dq, dTO, dH, dL, dB, dT, d25, d50, d75, dBQ, dBQP, dQA, dNJ, dWJ, dNB, dWB, dNA, dWA, dNX, dWX] = request.security(tk, tfD, f_ctx(2, 1), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
+[sq, sTO, sH, sL, sB, sT, s25, s50, s75, sBQ, sBQP, sQA, sNJ, sWJ, sNB, sWB, sNA, sWA, sNX, sWX] = request.security(tk, tfS, f_ctx(3, 2), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
+[uq, uTO, uH, uL, uB, uT, u25, u50, u75, uBQ, uBQP, uQA, uNJ, uWJ, uNB, uWB, uNA, uWA, uNX, uWX] = request.security(tk, tfU, f_ctx(4, 3), lookahead = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on)
 
 f_tyo() =>
     var float y = na
@@ -484,7 +486,30 @@ alertcondition(ssBear or ssBull, "QT SSMT", "QT FRACTAL: SSMT ระหว่า
 
 // ════════════════════════════════════════════════════════════════
 // ███ OB PRO (TF กราฟ) — จาก MSNR&OB&QT Super · Supply & Demand / Orderblocks 3 แท่ง ███
-// แสดงเฉพาะโซนใกล้ราคา: เหนือราคา N โซน / ใต้ราคา N โซน (ค่าเริ่ม 5 / 5)
+// แสดงเฉพาะโซนใกล้ราคา แยกต่อ TF: เหนือราคา (รวมโซนที่ราคาอยู่ข้างใน) obUpN · ใต้ราคา obDnN
+ob_up(ObZone z) => z.bot >= close or (z.top >= close and z.bot <= close and z.isSup)
+ob_d(ObZone z) => ob_up(z) ? math.max(z.bot - close, 0.0) : math.max(close - z.top, 0.0)
+ob_vis(string tx, bool on) =>
+    array<float> dU = array.new<float>()
+    array<float> dL = array.new<float>()
+    for z in obZones
+        if z.tf == tx and not (obFilter == "Fresh Only" and z.mitigated)
+            (ob_up(z) ? dU : dL).push(ob_d(z))
+    dU.sort()
+    dL.sort()
+    for z in obZones
+        if z.tf == tx
+            array<float> arr = ob_up(z) ? dU : dL
+            int nN = ob_up(z) ? obUpN : obDnN
+            bool vis = on and not (obFilter == "Fresh Only" and z.mitigated) and nN > 0 and arr.size() > 0 and ob_d(z) <= arr.get(math.min(nN, arr.size()) - 1)
+            z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
+            z.bx.set_text_color(vis ? (z.isSup ? color.red : color.green) : color(na))
+            z.bx.set_border_color(vis and tx != obTxt ? color.new(z.isSup ? color.red : color.green, 50) : color(na))
+if barstate.islast and obZones.size() > 0
+    ob_vis(obTxt, obOn)
+    if ob2Tx != obTxt
+        ob_vis(ob2Tx, obOn and ob2On)
+
 // ════════════════════════════════════════════════════════════════
 OBG1 = "⑥ OB (TF กราฟ)"
 obOn      = input.bool(true, "เปิดโซน OB", group = OBG1)
@@ -492,6 +517,8 @@ obUpN     = input.int(5, "แสดงโซนเหนือราคา", 0, 
 obDnN     = input.int(5, "ใต้ราคา", 0, 30, inline = "obn", group = OBG1)
 obCreate  = input.string("Wick to Wick", "Imbalance (การเกิดโซน)", options = ["Wick to Wick", "Wick to Open"], group = OBG1)
 obDraw    = input.string("Wick", "วาดโซนจาก", options = ["Wick", "Open"], group = OBG1)
+ob2On     = input.bool(true, "OB TF 2", inline = "ob2", group = OBG1)
+ob2Tf     = input.timeframe("15", "", inline = "ob2", group = OBG1)
 obShowLbl = input.bool(true, "ป้ายในโซน (เช่น 5M Demand OB)", group = OBG1)
 obExt     = input.int(15, "ยื่นโซนไปทางขวา (แท่ง)", 0, 200, group = OBG1)
 obReqOpp  = input.bool(false, "แท่ง OB ต้องเป็นสีตรงข้าม (แบบ JP7FX)", group = OBG1)
@@ -539,10 +566,14 @@ ob_detect(int o, float mh, bool dw) =>
 
 [obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = ob_detect(0, obMaxHA, obDraw == "Wick")
 
-f_obTf() =>
-    int s = chS
+f_tfs(int s) =>
     s % 86400 == 0 ? str.tostring(s / 86400) + "D" : s % 3600 == 0 ? str.tostring(s / 3600) + "H" : str.tostring(s / 60) + "M"
-string obTxt = f_obTf()
+string obTxt = f_tfs(chS)
+string ob2Tx = f_tfs(timeframe.in_seconds(ob2Tf))
+f_ob2() =>
+    [a, b, c, d, e, f, g] = ob_detect(0, obMaxHA, obDraw == "Wick")
+    [a[1], b[1], c[1], d[1], e[1], f[1], g[1], time[1]]
+[o2S, o2ST, o2SB, o2D, o2DT, o2DB, o2T1, o2t] = request.security(tk, ob2Tf, f_ob2(), lookahead = barmerge.lookahead_on)
 int obExtMs = int(chS * 1000 * obExt)
 
 type ObZone
@@ -552,30 +583,36 @@ type ObZone
     float top
     float bot
     int   createdBar
+    string tf
 
 var array<ObZone> obZones = array.new<ObZone>()
 
 ob_color(ObZone z) =>
     z.isSup ? (z.mitigated ? obCSupM : obCSupF) : (z.mitigated ? obCDemM : obCDemF)
 
-ob_create(bool isSup, float top, float bot, int t1) =>
+ob_create(bool isSup, float top, float bot, int t1, string tx) =>
     if obZones.size() > 0
         for i = obZones.size() - 1 to 0
             ObZone o = obZones.get(i)
-            if o.isSup == isSup and bot <= o.top and top >= o.bot
+            if o.isSup == isSup and o.tf == tx and bot <= o.top and top >= o.bot
                 o.bx.delete()
                 obZones.remove(i)
-    ObZone z = ObZone.new(na, isSup, false, top, bot, bar_index)
-    z.bx := box.new(left = t1, top = top, right = time + obExtMs, bottom = bot, xloc = xloc.bar_time, border_color = color(na), border_width = 0, bgcolor = ob_color(z), text = obShowLbl ? obTxt + (isSup ? " Supply OB" : " Demand OB") : "", text_color = isSup ? color.red : color.green, text_size = size.small, text_halign = text.align_right, text_valign = text.align_center)
+    ObZone z = ObZone.new(na, isSup, false, top, bot, bar_index, tx)
+    z.bx := box.new(left = t1, top = top, right = time + obExtMs, bottom = bot, xloc = xloc.bar_time, border_color = tx == obTxt ? color(na) : color.new(isSup ? color.red : color.green, 50), border_width = 1, border_style = line.style_dotted, bgcolor = ob_color(z), text = obShowLbl ? tx + (isSup ? " Supply OB" : " Demand OB") : "", text_color = isSup ? color.red : color.green, text_size = size.small, text_halign = text.align_right, text_valign = text.align_center)
     obZones.push(z)
     if obZones.size() > 80
         obZones.shift().bx.delete()
 
 if obOn and barstate.isconfirmed
     if obcS
-        ob_create(true, obcSTop, obcSBot, obcT1)
+        ob_create(true, obcSTop, obcSBot, obcT1, obTxt)
     if obcD
-        ob_create(false, obcDTop, obcDBot, obcT1)
+        ob_create(false, obcDTop, obcDBot, obcT1, obTxt)
+if obOn and ob2On and ta.change(o2t) != 0
+    if o2S
+        ob_create(true, o2ST, o2SB, o2T1, ob2Tx)
+    if o2D
+        ob_create(false, o2DT, o2DB, o2T1, ob2Tx)
 
 if obZones.size() > 0
     for i = obZones.size() - 1 to 0
