@@ -167,9 +167,9 @@ f_level(int L) =>
     int dr = ct == 0 ? 0 : ct == 1 ? fs : -fs
     int b  = q >= 1 and dr != 0 and not na(tOp) ? dr * ((dr > 0 ? close > tOp : close < tOp) ? 2 : 1) : 0
     array<float> pp = ct == 2 ? pB : pJ
-    float tp = f_tp(b, tOp, pp.get(1), pcH, pcL)
-    bool  dn = not na(tp) and (b > 0 ? aH >= tp : b < 0 ? aL <= tp : false)   // ถึง TP แล้วในรอบนี้ (นับตั้งแต่ TO)
-    [q, tOp, q1H, q1L, b, ct, pp.get(0), tp, pp.get(2), nJ > 0 ? 100.0 * winJ / nJ : na, nB > 0 ? 100.0 * winB / nB : na, pcH, pcL, dn]
+    float tgt = f_tp(b, tOp, pp.get(1), pcH, pcL)
+    bool  dn = not na(tgt) and (b > 0 ? aH >= tgt : b < 0 ? aL <= tgt : false)   // ถึง TP แล้วในรอบนี้ (นับตั้งแต่ TO)
+    [q, tOp, q1H, q1L, b, ct, pp.get(0), tgt, pp.get(2), nJ > 0 ? 100.0 * winJ / nJ : na, nB > 0 ? 100.0 * winB / nB : na, pcH, pcL, dn]
 
 // เรียลไทม์: ค่าแท่ง TF ใหญ่ปัจจุบัน · ปิดเรียลไทม์: ค่าแท่งที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
 f_ctx(int L) =>
