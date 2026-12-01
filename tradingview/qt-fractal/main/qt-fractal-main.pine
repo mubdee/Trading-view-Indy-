@@ -39,6 +39,7 @@ ssInv = input.bool(false, "สวนทาง (เช่น DXY)", group = G4)
 G5 = "⑤ แสดงผล"
 showDash = input.bool(true, "Dashboard", group = G5)
 dashPos  = input.string("Bottom Right", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = G5)
+dashMd   = input.string("กระทัดรัด (มือถือ)", "แบบ Dashboard", options = ["กระทัดรัด (มือถือ)", "เต็ม"], group = G5)
 dashSz   = input.string("Small", "ขนาดตัวอักษร", options = ["Tiny", "Small", "Normal"], group = G5)
 cBu = input.color(#089981, "Bull", inline = "c", group = G5)
 cBe = input.color(#f23645, "Bear", inline = "c", group = G5)
@@ -459,7 +460,7 @@ f_row(int r, string nm, int L, int q, int b, int t, float tOp, float h, float l,
 f_toS(string nm, float v, int d) =>
     na(v) ? "" : nm + " " + str.tostring(v, format.mintick) + ((d > 0 ? close < v : close > v) ? " ✓" : " รอ " + str.tostring(math.abs(close - v), format.mintick))
 
-if showDash and barstate.islast
+if showDash and barstate.islast and dashMd == "เต็ม"
     color hc = color.new(color.white, 40)
     f_c("QT FRACTAL", 0, 0, color.white, true)
     f_c("Quarter ตอนนี้", 1, 0, hc, true)
@@ -498,6 +499,44 @@ if showDash and barstate.islast
     f_c("ควรเข้า", 0, 10, color.white, true)
     f_c(ent, 1, 10, dd > 0 ? cBu : dd < 0 ? cBe : color.gray, true)
     tb.merge_cells(1, 10, 7, 10)
+
+// ── Dashboard กระทัดรัด (มือถือ): 4 คอลัมน์ · สรุปเป็นบรรทัด ──
+f_bs(int b, int t, int q) =>
+    q == 0 ? "สะสม" : b == 0 ? "รอกวาด" : (b > 0 ? "▲ " : "▼ ") + (t == 1 ? "Judas" : "Break") + (math.abs(b) == 1 ? " · โซน" : " · วิ่ง")
+f_rc(int r, string nm, int q, int b, int t, float wJ, float wB) =>
+    color wc = color.new(color.white, 25)
+    float w = t == 2 ? wB : wJ
+    f_c(nm, 0, r, wc, true)
+    f_c("Q" + str.tostring(q + 1) + " " + f_ph(q), 1, r, f_cq(q), true)
+    f_c(f_bs(b, t, q), 2, r, f_bc(b, q), true)
+    f_c(b == 0 or q == 0 ? "—" : f_p(w), 3, r, na(w) or b == 0 or q == 0 ? color.gray : w >= 60 ? cBu : w < 50 ? cBe : wc, false)
+f_ln(int r, string t, color c) =>
+    f_c(t, 0, r, c, true)
+    tb.merge_cells(0, r, 3, r)
+f_toL(string nm, float v, int d) =>
+    na(v) ? "" : "\n  " + nm + " " + str.tostring(v, format.mintick) + ((d > 0 ? close < v : close > v) ? "  ✓ เข้าได้" : "  รออีก " + str.tostring(math.abs(close - v), format.mintick))
+
+if showDash and barstate.islast and dashMd != "เต็ม"
+    tb.clear(0, 0, 7, 10)
+    color hc = color.new(color.white, 45)
+    f_c("QT", 0, 0, color.white, true)
+    f_c("Quarter", 1, 0, hc, true)
+    f_c("Bias", 2, 0, hc, true)
+    f_c("Win%", 3, 0, hc, false)
+    f_rc(1, "เดือน", cQM, mB, mT, mWJ, mWB)
+    f_rc(2, "สัปดาห์", cQW, wB, wT, wWJ, wWB)
+    f_rc(3, "วัน", cQD, dB, dT, dWJ, dWB)
+    f_rc(4, "6 ชม.", cQS, sB, sT, sWJ, sWB)
+    f_rc(5, "90 น.", cQU, uB, uT, uWJ, uWB)
+    int dd = score >= minAl ? 1 : score <= -minAl ? -1 : dB > 0 ? 1 : dB < 0 ? -1 : 0
+    f_ln(6, "สอดคล้อง " + str.tostring(score, "#.#") + "/9 · " + (score >= minAl ? "▲ ฝั่ง BUY" : score <= -minAl ? "▼ ฝั่ง SELL" : "ยังไม่ชัด รอ"), score >= minAl ? cBu : score <= -minAl ? cBe : color.gray)
+    string ent = dd == 0 ? "ควรเข้า: รอ Bias" : (dd > 0 ? "ควรเข้า ▲ BUY ใต้" : "ควรเข้า ▼ SELL เหนือ") + f_toL("TDO", cQD >= 1 ? dTO : na, dd) + f_toL("TSO", cQS >= 1 ? sTO : na, dd) + f_toL("TO µ", cQU >= 1 ? uTO : na, dd) + f_toL("TWO", cQW >= 1 ? wTO : na, dd)
+    f_ln(7, ent, dd > 0 ? cBu : dd < 0 ? cBe : color.gray)
+    f_ln(8, dB == 0 or cQD == 0 or na(dT50) ? "เป้าวัน: —" : "เป้าวัน T50 " + str.tostring(dT50, format.mintick) + " · T75 " + str.tostring(dT75, format.mintick) + "\n  มักไปสุด Q" + str.tostring(dBQ + 1) + " " + f_dn(dBQ) + " " + f_p(dBQP), dB > 0 ? cBu : dB < 0 ? cBe : color.gray)
+    float dr2 = dH - dL
+    string mdl2 = cQD == 0 or na(dQA) ? "—" : dr2 > 1.5 * dQA ? "XAMD?" : "AMDX"
+    f_ln(9, "โมเดล " + mdl2 + " · SSMT " + (ssOn ? lastSS : "ปิด"), color.gray)
+    f_ln(10, "90 น. เหลือ " + str.tostring(90 - nyMin % 90) + " น. · 6 ชม. เหลือ " + str.tostring(360 - nyMin % 360) + " น.", color.gray)
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(buy, "QT FRACTAL BUY", "QT FRACTAL: BUY (Judas วัน + Session ยืนยัน)")
