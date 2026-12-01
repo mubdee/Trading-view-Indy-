@@ -664,6 +664,7 @@ int    gap    = input.int(2, "แท่ง Sweep ห่างจากแท่�
 bool   swOn   = input.bool(true, "เปิด Sweep", group = SG1)
 color  swBull = input.color(#2962FF, "สีเส้น Sweep Low", inline = "sc", group = SG1)
 color  swBear = input.color(#E91E63, "Sweep High", inline = "sc", group = SG1)
+color  swBody = input.color(color.black, "สีเส้น +SW (TF เล็กปิดเนื้อทะลุ)", group = SG1)
 int    swW    = input.int(1, "ความหนาเส้น", 1, 4, inline = "sw", group = SG1)
 string swSt   = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "sw", group = SG1)
 float  mrgK   = input.float(0.3, "รวมเป็นเส้นเดียวถ้าห่างไม่เกิน (x ATR)", minval = 0, step = 0.1, group = SG1)
@@ -802,6 +803,8 @@ f_dsw(bool on, bool nw, float p, int x1, int x2, int dr, string tn, bool pl) =>
             label b = swB.get(hit)
             if pl and not str.contains(b.get_text(), "+SW " + tn)
                 b.set_text(b.get_text() + " · +SW " + tn)
+                b.set_textcolor(swBody)
+                swL.get(hit).set_color(swBody)
             else if swTfL and not pl and not str.contains(b.get_text(), tn)
                 b.set_text(b.get_text() + " · " + tn)
             line l = swL.get(hit)
@@ -809,7 +812,7 @@ f_dsw(bool on, bool nw, float p, int x1, int x2, int dr, string tn, bool pl) =>
             l.set_x2(math.max(l.get_x2(), x2))
             b.set_x(int((l.get_x1() + l.get_x2()) / 2))
         else
-            color c = dr > 0 ? swBull : swBear
+            color c = pl ? swBody : dr > 0 ? swBull : swBear
             swL.push(line.new(x1, p, x2, p, xloc = xloc.bar_time, color = c, width = swW, style = lsw))
             swB.push(label.new(int((x1 + x2) / 2), p, pl ? "+SW " + tn : swTfL ? "SW " + tn : "SW", xloc = xloc.bar_time, style = dr > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = c, size = size.small))
             swP.push(p)
