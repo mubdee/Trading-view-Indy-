@@ -19,7 +19,7 @@ sigOn = input.bool(true, "แสดงสัญญาณ BUY / SELL (กรา�
 fW    = input.bool(true, "ห้ามสวน Bias สัปดาห์", group = G2)
 fRoom = input.bool(true, "ต้องยังไม่ถึงเป้า T50 ของวัน", group = G2)
 minAl = input.float(4, "คะแนนสอดคล้องขั้นต่ำ (เต็ม 9)", 0, 9, 0.5, group = G2)
-minWin = input.float(50, "Win% ย้อนหลังของ setup วันขั้นต่ำ", 0, 100, 5, group = G2)
+minWin = input.float(55, "Win% ย้อนหลังของ setup วันขั้นต่ำ", 0, 100, 5, group = G2)
 
 G3 = "③ เส้นบนกราฟ"
 showTO  = input.bool(true, "True Open (TYO · TMO · TWO · TDO · TSO · TO µ)", group = G3)
