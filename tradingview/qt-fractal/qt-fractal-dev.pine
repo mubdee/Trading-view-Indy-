@@ -658,7 +658,7 @@ string tf3 = input.timeframe("60", "", inline = "c", group = SG0)
 bool   u4  = input.bool(true, "TF 4", inline = "d", group = SG0)
 string tf4 = input.timeframe("240", "", inline = "d", group = SG0)
 string SG1 = "⑦ Sweep · กติกา / แสดงผล"
-int    pivLen = input.int(3, "Swing length", minval = 1, group = SG1)
+int    pivLen = input.int(2, "Swing length", minval = 1, group = SG1)
 int    liqAge = input.int(20, "กวาดเฉพาะ swing ที่เกิดภายใน (แท่งของ TF นั้น)", minval = 5, group = SG1)
 int    gap    = input.int(2, "แท่ง Sweep ห่างจากแท่ง swing อย่างน้อย (แท่ง)", minval = 1, group = SG1)
 bool   swOn   = input.bool(true, "เปิด Sweep", group = SG1)
@@ -666,7 +666,7 @@ color  swBull = input.color(#2962FF, "สีเส้น Sweep Low", inline = "s
 color  swBear = input.color(#E91E63, "Sweep High", inline = "sc", group = SG1)
 color  swBody = input.color(color.black, "สีเส้น +SW (TF เล็กปิดเนื้อทะลุ)", group = SG1)
 int    swW    = input.int(1, "ความหนาเส้น", 1, 4, inline = "sw", group = SG1)
-string swSt   = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "sw", group = SG1)
+string swSt   = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "sw", group = SG1)
 float  mrgK   = input.float(0.3, "รวมเป็นเส้นเดียวถ้าห่างไม่เกิน (x ATR)", minval = 0, step = 0.1, group = SG1)
 bool   swTfL  = input.bool(false, "แสดงชื่อ TF ในป้าย (SW H4 · M15)", group = SG1)
 int    swMax  = input.int(400, "จำนวน Sweep ย้อนหลังสูงสุด", 10, 450, group = SG1)
@@ -676,42 +676,39 @@ f_tfStr(string t) =>
     x < 3600 ? "M" + str.tostring(x / 60) : x < 86400 ? "H" + str.tostring(x / 3600) : "D" + str.tostring(x / 86400)
 
 // รันบนแท่ง TF ใหญ่ → [เวลาปิดแท่ง, Sweep Low (ราคา, เวลา swing), Sweep High (ราคา, เวลา swing)]
+// แบบ MSNR&OB&QT Super: จำ swing ล่าสุดฝั่งละ 1 จุด · ไส้ทะลุแล้วปิดกลับ = Sweep · ทะลุแล้ว swing นั้นถูกใช้ (ไม่นับซ้ำ)
 f_sw(int len, int age, int gp) =>
     float a = ta.atr(14)
-    var array<float> hP = array.new<float>()
-    var array<int>   hT = array.new<int>()
-    var array<int>   hB = array.new<int>()
-    var array<float> lP = array.new<float>()
-    var array<int>   lT = array.new<int>()
-    var array<int>   lB = array.new<int>()
-    float ph = ta.pivothigh(high, len, len)
-    float pl = ta.pivotlow(low, len, len)
-    if not na(ph)
-        hP.push(ph), hT.push(time[len]), hB.push(bar_index - len)
-    if not na(pl)
-        lP.push(pl), lT.push(time[len]), lB.push(bar_index - len)
+    var float hP = na
+    var int   hT = na
+    var int   hB = na
+    var float lP = na
+    var int   lT = na
+    var int   lB = na
     float uP = na
     int   uT = na
     float dP = na
     int   dT = na
-    if lP.size() > 0
-        for i = lP.size() - 1 to 0
-            float p = lP.get(i)
-            bool old = bar_index - lB.get(i) > age
-            if not old and low < p and close > p and bar_index - lB.get(i) >= gp and p - low >= 0.05 * a and p - low <= 2.0 * a and (na(uP) or p < uP)
-                uP := p
-                uT := lT.get(i)
-            if old or low < p
-                lP.remove(i), lT.remove(i), lB.remove(i)
-    if hP.size() > 0
-        for i = hP.size() - 1 to 0
-            float p = hP.get(i)
-            bool old = bar_index - hB.get(i) > age
-            if not old and high > p and close < p and bar_index - hB.get(i) >= gp and high - p >= 0.05 * a and high - p <= 2.0 * a and (na(dP) or p > dP)
-                dP := p
-                dT := hT.get(i)
-            if old or high > p
-                hP.remove(i), hT.remove(i), hB.remove(i)
+    float ph = ta.pivothigh(high, len, len)
+    float pl = ta.pivotlow(low, len, len)
+    if not na(hP) and high > hP
+        if close < hP and bar_index - hB <= age and bar_index - hB >= gp and high - hP <= 2.0 * a
+            dP := hP
+            dT := hT
+        hP := na
+    if not na(lP) and low < lP
+        if close > lP and bar_index - lB <= age and bar_index - lB >= gp and lP - low <= 2.0 * a
+            uP := lP
+            uT := lT
+        lP := na
+    if not na(ph)
+        hP := ph
+        hT := time[len]
+        hB := bar_index - len
+    if not na(pl)
+        lP := pl
+        lT := time[len]
+        lB := bar_index - len
     [time, uP, uT, dP, dT]
 
 f_swC() =>
@@ -789,14 +786,14 @@ float atrC = ta.atr(14)
 string lsw = swSt == "Dashed" ? line.style_dashed : swSt == "Dotted" ? line.style_dotted : line.style_solid
 
 // วาด Sweep · ถ้ามีเส้นทิศเดียวกันระดับใกล้กันอยู่แล้ว → ต่อชื่อ TF ในป้ายเดิม (เส้นเดียว)
-f_dsw(bool on, bool nw, float p, int x1, int x2, int dr, string tn, bool pl) =>
+f_dsw(bool on, bool nw, float p, int x1, int x2, int dr, string tn, bool pl, int win) =>
     bool ev = on and nw and not na(p)
     if ev
         int hit = -1
         int n = swP.size()
         if n > 0
             for i = n - 1 to math.max(0, n - 60)
-                if swD.get(i) == dr and math.abs(swP.get(i) - p) <= mrgK * atrC
+                if swD.get(i) == dr and math.abs(swP.get(i) - p) <= mrgK * atrC and math.abs(swL.get(i).get_x2() - x2) <= win
                     hit := i
                     break
         if hit >= 0
@@ -807,10 +804,6 @@ f_dsw(bool on, bool nw, float p, int x1, int x2, int dr, string tn, bool pl) =>
                 swL.get(hit).set_color(swBody)
             else if swTfL and not pl and not str.contains(b.get_text(), tn)
                 b.set_text(b.get_text() + " · " + tn)
-            line l = swL.get(hit)
-            l.set_x1(math.min(l.get_x1(), x1))
-            l.set_x2(math.max(l.get_x2(), x2))
-            b.set_x(int((l.get_x1() + l.get_x2()) / 2))
         else
             color c = pl ? swBody : dr > 0 ? swBull : swBear
             swL.push(line.new(x1, p, x2, p, xloc = xloc.bar_time, color = c, width = swW, style = lsw))
@@ -833,16 +826,16 @@ bool o4 = swOn and u4 and timeframe.in_seconds(tf4) > chS
 bool o3 = swOn and u3 and timeframe.in_seconds(tf3) > chS
 bool o2 = swOn and u2 and timeframe.in_seconds(tf2) > chS
 bool o1 = swOn and u1 and timeframe.in_seconds(tf1) > chS
-bool bu4 = f_dsw(o4, n4, x4u, f_at(k4, l4, x4uT), f_at(k4, l4, x4t), 1, f_tfStr(tf4), f_cl(k4, lc4, x4t) < x4u)
-bool be4 = f_dsw(o4, n4, x4d, f_at(k4, h4, x4dT), f_at(k4, h4, x4t), -1, f_tfStr(tf4), f_cl(k4, hc4, x4t) > x4d)
-bool bu3 = f_dsw(o3, n3, x3u, f_at(k3, l3, x3uT), f_at(k3, l3, x3t), 1, f_tfStr(tf3), f_cl(k3, lc3, x3t) < x3u)
-bool be3 = f_dsw(o3, n3, x3d, f_at(k3, h3, x3dT), f_at(k3, h3, x3t), -1, f_tfStr(tf3), f_cl(k3, hc3, x3t) > x3d)
-bool bu2 = f_dsw(o2, n2, x2u, f_at(k2, l2, x2uT), f_at(k2, l2, x2t), 1, f_tfStr(tf2), f_cl(k2, lc2, x2t) < x2u)
-bool be2 = f_dsw(o2, n2, x2d, f_at(k2, h2, x2dT), f_at(k2, h2, x2t), -1, f_tfStr(tf2), f_cl(k2, hc2, x2t) > x2d)
-bool bu1 = f_dsw(o1, n1, x1u, f_at(k1, l1, x1uT), f_at(k1, l1, x1t), 1, f_tfStr(tf1), f_cl(k1, lc1, x1t) < x1u)
-bool be1 = f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), f_at(k1, h1, x1t), -1, f_tfStr(tf1), f_cl(k1, hc1, x1t) > x1d)
+bool bu4 = f_dsw(o4, n4, x4u, f_at(k4, l4, x4uT), f_at(k4, l4, x4t), 1, f_tfStr(tf4), f_cl(k4, lc4, x4t) < x4u, timeframe.in_seconds(tf4) * 1000)
+bool be4 = f_dsw(o4, n4, x4d, f_at(k4, h4, x4dT), f_at(k4, h4, x4t), -1, f_tfStr(tf4), f_cl(k4, hc4, x4t) > x4d, timeframe.in_seconds(tf4) * 1000)
+bool bu3 = f_dsw(o3, n3, x3u, f_at(k3, l3, x3uT), f_at(k3, l3, x3t), 1, f_tfStr(tf3), f_cl(k3, lc3, x3t) < x3u, timeframe.in_seconds(tf3) * 1000)
+bool be3 = f_dsw(o3, n3, x3d, f_at(k3, h3, x3dT), f_at(k3, h3, x3t), -1, f_tfStr(tf3), f_cl(k3, hc3, x3t) > x3d, timeframe.in_seconds(tf3) * 1000)
+bool bu2 = f_dsw(o2, n2, x2u, f_at(k2, l2, x2uT), f_at(k2, l2, x2t), 1, f_tfStr(tf2), f_cl(k2, lc2, x2t) < x2u, timeframe.in_seconds(tf2) * 1000)
+bool be2 = f_dsw(o2, n2, x2d, f_at(k2, h2, x2dT), f_at(k2, h2, x2t), -1, f_tfStr(tf2), f_cl(k2, hc2, x2t) > x2d, timeframe.in_seconds(tf2) * 1000)
+bool bu1 = f_dsw(o1, n1, x1u, f_at(k1, l1, x1uT), f_at(k1, l1, x1t), 1, f_tfStr(tf1), f_cl(k1, lc1, x1t) < x1u, timeframe.in_seconds(tf1) * 1000)
+bool be1 = f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), f_at(k1, h1, x1t), -1, f_tfStr(tf1), f_cl(k1, hc1, x1t) > x1d, timeframe.in_seconds(tf1) * 1000)
 bool c0  = swOn and u0 and barstate.isconfirmed
-bool bu0 = f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe.period), false)
-bool be0 = f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false)
+bool bu0 = f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe.period), false, chS * 1000)
+bool be0 = f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false, chS * 1000)
 alertcondition(bu0 or bu1 or bu2 or bu3 or bu4, "Sweep Low (TF ใหญ่)", "Sweep Low | {{ticker}}")
 alertcondition(be0 or be1 or be2 or be3 or be4, "Sweep High (TF ใหญ่)", "Sweep High | {{ticker}}")
