@@ -209,7 +209,7 @@ f_b(int L) =>
 
 // เรียลไทม์: ค่าแท่ง TF ใหญ่ปัจจุบัน · ปิดเรียลไทม์: ค่าแท่งที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
 f_ctx(int L, int H) =>
-    int hx = f_b(math.max(H, 0))
+    int hx = H < 0 ? 0 : f_b(H)
     [q, tOp, h, l, b, ct, e25, e50, e75, bq, bqp, qa, nJ, wJ, nB, wB, nA, wA, nX, wX] = f_level(L, H < 0 ? 0 : hx)
     [q[RO], tOp[RO], h[RO], l[RO], b[RO], ct[RO], e25[RO], e50[RO], e75[RO], bq[RO], bqp[RO], qa[RO], nJ[RO], wJ[RO], nB[RO], wB[RO], nA[RO], wA[RO], nX[RO], wX[RO]]
 
@@ -614,7 +614,7 @@ if obZones.size() > 0
         if rm
             z.bx.delete()
             obZones.remove(i)
-        else
+        else if barstate.islast
             z.bx.set_right(time + obExtMs)
 
 // แสดงเฉพาะโซนใกล้ราคา แยกต่อ TF: เหนือราคา (รวมโซนที่ราคาอยู่ข้างใน) obUpN · ใต้ราคา obDnN
