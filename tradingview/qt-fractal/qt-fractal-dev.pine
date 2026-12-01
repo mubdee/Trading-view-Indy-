@@ -1,7 +1,8 @@
 //@version=6
 // QT FRACTAL PRO — Quarterly Theory (Daye) · 5 ระดับซ้อนกัน: เดือน → สัปดาห์ → วัน → Session 6 ชม. → 90 นาที
 // ทุกระดับ: Q1 A · Q2 M (Judas กวาด Q1) · Q3 D · Q4 X · True Open = Open ต้น Q2 · ซื้อใต้ TO / ขายเหนือ TO
-// v3: เอาจุดเข้า + คะแนนออก · Dashboard 7 แถว: Storyline H4/H1 (กรองด้วย CRT) · CRT 2 TF · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น.
+// v4: Dashboard 7 แถว: Storyline H4/H1 (CRT) · CRT ค้าง M15→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น.
+// TP QT = ระยะจาก TO ที่ราคามักไปถึง (สถิติ) แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity)
 // + OB PRO (TF กราฟ · บน 5 / ล่าง 5 โซน) จาก MSNR&OB&QT Super · + Sweep (M15 · M30 · H1 · H4) จาก sweep-mss v6
 // กล่อง Quarter = สูงกว่า TF กราฟ 1 ระดับ (M1 → 22.5 น. · ≤M5 → 90 น. · ≤M30 → 6 ชม. · ≤H4 → วัน · ใหญ่กว่า → สัปดาห์)
 // เวลา New York · วันเทรดเริ่ม 18:00 NY
@@ -11,15 +12,12 @@ indicator("QT FRACTAL PRO DEV • Quarterly Theory", "QT FRACTAL DEV", overlay =
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
 tfM = input.timeframe("240", "เดือน (Q = สัปดาห์ 1–4)", group = G1)
 tfW = input.timeframe("60",  "สัปดาห์ (Q = จ. อ. พ. พฤ.)", group = G1)
-tfD = input.timeframe("15",  "วัน (Q = 6 ชม.)", group = G1)
+tfD = input.timeframe("60",  "วัน (Q = 6 ชม.) · H1 = สถิติย้อนหลังมากขึ้น", group = G1)
 tfS = input.timeframe("5",   "Session 6 ชม. (Q = 90 นาที)", group = G1)
 tfU = input.timeframe("5",   "90 นาที (Q = 22.5 นาที)", group = G1)
 
 G2 = "② CRT (Candle Range Theory)"
-crtS1 = input.timeframe("240", "Storyline TF ใหญ่", inline = "st", group = G2)
-crtS2 = input.timeframe("60",  "TF รอง", inline = "st", group = G2)
-crtA  = input.timeframe("30",  "สัญญาณ CRT TF 1", inline = "cr", group = G2)
-crtB  = input.timeframe("15",  "TF 2", inline = "cr", group = G2)
+// สแกน CRT: M15 · M30 · H1 · H4 · D · W (Storyline = H4 + H1)
 crtIn = input.bool(true, "แท่ง 2 ต้องไม่กวาดทั้งสองฝั่ง (CRT แท้)", group = G2)
 
 G3 = "③ เส้นบนกราฟ"
@@ -100,13 +98,17 @@ f_level(int L) =>
     var int   winB  = 0
     var array<float> pJ = array.new<float>(3, na)
     var array<float> pB = array.new<float>(3, na)
+    var float pcH = na
+    var float pcL = na
     if nc
+        pcH := cH
+        pcL := cL
         float rg = q1H - q1L
         if fs != 0 and rg > 0 and not na(tOp)
             int t  = tp != 0 ? tp : ((fs == 1 ? lc > q1L : lc < q1H) ? 1 : 2)
             int dr = t == 1 ? fs : -fs
             bool win = dr > 0 ? lc > tOp : lc < tOp
-            float e = t == 1 ? (dr > 0 ? cH - q1L : q1H - cL) / rg : (dr > 0 ? cH - q1H : q1L - cL) / rg
+            float e = math.max(dr > 0 ? cH - tOp : tOp - cL, 0.0)   // ระยะจาก TO ไปสุดตามทิศ Bias
             array<float> ex = t == 1 ? exJ : exB
             array<float> pp = t == 1 ? pJ : pB
             ex.push(e)
@@ -150,20 +152,20 @@ f_level(int L) =>
     int dr = ct == 0 ? 0 : ct == 1 ? fs : -fs
     int b  = q >= 1 and dr != 0 and not na(tOp) ? dr * ((dr > 0 ? close > tOp : close < tOp) ? 2 : 1) : 0
     array<float> pp = ct == 2 ? pB : pJ
-    [q, tOp, q1H, q1L, b, ct, pp.get(0), pp.get(1), pp.get(2), nJ > 0 ? 100.0 * winJ / nJ : na, nB > 0 ? 100.0 * winB / nB : na]
+    [q, tOp, q1H, q1L, b, ct, pp.get(0), pp.get(1), pp.get(2), nJ > 0 ? 100.0 * winJ / nJ : na, nB > 0 ? 100.0 * winB / nB : na, pcH, pcL]
 
 // เรียลไทม์: ค่าแท่ง TF ใหญ่ปัจจุบัน · ปิดเรียลไทม์: ค่าแท่งที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
 f_ctx(int L) =>
-    [q, tOp, h, l, b, ct, e25, e50, e75, wJ, wB] = f_level(L)
-    [q[RO], tOp[RO], h[RO], l[RO], b[RO], ct[RO], e25[RO], e50[RO], e75[RO], wJ[RO], wB[RO]]
+    [q, tOp, h, l, b, ct, e25, e50, e75, wJ, wB, pH, pL] = f_level(L)
+    [q[RO], tOp[RO], h[RO], l[RO], b[RO], ct[RO], e25[RO], e50[RO], e75[RO], wJ[RO], wB[RO], pH[RO], pL[RO]]
 
 string tk = syminfo.tickerid
 lkh = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on
-[mq, mTO, mH, mL, mB, mT, m25, m50, m75, mWJ, mWB] = request.security(tk, tfM, f_ctx(0), lookahead = lkh, calc_bars_count = 600)
-[wq, wTO, wH, wL, wB, wT, w25, w50, w75, wWJ, wWB] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 1000)
-[dq, dTO, dH, dL, dB, dT, d25, d50, d75, dWJ, dWB] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 1500)
-[sq, sTO, sH, sL, sB, sT, s25, s50, s75, sWJ, sWB] = request.security(tk, tfS, f_ctx(3), lookahead = lkh)
-[uq, uTO, uH, uL, uB, uT, u25, u50, u75, uWJ, uWB] = request.security(tk, tfU, f_ctx(4), lookahead = lkh)
+[mq, mTO, mH, mL, mB, mT, m25, m50, m75, mWJ, mWB, mPH, mPL] = request.security(tk, tfM, f_ctx(0), lookahead = lkh, calc_bars_count = 2000)
+[wq, wTO, wH, wL, wB, wT, w25, w50, w75, wWJ, wWB, wPH, wPL] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 3000)
+[dq, dTO, dH, dL, dB, dT, d25, d50, d75, dWJ, dWB, dPH, dPL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 3000)
+[sq, sTO, sH, sL, sB, sT, s25, s50, s75, sWJ, sWB, sPH, sPL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh)
+[uq, uTO, uH, uL, uB, uT, u25, u50, u75, uWJ, uWB, uPH, uPL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh)
 
 f_tyo() =>
     var float y = na
@@ -185,14 +187,18 @@ int  nyMin = (hour(time, NY) * 60 + minute(time, NY) + 360) % 1440
 bool intra = chS < 21600
 
 // ═══════════════════════════ เป้าราคา ═══════════════════════════
-// เป้า: JUDAS วัดจากขอบ Q1 ที่ถูกกวาดไปอีกฝั่ง · BREAKOUT วัดต่อจากขอบที่หลุด
-f_tg(int b, int t, float h, float l, float e) =>
-    float rg = h - l
-    b == 0 ? na : t == 1 ? (b > 0 ? l + e * rg : h - e * rg) : (b > 0 ? h + e * rg : l - e * rg)
-float dT25 = f_tg(dB, dT, dH, dL, d25)
-float dT50 = f_tg(dB, dT, dH, dL, d50)
-float dT75 = f_tg(dB, dT, dH, dL, d75)
-float sT50 = f_tg(sB, sT, sH, sL, s50)
+// เป้า = TO ± ระยะที่รอบก่อน ๆ (ประเภทเดียวกัน Judas/Breakout) ไปถึง (percentile 25/50/75)
+f_tg(int b, float tOp, float e) =>
+    b == 0 or na(tOp) or na(e) ? na : tOp + (b > 0 ? e : -e)
+// TP = เป้า T50 แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) ถ้าอยู่ฝั่งเดียวกันเลย TO
+f_tp(int b, float tOp, float e, float pH, float pL) =>
+    float st = f_tg(b, tOp, e)
+    float lq = b > 0 ? (pH > tOp ? pH : na) : b < 0 ? (pL < tOp ? pL : na) : na
+    na(st) ? lq : na(lq) ? st : b > 0 ? math.min(st, lq) : math.max(st, lq)
+float dT25 = f_tg(dB, dTO, d25)
+float dT50 = f_tp(dB, dTO, d50, dPH, dPL)
+float dT75 = f_tg(dB, dTO, d75)
+float sT50 = f_tp(sB, sTO, s50, sPH, sPL)
 
 // ═══════════════════════════ SSMT (Quarter วัน) ═══════════════════════════
 [xH, xL] = request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true)
@@ -381,25 +387,33 @@ f_tn(string tf) =>
     s >= 86400 ? "D" : s >= 3600 ? "H" + str.tostring(s / 3600) : "M" + str.tostring(s / 60)
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 f_ar(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "—"
-f_ct(string tf, int d, int st, float tg) =>
-    f_tn(tf) + " " + (d == 0 ? "—" : f_ar(d) + (st == 1 ? " ถึงเป้า ✓" : st == -1 ? " ล้ม ✗" : " → " + f_m(tg)))
-f_cip(string tf, int d, int st, float tg, float sl, int t) =>
-    d == 0 ? f_tn(tf) + ": ยังไม่มี CRT" : f_tn(tf) + " CRT " + f_ar(d) + " · " + str.format_time(t, "dd/MM HH:mm", "Asia/Bangkok") + "\nเป้า " + f_m(tg) + " · ล้มถ้าเลย " + f_m(sl)
-
-[k1u, k1e, k1h, k1l, k1H, k1L, k1t] = request.security(tk, crtS1, f_crt(), lookahead = barmerge.lookahead_on)
-[k2u, k2e, k2h, k2l, k2H, k2L, k2t] = request.security(tk, crtS2, f_crt(), lookahead = barmerge.lookahead_on)
-[kAu, kAe, kAh, kAl, kAH, kAL, kAt] = request.security(tk, crtA,  f_crt(), lookahead = barmerge.lookahead_on)
-[kBu, kBe, kBh, kBl, kBH, kBL, kBt] = request.security(tk, crtB,  f_crt(), lookahead = barmerge.lookahead_on)
+[k1u, k1e, k1h, k1l, k1H, k1L, k1t] = request.security(tk, "15",  f_crt(), lookahead = barmerge.lookahead_on)
+[k2u, k2e, k2h, k2l, k2H, k2L, k2t] = request.security(tk, "30",  f_crt(), lookahead = barmerge.lookahead_on)
+[k3u, k3e, k3h, k3l, k3H, k3L, k3t] = request.security(tk, "60",  f_crt(), lookahead = barmerge.lookahead_on)
+[k4u, k4e, k4h, k4l, k4H, k4L, k4t] = request.security(tk, "240", f_crt(), lookahead = barmerge.lookahead_on)
+[k5u, k5e, k5h, k5l, k5H, k5L, k5t] = request.security(tk, "D",   f_crt(), lookahead = barmerge.lookahead_on)
+[k6u, k6e, k6h, k6l, k6H, k6L, k6t] = request.security(tk, "W",   f_crt(), lookahead = barmerge.lookahead_on)
 [c1d, c1s, c1g, c1x, c1t] = f_cs(k1u, k1e, k1h, k1l, k1H, k1L, k1t)
 [c2d, c2s, c2g, c2x, c2t] = f_cs(k2u, k2e, k2h, k2l, k2H, k2L, k2t)
-[cAd, cAs, cAg, cAx, cAt] = f_cs(kAu, kAe, kAh, kAl, kAH, kAL, kAt)
-[cBd, cBs, cBg, cBx, cBt] = f_cs(kBu, kBe, kBh, kBl, kBH, kBL, kBt)
+[c3d, c3s, c3g, c3x, c3t] = f_cs(k3u, k3e, k3h, k3l, k3H, k3L, k3t)
+[c4d, c4s, c4g, c4x, c4t] = f_cs(k4u, k4e, k4h, k4l, k4H, k4L, k4t)
+[c5d, c5s, c5g, c5x, c5t] = f_cs(k5u, k5e, k5h, k5l, k5H, k5L, k5t)
+[c6d, c6s, c6g, c6x, c6t] = f_cs(k6u, k6e, k6h, k6l, k6H, k6L, k6t)
 
-// Storyline: CRT ล้ม = เรื่องกลับฝั่ง · CRT ใหญ่กับรองไปทางเดียวกัน = Storyline ชัด
-int sd1 = c1s == -1 ? -c1d : c1d
-int sd2 = c2s == -1 ? -c2d : c2d
+// Storyline H4 + H1: CRT ล้ม = เรื่องกลับฝั่ง · ไปทางเดียวกัน = Storyline ชัด
+int sd1 = c4s == -1 ? -c4d : c4d
+int sd2 = c3s == -1 ? -c3d : c3d
 int sty = sd1 != 0 and sd1 == sd2 ? sd1 : 0
-string styT = sd1 == 0 and sd2 == 0 ? "รอ CRT" : sty != 0 ? f_ar(sty) + (sty > 0 ? " ขึ้น" : " ลง") + " (" + f_tn(crtS1) + "+" + f_tn(crtS2) + ")" : sd1 != 0 and sd2 == -sd1 ? f_tn(crtS1) + " " + f_ar(sd1) + " · " + f_tn(crtS2) + " " + f_ar(sd2) + " ย่อสวน" : f_tn(crtS1) + " " + f_ar(sd1) + " · " + f_tn(crtS2) + " " + f_ar(sd2)
+string styT = sd1 == 0 and sd2 == 0 ? "รอ CRT" : sty != 0 ? f_ar(sty) + (sty > 0 ? " ขึ้น" : " ลง") + " (H4+H1)" : "H4 " + f_ar(sd1) + " · H1 " + f_ar(sd2) + (sd1 != 0 and sd2 == -sd1 ? " ย่อสวน" : "")
+
+// CRT ที่ยังไม่จบ (ยังไม่ถึงเป้า + ยังไม่ล้ม) เรียงจาก TF ใหญ่ → เล็ก
+f_ca(string acc, string tn, int d, int st, float tg) =>
+    d != 0 and st == 0 ? acc + (acc == "" ? "" : " · ") + tn + " " + f_ar(d) + "→" + f_m(tg) : acc
+f_ci(string acc, string tn, int d, int st, float tg, float sl, int t) =>
+    d != 0 and st == 0 ? acc + tn + " " + f_ar(d) + " " + str.format_time(t, "dd/MM HH:mm", "Asia/Bangkok") + " · เป้า " + f_m(tg) + " · ล้มถ้าเลย " + f_m(sl) + "\n" : acc
+string crA = f_ca(f_ca(f_ca(f_ca(f_ca(f_ca("", "W", c6d, c6s, c6g), "D", c5d, c5s, c5g), "H4", c4d, c4s, c4g), "H1", c3d, c3s, c3g), "M30", c2d, c2s, c2g), "M15", c1d, c1s, c1g)
+string crI = f_ci(f_ci(f_ci(f_ci(f_ci(f_ci("", "W", c6d, c6s, c6g, c6x, c6t), "D", c5d, c5s, c5g, c5x, c5t), "H4", c4d, c4s, c4g, c4x, c4t), "H1", c3d, c3s, c3g, c3x, c3t), "M30", c2d, c2s, c2g, c2x, c2t), "M15", c1d, c1s, c1g, c1x, c1t)
+int crD = c6s == 0 and c6d != 0 ? c6d : c5s == 0 and c5d != 0 ? c5d : c4s == 0 and c4d != 0 ? c4d : c3s == 0 and c3d != 0 ? c3d : c2s == 0 and c2d != 0 ? c2d : c1s == 0 ? c1d : 0
 
 // ═══════════════════════════ DASHBOARD (7 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
@@ -414,26 +428,26 @@ f_qn(int L, int q) =>
     L == 1 ? (isFri ? "ศุกร์" : q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส") : L == 2 ? f_dn(q) : f_ph(q)
 
 // QT: Q ไหน · BUY ใต้ / SELL เหนือ TO ราคาเท่าไหร่ (✓ = ราคาอยู่ฝั่งเข้าแล้ว · รอ = ห่างอีกเท่าไหร่) · TP = เป้า T50
-f_qr(int r, string nm, int L, int q, int b, int t, float tOp, float h, float l, float e50, float wJ, float wB) =>
-    float tg = f_tg(b, t, h, l, e50)
-    string v = q == 0 ? "สะสม Q1 · รอ" : b == 0 ? "รอกวาด Q1" : (b > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(tOp) + (math.abs(b) == 1 ? " ✓" : " รอ " + f_m(math.abs(close - tOp))) + (na(tg) ? "" : " · TP " + f_m(tg))
+f_qr(int r, string nm, int L, int q, int b, int t, float tOp, float h, float l, float e50, float wJ, float wB, float pH, float pL) =>
+    float tg = f_tp(b, tOp, e50, pH, pL)
+    bool hit = not na(tg) and (b > 0 ? close >= tg : close <= tg)
+    string v = q == 0 ? "สะสม Q1 · รอ" : b == 0 ? "รอกวาด Q1" : (b > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(tOp) + (math.abs(b) == 1 ? " ✓" : " รอ " + f_m(math.abs(close - tOp))) + (na(tg) ? "" : hit ? " · ถึง TP ✓" : " · TP " + f_m(tg))
     string ev = b == 0 ? "" : (t == 1 ? (b > 0 ? "Judas: กวาด Low Q1 แล้วกลับ" : "Judas: กวาด High Q1 แล้วกลับ") : (b > 0 ? "Breakout: ทะลุ High Q1" : "Breakout: หลุด Low Q1")) + "\n"
-    f_k(r, "QT " + nm + " · Q" + str.tostring(q + 1) + " " + f_qn(L, q), v, q == 0 ? color.gray : f_dc(b), ev + "Q1 H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tOp) + "\nWin% Judas " + f_p(wJ) + " · Breakout " + f_p(wB))
+    f_k(r, "QT " + nm + " · Q" + str.tostring(q + 1) + " " + f_qn(L, q), v, q == 0 ? color.gray : f_dc(b), ev + "Q1 H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tOp) + "\nTP สถิติ " + f_m(f_tg(b, tOp, e50)) + " · รอบก่อน H " + f_m(pH) + " / L " + f_m(pL) + "\nWin% Judas " + f_p(wJ) + " · Breakout " + f_p(wB))
 
 if showDash and barstate.islast
     int ssD = str.contains(lastSS, "Bull") ? 1 : str.contains(lastSS, "Bear") ? -1 : 0
-    f_k(0, "Storyline", styT, f_dc(sty), f_cip(crtS1, c1d, c1s, c1g, c1x, c1t) + "\n" + f_cip(crtS2, c2d, c2s, c2g, c2x, c2t) + "\nCRT ล้ม = Storyline กลับฝั่ง")
-    f_k(1, "CRT", f_ct(crtA, cAd, cAs, cAg) + " · " + f_ct(crtB, cBd, cBs, cBg), f_dc(cAs == 0 ? cAd : cBs == 0 ? cBd : 0), f_cip(crtA, cAd, cAs, cAg, cAx, cAt) + "\n" + f_cip(crtB, cBd, cBs, cBg, cBx, cBt))
+    f_k(0, "Storyline", styT, f_dc(sty), "H4 CRT " + f_ar(c4d) + (c4s == 1 ? " ถึงเป้า" : c4s == -1 ? " ล้ม" : "") + " · H1 CRT " + f_ar(c3d) + (c3s == 1 ? " ถึงเป้า" : c3s == -1 ? " ล้ม" : "") + "\nCRT ล้ม = Storyline กลับฝั่ง")
+    f_k(1, "CRT ค้าง", crA == "" ? "ไม่มี CRT ค้าง" : crA, f_dc(crD), crI == "" ? "M15 · M30 · H1 · H4 · D · W" : crI)
     f_k(2, "SSMT", ssOn ? lastSS : "ปิด", f_dc(ssD), "SSMT Quarter วัน เทียบ " + ssSym)
-    f_qr(3, "สัปดาห์", 1, cQW, wB, wT, wTO, wH, wL, w50, wWJ, wWB)
-    f_qr(4, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dWB)
-    f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB)
-    f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB)
+    f_qr(3, "สัปดาห์", 1, cQW, wB, wT, wTO, wH, wL, w50, wWJ, wWB, wPH, wPL)
+    f_qr(4, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dWB, dPH, dPL)
+    f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB, sPH, sPL)
+    f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB, uPH, uPL)
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(ssBear or ssBull, "QT SSMT", "QT FRACTAL: SSMT ระหว่าง Quarter วัน")
-alertcondition(cAt != nz(cAt[1]) and cAd != 0, "CRT TF 1", "QT FRACTAL: CRT ใหม่ TF 1")
-alertcondition(cBt != nz(cBt[1]) and cBd != 0, "CRT TF 2", "QT FRACTAL: CRT ใหม่ TF 2")
+alertcondition(c1t != nz(c1t[1]) or c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่", "QT FRACTAL: CRT ใหม่ (M15–W)")
 
 // ════════════════════════════════════════════════════════════════
 // ███ OB PRO (TF กราฟ) — จาก MSNR&OB&QT Super · Supply & Demand / Orderblocks 3 แท่ง ███
