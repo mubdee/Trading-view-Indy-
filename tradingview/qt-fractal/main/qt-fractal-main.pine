@@ -78,7 +78,7 @@ f_q(int L) =>
 f_level(int L, int hb) =>
     [q, cid] = f_q(L)
     bool nc = na(cid[1]) or cid != cid[1] or (L == 1 and q < q[1])
-    var float to  = na
+    var float tOp  = na
     var float q1H = na
     var float q1L = na
     var float cH  = na
@@ -105,12 +105,12 @@ f_level(int L, int hb) =>
     var float qa  = na
     if nc
         float rg = q1H - q1L
-        if fs != 0 and rg > 0 and not na(to)
+        if fs != 0 and rg > 0 and not na(tOp)
             bool bu = fs == 1
             ex.push(bu ? (cH - q1L) / rg : (q1H - cL) / rg)
             if ex.size() > 400
                 ex.shift()
-            bool win = bu ? lc > to : lc < to
+            bool win = bu ? lc > tOp : lc < tOp
             n += 1
             w += win ? 1 : 0
             if hs == fs
@@ -129,7 +129,7 @@ f_level(int L, int hb) =>
             if q1r.size() > 100
                 q1r.shift()
             qa := q1r.avg()
-        to  := na
+        tOp  := na
         q1H := high
         q1L := low
         cH  := high
@@ -150,8 +150,8 @@ f_level(int L, int hb) =>
         if low < cL
             cL  := low
             cLq := q
-    if q >= 1 and na(to)
-        to := open
+    if q >= 1 and na(tOp)
+        tOp := open
     if q >= 1 and not na(q1H)
         int hsg = hb > 0 ? 1 : hb < 0 ? -1 : 0
         if high > q1H and not sH
@@ -166,15 +166,15 @@ f_level(int L, int hb) =>
                 hs := hsg
     lc := close
     int b = 0
-    if q >= 1 and fs != 0 and not na(to)
-        b := fs == 1 ? (sH ? 3 : close > to ? 2 : 1) : (sL ? -3 : close < to ? -2 : -1)
+    if q >= 1 and fs != 0 and not na(tOp)
+        b := fs == 1 ? (sH ? 3 : close > tOp ? 2 : 1) : (sL ? -3 : close < tOp ? -2 : -1)
     int bq = 0
     int mx = -1
     for i = 0 to 3
         if tq.get(i) > mx
             mx := tq.get(i)
             bq := i
-    [q, to, q1H, q1L, b, n, n > 0 ? 100.0 * w / n : na, e25, e50, e75, bq, n > 0 ? 100.0 * mx / n : na, qa, nA, nA > 0 ? 100.0 * wA / nA : na, nX, nX > 0 ? 100.0 * wX / nX : na]
+    [q, tOp, q1H, q1L, b, n, n > 0 ? 100.0 * w / n : na, e25, e50, e75, bq, n > 0 ? 100.0 * mx / n : na, qa, nA, nA > 0 ? 100.0 * wA / nA : na, nX, nX > 0 ? 100.0 * wX / nX : na]
 
 f_b(int L) =>
     [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16] = f_level(L, 0)
@@ -183,8 +183,8 @@ f_b(int L) =>
 // ค่าแท่ง HTF ที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
 f_ctx(int L, int H) =>
     int hx = f_b(math.max(H, 0))
-    [q, to, h, l, b, n, w, e25, e50, e75, bq, bqp, qa, nA, wA, nX, wX] = f_level(L, H < 0 ? 0 : hx)
-    [q[1], to[1], h[1], l[1], b[1], n[1], w[1], e25[1], e50[1], e75[1], bq[1], bqp[1], qa[1], nA[1], wA[1], nX[1], wX[1]]
+    [q, tOp, h, l, b, n, w, e25, e50, e75, bq, bqp, qa, nA, wA, nX, wX] = f_level(L, H < 0 ? 0 : hx)
+    [q[1], tOp[1], h[1], l[1], b[1], n[1], w[1], e25[1], e50[1], e75[1], bq[1], bqp[1], qa[1], nA[1], wA[1], nX[1], wX[1]]
 
 string tk = syminfo.tickerid
 [mq, mTO, mH, mL, mB, mN, mW, m25, m50, m75, mBQ, mBQP, mQA, mNA, mWA, mNX, mWX] = request.security(tk, tfM, f_ctx(0, -1), lookahead = barmerge.lookahead_on)
@@ -405,12 +405,12 @@ f_p(float v) =>
 f_c(string t, int c, int r, color col, bool lft) =>
     tb.cell(c, r, t, text_color = col, text_size = tsz, text_halign = lft ? text.align_left : text.align_center)
 
-f_row(int r, string nm, int L, int q, int b, float to, float h, float l, float e50, float e75, int n, float w, int nA, float wA, int nX, float wX, int bq, float bqp) =>
+f_row(int r, string nm, int L, int q, int b, float tOp, float h, float l, float e50, float e75, int n, float w, int nA, float wA, int nX, float wX, int bq, float bqp) =>
     color wc = color.new(color.white, 30)
     f_c(nm, 0, r, wc, true)
     f_c("Q" + str.tostring(q + 1) + " " + f_ph(q) + " · " + (L == 1 and isFri ? "ศุกร์" : f_qn(L, q)), 1, r, f_cq(q), true)
     f_c(f_bt(b, q), 2, r, f_bc(b, q), true)
-    f_c(na(to) or q == 0 ? "—" : str.tostring(to, format.mintick) + (close > to ? " ↑" : " ↓"), 3, r, na(to) or q == 0 ? color.gray : close > to ? cBe : cBu, false)
+    f_c(na(tOp) or q == 0 ? "—" : str.tostring(tOp, format.mintick) + (close > tOp ? " ↑" : " ↓"), 3, r, na(tOp) or q == 0 ? color.gray : close > tOp ? cBe : cBu, false)
     float t5 = f_tg(b, h, l, e50)
     float t7 = f_tg(b, h, l, e75)
     f_c(b == 0 or q == 0 or na(t5) ? "—" : str.tostring(t5, format.mintick) + " / " + str.tostring(t7, format.mintick), 4, r, f_bc(b, q), false)
