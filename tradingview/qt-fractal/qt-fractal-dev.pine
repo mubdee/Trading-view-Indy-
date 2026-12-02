@@ -680,7 +680,8 @@ if barstate.islast
             for t = 0 to 3
                 bool col = false
                 for o in lAll
-                    if o != me and o.get_x() > 1000000000000 and math.abs(o.get_y() - me.get_y()) < thY and math.abs(o.get_x() - me.get_x()) < hxDt * 6
+                    int ox = o.get_x() > 1000000000000 ? o.get_x() : time + (o.get_x() - bar_index) * hxDt
+                    if o != me and math.abs(o.get_y() - me.get_y()) < thY and math.abs(ox - me.get_x()) < hxDt * 6
                         col := true
                         break
                 if not col
