@@ -673,6 +673,7 @@ if barstate.islast
             hxB.push(label.new(int((a1 + a2) / 2), (b1 + b2) / 2, "PSP " + tx, xloc = xloc.bar_time, style = psD.get(i) > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
     // ป้าย Hidden / PSP หลบป้ายอื่นบนกราฟ (เลื่อนไปขวาจนไม่ทับ)
     array<label> lAll = label.all
+    array<box>   bAll = box.all
     float thY = 0.3 * nz(atrH)
     if hxB.size() > 0
         for i = 0 to hxB.size() - 1
@@ -684,6 +685,17 @@ if barstate.islast
                     if o != me and math.abs(o.get_y() - me.get_y()) < thY and math.abs(ox - me.get_x()) < hxDt * 6
                         col := true
                         break
+                if not col
+                    for bx in bAll
+                        int bl = bx.get_left() > 1000000000000 ? bx.get_left() : time + (bx.get_left() - bar_index) * hxDt
+                        int br = bx.get_right() > 1000000000000 ? bx.get_right() : time + (bx.get_right() - bar_index) * hxDt
+                        float bt = bx.get_top()
+                        float bb = bx.get_bottom()
+                        bool atR = me.get_x() >= br - hxDt * 10 and me.get_x() <= br and me.get_y() <= bt and me.get_y() >= bb
+                        bool atL = me.get_x() >= bl and me.get_x() <= bl + hxDt * 8 and math.abs(me.get_y() - bt) < thY
+                        if atR or atL
+                            col := true
+                            break
                 if not col
                     break
                 me.set_x(me.get_x() + hxDt * 7)
