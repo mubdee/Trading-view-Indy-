@@ -655,8 +655,9 @@ if psNew
     line.new(epX, epP, epT, epP, xloc = xloc.bar_time, color = pc, width = 1, style = line.style_solid)
     label.new(int((epX + epT) / 2), epP, "PSP", xloc = xloc.bar_time, style = psBu ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = pc, size = size.tiny)
     if epE != epS
-        f_hlSet(psBu ? psBuH : psBeH, epd, epE, epS, ok)
-        (psBu ? psBuH : psBeH).t0 := epT
+        HL ph = psBu ? psBuH : psBeH
+        f_hlSet(ph, epd, epE, epS, ok)
+        ph.t0 := epT
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
