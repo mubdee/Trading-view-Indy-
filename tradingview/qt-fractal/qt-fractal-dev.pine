@@ -610,6 +610,7 @@ hlNew := hn0 or hn1 or hn2 or hn3 or hn4
 psNew := hq0 or hq1 or hq2 or hq3 or hq4
 
 // Hidden ที่ถูกแตะแล้ว = ใช้แล้ว → ลบ
+bool zCh = false
 if zP.size() > 0
     for i = zP.size() - 1 to 0
         if time > zA.get(i) and (zD.get(i) > 0 ? low <= zP.get(i) : high >= zP.get(i))
@@ -619,12 +620,13 @@ if zP.size() > 0
             zT.remove(i)
             zK.remove(i)
             zA.remove(i)
+            zCh := true
 
 // วาดใหม่เฉพาะแท่งสุดท้าย (เส้นที่ทับกัน → เส้นเดียว · ต่อชื่อ TF)
 var array<line>  hxL = array.new<line>()
 var array<label> hxB = array.new<label>()
 float atrH = ta.atr(14)
-if barstate.islast
+if barstate.islast and (barstate.isconfirmed or barstate.islastconfirmedhistory or hlNew or psNew or zCh)
     while hxL.size() > 0
         hxL.pop().delete()
     while hxB.size() > 0
@@ -670,36 +672,66 @@ if barstate.islast
             int   a2 = psX2.get(i)
             float b2 = psP2.get(i)
             hxL.push(line.new(a1, b1, a2, b2, xloc = xloc.bar_time, color = psCol, width = 1))
-    // ป้าย Hidden / PSP หลบป้ายอื่นบนกราฟ (เลื่อนไปขวาจนไม่ทับ)
-    array<label> lAll = label.all
-    array<box>   bAll = box.all
-    float thY = 0.3 * nz(atrH)
+    // ป้าย Hidden หลบป้าย/ข้อความในกล่องอื่น (คัดเฉพาะของที่อยู่ใกล้ก่อน → ลูปเบา)
     if hxB.size() > 0
+        float thY = 0.3 * nz(atrH)
+        float yLo = 1e10
+        float yHi = -1e10
+        int   xLo = time
+        for me in hxB
+            yLo := math.min(yLo, me.get_y())
+            yHi := math.max(yHi, me.get_y())
+            xLo := math.min(xLo, me.get_x())
+        array<int>   rX1 = array.new<int>()
+        array<int>   rX2 = array.new<int>()
+        array<float> rY1 = array.new<float>()
+        array<float> rY2 = array.new<float>()
+        for o in label.all
+            float oy = o.get_y()
+            if oy > yLo - thY and oy < yHi + thY and not str.startswith(o.get_text(), "Hidden")
+                int ox = o.get_x() > 1000000000000 ? o.get_x() : time + (o.get_x() - bar_index) * hxDt
+                if ox > xLo - hxDt * 10
+                    rX1.push(ox - hxDt * 6)
+                    rX2.push(ox + hxDt * 6)
+                    rY1.push(oy - thY)
+                    rY2.push(oy + thY)
+        for bx in box.all
+            float bt = bx.get_top()
+            float bb = bx.get_bottom()
+            if bt > yLo - thY and bb < yHi + thY
+                int bl = bx.get_left() > 1000000000000 ? bx.get_left() : time + (bx.get_left() - bar_index) * hxDt
+                int br = bx.get_right() > 1000000000000 ? bx.get_right() : time + (bx.get_right() - bar_index) * hxDt
+                if br > xLo - hxDt * 10
+                    rX1.push(br - hxDt * 10)
+                    rX2.push(br)
+                    rY1.push(bb)
+                    rY2.push(bt)
+                    rX1.push(bl)
+                    rX2.push(bl + hxDt * 8)
+                    rY1.push(bt - thY)
+                    rY2.push(bt + thY)
+        int nR = rX1.size()
         for i = 0 to hxB.size() - 1
             label me = hxB.get(i)
-            for t = 0 to 3
+            for t = 0 to 2
                 bool col = false
-                for o in lAll
-                    int ox = o.get_x() > 1000000000000 ? o.get_x() : time + (o.get_x() - bar_index) * hxDt
-                    if o != me and math.abs(o.get_y() - me.get_y()) < thY and math.abs(ox - me.get_x()) < hxDt * 6
-                        col := true
-                        break
-                if not col
-                    for bx in bAll
-                        int bl = bx.get_left() > 1000000000000 ? bx.get_left() : time + (bx.get_left() - bar_index) * hxDt
-                        int br = bx.get_right() > 1000000000000 ? bx.get_right() : time + (bx.get_right() - bar_index) * hxDt
-                        float bt = bx.get_top()
-                        float bb = bx.get_bottom()
-                        bool atR = me.get_x() >= br - hxDt * 10 and me.get_x() <= br and me.get_y() <= bt and me.get_y() >= bb
-                        bool atL = me.get_x() >= bl and me.get_x() <= bl + hxDt * 8 and math.abs(me.get_y() - bt) < thY
-                        if atR or atL
+                int mx = me.get_x()
+                float my = me.get_y()
+                if nR > 0
+                    for k = 0 to nR - 1
+                        if mx >= rX1.get(k) and mx <= rX2.get(k) and my >= rY1.get(k) and my <= rY2.get(k)
+                            col := true
+                            break
+                if not col and i > 0
+                    for k = 0 to i - 1
+                        label lk = hxB.get(k)
+                        if math.abs(lk.get_y() - my) < thY and math.abs(lk.get_x() - mx) < hxDt * 6
                             col := true
                             break
                 if not col
                     break
-                me.set_x(me.get_x() + hxDt * 7)
-                if i < nH
-                    hxL.get(i).set_x2(me.get_x())
+                me.set_x(mx + hxDt * 7)
+                hxL.get(i).set_x2(mx + hxDt * 7)
 
 // ═══════════════════════════ DASHBOARD (8 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
