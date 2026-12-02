@@ -1,6 +1,7 @@
 # QT FRACTAL PRO • Quarterly Theory ล้วน — TradingView (Pine v6)
 
-- ไฟล์หลัก: [`main/qt-fractal-main.pine`](./main/qt-fractal-main.pine) (ชื่อบนกราฟ `QT FRACTAL`)
+- ไฟล์หลัก (v2 · 2026-12-02 · ห้ามแก้): [`main/qt-fractal-main.pine`](./main/qt-fractal-main.pine) (ชื่อบนกราฟ `QT FRACTAL`)
+- ไฟล์หลักตัวเก่า (v1 · ก่อนเพิ่ม Hidden LQ / PSP): [`old/qt-fractal-main-v1.pine`](./old/qt-fractal-main-v1.pine)
 - ไฟล์สำรองสำหรับแก้: [`qt-fractal-dev.pine`](./qt-fractal-dev.pine) (ชื่อบนกราฟ `QT FRACTAL DEV`)
 - ทดสอบแล้ว: คอมไพล์ผ่าน รันบน OANDA:XAUUSD M5 และ H1 (2026-12-01)
 
@@ -26,3 +27,9 @@ Bias วันชัด + Session ผ่าน TSO ตามทิศ + คะ�
 - กล่อง Quarter สูงกว่า TF กราฟ 1 ระดับ (M5 → กล่อง 90 นาที)
 - เรียลไทม์ (ค่าเริ่มเปิด): QT ใช้แท่ง TF ใหญ่ปัจจุบัน ไม่รอปิด
 - calc_bars_count = 5000 เพื่อไม่ให้เกินเวลาคำนวณ · สถิติลึกสุดเมื่อเปิดบน H1
+
+## v2 (2026-12-02)
+- **Hidden LQ** สแกน H4 · H1 · M30 · M15 · M5: Sweep → MSS → ปลายไส้แท่งแรกของขาที่พุ่ง (ถัดจาก Key) · เส้นดำสั้นยื่นขวา + ป้าย TF · แสดงเฉพาะโซนที่ยังไม่ถูกแตะ
+- **PSP** H4 → M5 เทียบ XAGUSD: เส้นส้มบางจากปลายไส้ถึงปลายไส้ · เฉพาะชุดล่าสุดของแต่ละ TF · แท่งไส้เดียวกันรวมเป็นเส้นเดียว · TF ที่ขึ้นแสดงในแดชบอร์ดแถว PSP
+- **SSMT** เป็นเส้นแบบ Sweep · เส้นทุกเส้นจับแท่งที่ทำไส้จริงทุก TF กราฟ · ป้ายหลบกันไม่ทับ
+- ไม่มีจุดเข้า (Entry/SL/TP) ของ Hidden / PSP

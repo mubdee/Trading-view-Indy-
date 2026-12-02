@@ -210,7 +210,7 @@ float dT75 = f_tg(dB, dTO, d75)
 float sT50 = s50
 
 // ═══════════════════════════ SSMT (Quarter วัน) ═══════════════════════════
-[xH, xL] = request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true)
+[xH, xL, xO, xC] = request.security(ssSym, timeframe.period, [high, low, open, close], ignore_invalid_symbol = true)
 bool newDQ = cQD != cQD[1] or cID != cID[1]
 var float smH  = na
 var float smL  = na
@@ -220,6 +220,10 @@ var float spmH = na
 var float spmL = na
 var float spkH = na
 var float spkL = na
+var int   smHt = na
+var int   smLt = na
+var int   spHt = na
+var int   spLt = na
 var bool  sdS  = false
 var bool  sdB  = false
 bool ssBear = false
@@ -227,6 +231,10 @@ bool ssBull = false
 if newDQ
     spmH := smH
     spmL := smL
+    spHt := smHt
+    spLt := smLt
+    smHt := time
+    smLt := time
     spkH := skH
     spkL := skL
     smH  := high
@@ -236,6 +244,8 @@ if newDQ
     sdS  := false
     sdB  := false
 else
+    smHt := high > smH ? time : smHt
+    smLt := low < smL ? time : smLt
     smH := math.max(smH, high)
     smL := math.min(smL, low)
     skH := na(skH) ? xH : math.max(skH, nz(xH, skH))
@@ -252,10 +262,12 @@ if ssOn and intra and not na(spmH) and not na(spkH) and not na(skH)
 var string lastSS = "—"
 if ssBear
     lastSS := "▼ Bear SSMT · Q" + str.tostring(cQD + 1)
-    label.new(bar_index, high, "SSMT ▼", style = label.style_label_down, color = color.new(cBe, 20), textcolor = color.white, size = size.tiny)
+    line.new(nz(spHt, time), spmH, time, spmH, xloc = xloc.bar_time, color = cBe, width = 1, style = line.style_solid)
+    label.new(int((nz(spHt, time) + time) / 2), spmH, "SSMT", xloc = xloc.bar_time, style = label.style_label_up, color = #00000000, textcolor = cBe, size = size.tiny)
 if ssBull
     lastSS := "▲ Bull SSMT · Q" + str.tostring(cQD + 1)
-    label.new(bar_index, low, "SSMT ▲", style = label.style_label_up, color = color.new(cBu, 20), textcolor = color.white, size = size.tiny)
+    line.new(nz(spLt, time), spmL, time, spmL, xloc = xloc.bar_time, color = cBu, width = 1, style = line.style_solid)
+    label.new(int((nz(spLt, time) + time) / 2), spmL, "SSMT", xloc = xloc.bar_time, style = label.style_label_down, color = #00000000, textcolor = cBu, size = size.tiny)
 
 // ═══════════════════════════ กล่อง QUARTER ═══════════════════════════
 f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
@@ -421,10 +433,278 @@ string crA = f_ca("W", c6d, c6s) + " · " + f_ca("D", c5d, c5s) + " · " + f_ca(
 string crI = f_ci("W", c6d, c6s, c6g, c6x, c6t) + f_ci("D", c5d, c5s, c5g, c5x, c5t) + f_ci("H4", c4d, c4s, c4g, c4x, c4t) + f_ci("H1", c3d, c3s, c3g, c3x, c3t) + f_ci("M30", c2d, c2s, c2g, c2x, c2t)
 int crD = c6s == 0 and c6d != 0 ? c6d : c5s == 0 and c5d != 0 ? c5d : c4s == 0 and c4d != 0 ? c4d : c3s == 0 and c3d != 0 ? c3d : c2s == 0 ? c2d : 0
 
-// ═══════════════════════════ DASHBOARD (7 แถว · มือถือ) ═══════════════════════════
+// ═══════════════════════════ HIDDEN LQ · PSP (สแกน H4 → M5) ═══════════════════════════
+// Hidden LQ: Sweep (Key กวาด swing เดิม) → MSS (ปิดทะลุ swing) → hidden = ปลายไส้แท่งแรกของขาที่พุ่ง (แท่งถัดจาก Key)
+//            แสดงเฉพาะโซนที่ยังไม่ถูกแตะ · แตะแล้วลบ · เส้นดำยื่นขวานิดหน่อย
+// PSP: แท่งที่ทำจุดสุดใหม่ของ N แท่ง ปิดคนละสีกับสัญลักษณ์ที่เทียบ (XAG) → เส้นจากปลายไส้จุดสุดเดิม → ปลายไส้แท่ง PSP
+//      เก็บเฉพาะชุดล่าสุดของแต่ละ TF · เส้นที่ทับกันรวมเป็นเส้นเดียว
+G6 = "⑤+ Hidden LQ · PSP (H4 → M5)"
+hlOn  = input.bool(true, "Hidden LQ", inline = "h0", group = G6)
+hlCol = input.color(color.black, "", inline = "h0", group = G6)
+psOn  = input.bool(true, "PSP", inline = "p0", group = G6)
+psCol = input.color(#FF9800, "", inline = "p0", group = G6)
+hlLen = input.int(3, "Swing (แท่งซ้าย/ขวา)", 1, 10, group = G6)
+psLen = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", 3, 50, group = G6)
+hlExt = input.int(8, "ความยาวเส้น Hidden จากแท่ง hidden (แท่ง)", 1, 50, group = G6)
+hlMrg = input.float(0.15, "รวมเส้นถ้าห่างไม่เกิน (x ATR)", 0, 2, 0.05, group = G6)
+hlMax = input.int(30, "Hidden ค้างสูงสุด (โซน)", 5, 100, group = G6)
+
+f_key(int from, bool bu) =>
+    int n = math.max(math.min(bar_index - from, 150), 1)
+    float v = bu ? low : high
+    int k = 0
+    for i = 1 to n
+        float x = bu ? low[i] : high[i]
+        if bu ? x < v : x > v
+            v := x
+            k := i
+    [v, k]
+
+// เหตุการณ์บน TF นั้น (คืนค่าเฉพาะแท่งที่เกิด · ไม่เกิด = na)
+f_ev() =>
+    float pH = ta.pivothigh(high, hlLen, hlLen)
+    float pL = ta.pivotlow(low, hlLen, hlLen)
+    var float wH  = na
+    var int   wHi = na
+    var float wL  = na
+    var int   wLi = na
+    var float qH  = na
+    var float qL  = na
+    var bool  wHu = true
+    var bool  wLu = true
+    if not na(pH)
+        qH  := wH
+        wH  := pH
+        wHi := bar_index - hlLen
+        wHu := false
+    if not na(pL)
+        qL  := wL
+        wL  := pL
+        wLi := bar_index - hlLen
+        wLu := false
+    int   hd = na
+    float hp = na
+    int   ht = na
+    if not wHu and close > wH
+        wHu := true
+        [kv, kk] = f_key(wHi, true)
+        float ref = kk > 0 and not na(wL) and bar_index - kk > wLi ? wL : qL
+        if kk > 0 and not na(ref) and kv < ref and low[kk - 1] > kv
+            hd := 1
+            hp := low[kk - 1]
+            ht := time[kk - 1]
+    if not wLu and close < wL
+        wLu := true
+        [kv, kk] = f_key(wLi, false)
+        float ref = kk > 0 and not na(wH) and bar_index - kk > wHi ? wH : qH
+        if kk > 0 and not na(ref) and kv > ref and high[kk - 1] < kv
+            hd := -1
+            hp := high[kk - 1]
+            ht := time[kk - 1]
+    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true)
+    float lw = ta.lowest(low, psLen)[1]
+    float hi = ta.highest(high, psLen)[1]
+    int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
+    int   hiT = time[1 - ta.highestbars(high, psLen)[1]]
+    bool kU = ssInv ? xc < xo : xc > xo
+    bool kD = ssInv ? xc > xo : xc < xo
+    bool dv = not na(xc) and ((close > open and kD) or (close < open and kU))
+    int   pd = na
+    float p1 = na
+    int   x1 = na
+    float p2 = na
+    if dv and low < lw
+        pd := 1
+        p1 := lw
+        x1 := lwT
+        p2 := low
+    else if dv and high > hi
+        pd := -1
+        p1 := hi
+        x1 := hiT
+        p2 := high
+    [hd, hp, ht, pd, p1, x1, p2, barstate.isconfirmed ? time : na]
+
+// ที่เก็บ
+var array<float>  zP = array.new<float>()
+var array<int>    zX = array.new<int>()
+var array<int>    zD = array.new<int>()
+var array<string> zT = array.new<string>()
+var array<int>    zK = array.new<int>()
+var array<int>    zA = array.new<int>()
+var array<int>    psD  = array.new<int>(5, 0)
+var array<float>  psP1 = array.new<float>(5, na)
+var array<int>    psX1 = array.new<int>(5, na)
+var array<float>  psP2 = array.new<float>(5, na)
+var array<int>    psX2 = array.new<int>(5, na)
+var array<int>    evL  = array.new<int>(5, 0)
+var array<string> TFN = array.from("H4", "H1", "M30", "M15", "M5")
+bool psNew = false
+bool hlNew = false
+
+// หาแท่งบนกราฟที่ทำปลายไส้นั้นจริง (TF กราฟเล็กกว่า) หรือแท่งกราฟที่ครอบเวลานั้น (TF กราฟใหญ่กว่า)
+f_at(int t, int dur, float p, bool lo) =>
+    int r = t
+    int hit = na
+    float tk2 = syminfo.mintick * 2
+    for i = 0 to 499
+        if na(time[i])
+            break
+        if time[i] <= t
+            r := na(hit) ? time[i] : hit
+            break
+        if time[i] < t + dur and (lo ? low[i] <= p + tk2 : high[i] >= p - tk2)
+            hit := time[i]
+        r := na(hit) ? r : hit
+    r
+
+f_put(int i, int hd, float hp, int ht, int pd, float p1, int x1, float p2, int et, int dur) =>
+    bool nw = false
+    if not na(et) and et != evL.get(i)
+        evL.set(i, et)
+        if hlOn and not na(hd)
+            int key = ht * 10 + i
+            if not zK.includes(key)
+                zP.push(hp)
+                zX.push(f_at(ht, dur, hp, hd > 0))
+                zD.push(hd)
+                zT.push(TFN.get(i))
+                zK.push(key)
+                zA.push(time)
+                if zP.size() > hlMax
+                    zP.shift()
+                    zX.shift()
+                    zD.shift()
+                    zT.shift()
+                    zK.shift()
+                    zA.shift()
+                nw := true
+        if psOn and not na(pd)
+            psD.set(i, pd)
+            psP1.set(i, p1)
+            psX1.set(i, f_at(x1, dur, p1, pd > 0))
+            psP2.set(i, p2)
+            psX2.set(i, f_at(et, dur, p2, pd > 0))
+    nw
+
+f_tf(int i, string tf) =>
+    bool nw = false
+    bool ps0 = not na(psX2.get(i))
+    int  px0 = psX2.get(i)
+    if timeframe.in_seconds() > timeframe.in_seconds(tf)
+        [a1, a2, a3, a4, a5, a6, a7, a8] = request.security_lower_tf(tk, tf, f_ev())
+        for j = 0 to a8.size() - 1
+            if j >= 0 and a8.size() > 0
+                nw := f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), a6.get(j), a7.get(j), a8.get(j), int(timeframe.in_seconds(tf) * 1000)) or nw
+    else
+        [b1, b2, b3, b4, b5, b6, b7, b8] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off)
+        nw := f_put(i, b1, b2, b3, b4, b5, b6, b7, b8, int(timeframe.in_seconds(tf) * 1000))
+    [nw, psX2.get(i) != px0]
+
+[hn0, hq0] = f_tf(0, "240")
+[hn1, hq1] = f_tf(1, "60")
+[hn2, hq2] = f_tf(2, "30")
+[hn3, hq3] = f_tf(3, "15")
+[hn4, hq4] = f_tf(4, "5")
+hlNew := hn0 or hn1 or hn2 or hn3 or hn4
+psNew := hq0 or hq1 or hq2 or hq3 or hq4
+
+// Hidden ที่ถูกแตะแล้ว = ใช้แล้ว → ลบ
+if zP.size() > 0
+    for i = zP.size() - 1 to 0
+        if time > zA.get(i) and (zD.get(i) > 0 ? low <= zP.get(i) : high >= zP.get(i))
+            zP.remove(i)
+            zX.remove(i)
+            zD.remove(i)
+            zT.remove(i)
+            zK.remove(i)
+            zA.remove(i)
+
+// วาดใหม่เฉพาะแท่งสุดท้าย (เส้นที่ทับกัน → เส้นเดียว · ต่อชื่อ TF)
+var array<line>  hxL = array.new<line>()
+var array<label> hxB = array.new<label>()
+float atrH = ta.atr(14)
+if barstate.islast
+    while hxL.size() > 0
+        hxL.pop().delete()
+    while hxB.size() > 0
+        hxB.pop().delete()
+    int hxDt = int(timeframe.in_seconds() * 1000)
+    float hxTol = hlMrg * nz(atrH)
+    // Hidden LQ
+    array<int> hxU = array.new<int>(zP.size(), 0)
+    if zP.size() > 0
+        for i = 0 to zP.size() - 1
+            if hxU.get(i) == 0
+                hxU.set(i, 1)
+                float p = zP.get(i)
+                int   x = zX.get(i)
+                string tx = zT.get(i)
+                if i < zP.size() - 1
+                    for j = i + 1 to zP.size() - 1
+                        if hxU.get(j) == 0 and zD.get(j) == zD.get(i) and math.abs(zP.get(j) - p) <= hxTol
+                            hxU.set(j, 1)
+                            x := math.min(x, zX.get(j))
+                            if not str.contains(tx, zT.get(j))
+                                tx += " · " + zT.get(j)
+                int x2 = x + hxDt * hlExt
+                hxL.push(line.new(x, p, x2, p, xloc = xloc.bar_time, color = hlCol, width = 1))
+                hxB.push(label.new(x2, p, "Hidden " + tx, xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = hlCol, size = size.tiny))
+    // PSP ชุดล่าสุดของแต่ละ TF · ใช้แท่งไส้เดียวกัน → เส้นเดียว (เริ่มจากจุดที่ไกลสุด)
+    int nH = hxB.size()
+    array<int> hxPu = array.new<int>(5, 0)
+    for i = 0 to 4
+        if not na(psX2.get(i)) and hxPu.get(i) == 0
+            hxPu.set(i, 1)
+            string tx = TFN.get(i)
+            int   a1 = psX1.get(i)
+            float b1 = psP1.get(i)
+            if i < 4
+                for j = i + 1 to 4
+                    if hxPu.get(j) == 0 and not na(psX2.get(j)) and psD.get(j) == psD.get(i) and math.abs(psP2.get(j) - psP2.get(i)) <= hxTol and math.abs(psX2.get(j) - psX2.get(i)) <= hxDt * 3
+                        hxPu.set(j, 1)
+                        tx += " · " + TFN.get(j)
+                        if psX1.get(j) < a1
+                            a1 := psX1.get(j)
+                            b1 := psP1.get(j)
+            int   a2 = psX2.get(i)
+            float b2 = psP2.get(i)
+            hxL.push(line.new(a1, b1, a2, b2, xloc = xloc.bar_time, color = psCol, width = 1))
+    // ป้าย Hidden / PSP หลบป้ายอื่นบนกราฟ (เลื่อนไปขวาจนไม่ทับ)
+    array<label> lAll = label.all
+    array<box>   bAll = box.all
+    float thY = 0.3 * nz(atrH)
+    if hxB.size() > 0
+        for i = 0 to hxB.size() - 1
+            label me = hxB.get(i)
+            for t = 0 to 3
+                bool col = false
+                for o in lAll
+                    int ox = o.get_x() > 1000000000000 ? o.get_x() : time + (o.get_x() - bar_index) * hxDt
+                    if o != me and math.abs(o.get_y() - me.get_y()) < thY and math.abs(ox - me.get_x()) < hxDt * 6
+                        col := true
+                        break
+                if not col
+                    for bx in bAll
+                        int bl = bx.get_left() > 1000000000000 ? bx.get_left() : time + (bx.get_left() - bar_index) * hxDt
+                        int br = bx.get_right() > 1000000000000 ? bx.get_right() : time + (bx.get_right() - bar_index) * hxDt
+                        float bt = bx.get_top()
+                        float bb = bx.get_bottom()
+                        bool atR = me.get_x() >= br - hxDt * 10 and me.get_x() <= br and me.get_y() <= bt and me.get_y() >= bb
+                        bool atL = me.get_x() >= bl and me.get_x() <= bl + hxDt * 8 and math.abs(me.get_y() - bt) < thY
+                        if atR or atL
+                            col := true
+                            break
+                if not col
+                    break
+                me.set_x(me.get_x() + hxDt * 7)
+                if i < nH
+                    hxL.get(i).set_x2(me.get_x())
+
+// ═══════════════════════════ DASHBOARD (8 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 7, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 8, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_k(int r, string k, string v, color c, string tip) =>
     td.cell(0, r, k, text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, r, v, text_color = c, text_size = tsz, text_halign = text.align_right, tooltip = tip)
@@ -451,8 +731,20 @@ if showDash and barstate.islast
     f_qr(4, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dWB, dPH, dPL, dDN)
     f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB, sPH, sPL, sDN)
     f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB, uPH, uPL, uDN)
+    string pBu = ""
+    string pBe = ""
+    for i = 0 to 4
+        if not na(psX2.get(i))
+            if psD.get(i) > 0
+                pBu += (pBu == "" ? "" : " · ") + TFN.get(i)
+            else
+                pBe += (pBe == "" ? "" : " · ") + TFN.get(i)
+    string psV = not psOn ? "ปิด" : pBu == "" and pBe == "" ? "—" : (pBu != "" ? "▲ " + pBu : "") + (pBu != "" and pBe != "" ? "  " : "") + (pBe != "" ? "▼ " + pBe : "")
+    f_k(7, "PSP", psV, pBu != "" and pBe == "" ? cBu : pBe != "" and pBu == "" ? cBe : color.gray, "PSP ชุดล่าสุดของแต่ละ TF (เส้นสีส้มบนกราฟ) · ▲ = ฝั่ง Buy · ▼ = ฝั่ง Sell")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
+alertcondition(hlNew, "Hidden LQ ใหม่", "QT FRACTAL: Hidden LQ ใหม่ (H4–M5)")
+alertcondition(psNew, "PSP", "QT FRACTAL: PSP ใหม่ (H4–M5)")
 alertcondition(ssBear or ssBull, "QT SSMT", "QT FRACTAL: SSMT ระหว่าง Quarter วัน")
 alertcondition(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่", "QT FRACTAL: CRT ใหม่ (M30–W)")
 

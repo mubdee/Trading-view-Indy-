@@ -669,8 +669,7 @@ if barstate.islast
                             b1 := psP1.get(j)
             int   a2 = psX2.get(i)
             float b2 = psP2.get(i)
-            hxL.push(line.new(a1, b1, a2, b2, xloc = xloc.bar_time, color = psCol, width = 2))
-            hxB.push(label.new(int((a1 + a2) / 2), (b1 + b2) / 2, "PSP " + tx, xloc = xloc.bar_time, style = psD.get(i) > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
+            hxL.push(line.new(a1, b1, a2, b2, xloc = xloc.bar_time, color = psCol, width = 1))
     // ป้าย Hidden / PSP หลบป้ายอื่นบนกราฟ (เลื่อนไปขวาจนไม่ทับ)
     array<label> lAll = label.all
     array<box>   bAll = box.all
@@ -702,10 +701,10 @@ if barstate.islast
                 if i < nH
                     hxL.get(i).set_x2(me.get_x())
 
-// ═══════════════════════════ DASHBOARD (7 แถว · มือถือ) ═══════════════════════════
+// ═══════════════════════════ DASHBOARD (8 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 7, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 8, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_k(int r, string k, string v, color c, string tip) =>
     td.cell(0, r, k, text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, r, v, text_color = c, text_size = tsz, text_halign = text.align_right, tooltip = tip)
@@ -732,6 +731,16 @@ if showDash and barstate.islast
     f_qr(4, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dWB, dPH, dPL, dDN)
     f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB, sPH, sPL, sDN)
     f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB, uPH, uPL, uDN)
+    string pBu = ""
+    string pBe = ""
+    for i = 0 to 4
+        if not na(psX2.get(i))
+            if psD.get(i) > 0
+                pBu += (pBu == "" ? "" : " · ") + TFN.get(i)
+            else
+                pBe += (pBe == "" ? "" : " · ") + TFN.get(i)
+    string psV = not psOn ? "ปิด" : pBu == "" and pBe == "" ? "—" : (pBu != "" ? "▲ " + pBu : "") + (pBu != "" and pBe != "" ? "  " : "") + (pBe != "" ? "▼ " + pBe : "")
+    f_k(7, "PSP", psV, pBu != "" and pBe == "" ? cBu : pBe != "" and pBu == "" ? cBe : color.gray, "PSP ชุดล่าสุดของแต่ละ TF (เส้นสีส้มบนกราฟ) · ▲ = ฝั่ง Buy · ▼ = ฝั่ง Sell")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(hlNew, "Hidden LQ ใหม่", "QT FRACTAL: Hidden LQ ใหม่ (H4–M5)")
