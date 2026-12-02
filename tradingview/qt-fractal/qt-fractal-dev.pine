@@ -445,7 +445,7 @@ psOn  = input.bool(true, "PSP", inline = "p0", group = G6)
 psCol = input.color(#FF9800, "", inline = "p0", group = G6)
 hlLen = input.int(3, "Swing (แท่งซ้าย/ขวา)", 1, 10, group = G6)
 psLen = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", 3, 50, group = G6)
-hlExt = input.int(8, "ยื่นเส้น Hidden ไปขวา (แท่ง)", 1, 50, group = G6)
+hlExt = input.int(8, "ความยาวเส้น Hidden จากแท่ง hidden (แท่ง)", 1, 50, group = G6)
 hlMrg = input.float(0.15, "รวมเส้นถ้าห่างไม่เกิน (x ATR)", 0, 2, 0.05, group = G6)
 hlMax = input.int(30, "Hidden ค้างสูงสุด (โซน)", 5, 100, group = G6)
 
@@ -629,7 +629,7 @@ if barstate.islast
                             x := math.min(x, zX.get(j))
                             if not str.contains(tx, zT.get(j))
                                 tx += " · " + zT.get(j)
-                int x2 = time + hxDt * hlExt
+                int x2 = x + hxDt * hlExt
                 hxL.push(line.new(x, p, x2, p, xloc = xloc.bar_time, color = hlCol, width = 1))
                 hxB.push(label.new(x2, p, "Hidden " + tx, xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = hlCol, size = size.tiny))
     // PSP ชุดล่าสุดของแต่ละ TF
