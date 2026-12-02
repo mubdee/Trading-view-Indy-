@@ -439,7 +439,7 @@ int crD = c6s == 0 and c6d != 0 ? c6d : c5s == 0 and c5d != 0 ? c5d : c4s == 0 a
 G6 = "⑤+ จุดเข้า Hidden LQ · PSP (TF กราฟ)"
 hlOn  = input.bool(true, "Hidden LQ · Limit หลัง MSS", group = G6)
 hlLen = input.int(3, "Swing (แท่งซ้าย/ขวา)", 1, 10, group = G6)
-hlFlt = input.bool(true, "กรอง: ตาม Bias QT วัน + อยู่ฝั่งเข้า TO วัน", group = G6)
+hlFlt = input.bool(true, "เช็ก QT: ตาม Bias วัน + ฝั่งเข้า TO วัน (สวน = เส้นจาง)", group = G6)
 hlRR  = input.float(2.0, "TP สำรอง RR (ถ้า T50 วันไม่อยู่ฝั่งกำไร)", 0.5, 10, 0.5, group = G6)
 psOn  = input.bool(true, "PSP (เทียบสัญลักษณ์เดียวกับ SSMT)", group = G6)
 psLen = input.int(10, "PSP = จุดสุดของ N แท่ง", 3, 50, group = G6)
@@ -453,6 +453,7 @@ type HL
     int   t0
     int   st = 0
     string nm = "HLQ"
+    bool  ok = true
     line  le
     line  ls
     line  lt
@@ -460,9 +461,9 @@ type HL
 
 f_okQ(int d, float px) => not hlFlt or (d > 0 ? dB > 0 and px < dTO : dB < 0 and px > dTO)
 f_hlS(int st) => st == 0 ? "รอเข้า" : st == 1 ? "เข้าแล้ว" : st == 2 ? "TP ✓" : st == -1 ? "SL ✗" : "ถึง TP ก่อนเข้า"
-f_hlTx(HL h) => h.nm + (h.d > 0 ? " BUY " : " SELL ") + f_m(h.e) + " · " + f_hlS(h.st)
+f_hlTx(HL h) => h.nm + (h.d > 0 ? " BUY " : " SELL ") + f_m(h.e) + " · " + f_hlS(h.st) + (h.ok ? "" : " · สวน QT")
 
-f_hlSet(HL h, int d, float e, float s) =>
+f_hlSet(HL h, int d, float e, float s, bool ok) =>
     float tg = (d > 0 ? d50 > e : d50 < e) ? d50 : e + d * hlRR * math.abs(e - s)
     h.le.delete()
     h.ls.delete()
@@ -474,7 +475,8 @@ f_hlSet(HL h, int d, float e, float s) =>
     h.t  := tg
     h.t0 := time
     h.st := 0
-    color c = d > 0 ? cBu : cBe
+    h.ok := ok
+    color c = color.new(d > 0 ? cBu : cBe, ok ? 0 : 60)
     h.le := line.new(time, e, time, e, xloc = xloc.bar_time, color = c, style = line.style_dashed)
     h.ls := line.new(time, s, time, s, xloc = xloc.bar_time, color = color.gray, style = line.style_dotted)
     h.lt := line.new(time, tg, time, tg, xloc = xloc.bar_time, color = color.new(c, 40), style = line.style_dotted)
@@ -582,11 +584,11 @@ f_hlUpd(hlBu)
 f_hlUpd(hlBe)
 bool hlNew = false
 if hlOn and intra
-    if not na(ebT) and ebT != nz(ebT[1]) and f_okQ(1, ebE)
-        f_hlSet(hlBu, 1, ebE, ebS)
+    if not na(ebT) and ebT != nz(ebT[1])
+        f_hlSet(hlBu, 1, ebE, ebS, f_okQ(1, ebE))
         hlNew := true
-    if not na(eeT) and eeT != nz(eeT[1]) and f_okQ(-1, eeE)
-        f_hlSet(hlBe, -1, eeE, eeS)
+    if not na(eeT) and eeT != nz(eeT[1])
+        f_hlSet(hlBe, -1, eeE, eeS, f_okQ(-1, eeE))
         hlNew := true
 
 var string lastPS = "—"
@@ -605,8 +607,8 @@ if psNew
     color pc = color.new(psBu ? cBu : cBe, ok ? 0 : 60)
     line.new(epX, epP, epT, epP, xloc = xloc.bar_time, color = pc, width = 1, style = line.style_solid)
     label.new(int((epX + epT) / 2), epP, "PSP", xloc = xloc.bar_time, style = psBu ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = pc, size = size.tiny)
-    if ok and epE != epS
-        f_hlSet(psBu ? psBuH : psBeH, epd, epE, epS)
+    if epE != epS
+        f_hlSet(psBu ? psBuH : psBeH, epd, epE, epS, ok)
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
@@ -639,11 +641,11 @@ if showDash and barstate.islast
     f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB, sPH, sPL, sDN)
     f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB, uPH, uPL, uDN)
     HL hL = na(hlBe.t0) or (not na(hlBu.t0) and hlBu.t0 > hlBe.t0) ? hlBu : hlBe
-    string hlV = not hlOn ? "ปิด" : na(hL.e) ? "ยังไม่มี setup" : (hL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(hL.e) + " · SL " + f_m(hL.s) + " · TP " + f_m(hL.t) + " · " + f_hlS(hL.st)
-    f_k(7, "Hidden LQ", hlV, na(hL.e) or hL.st < 0 ? color.gray : f_dc(hL.d), "MSS → Limit ที่ hidden liQ (แท่งถัดจาก Key) · SL = Key · TP = T50 วัน หรือ RR " + str.tostring(hlRR) + (hlFlt ? "\nกรอง: Bias QT วัน + ฝั่งเข้า TO วัน" : ""))
+    string hlV = not hlOn ? "ปิด" : na(hL.e) ? "ยังไม่มี setup" : (hL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(hL.e) + " · SL " + f_m(hL.s) + " · TP " + f_m(hL.t) + " · " + f_hlS(hL.st) + (hL.ok ? "" : " · สวน QT")
+    f_k(7, "Hidden LQ", hlV, na(hL.e) or hL.st < 0 or not hL.ok ? color.gray : f_dc(hL.d), "MSS → Limit ที่ hidden liQ (แท่งถัดจาก Key) · SL = Key · TP = T50 วัน หรือ RR " + str.tostring(hlRR) + (hlFlt ? "\nกรอง: Bias QT วัน + ฝั่งเข้า TO วัน" : ""))
     HL pL = na(psBeH.t0) or (not na(psBuH.t0) and psBuH.t0 > psBeH.t0) ? psBuH : psBeH
-    string psV = not psOn ? "ปิด" : na(pL.e) ? lastPS : (pL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(pL.e) + " · SL " + f_m(pL.s) + " · TP " + f_m(pL.t) + " · " + f_hlS(pL.st)
-    f_k(8, "PSP", psV, na(pL.e) or pL.st < 0 ? color.gray : f_dc(pL.d), "PSP = แท่งจุดสุด " + str.tostring(psLen) + " แท่ง ปิดคนละสีกับ " + ssSym)
+    string psV = not psOn ? "ปิด" : na(pL.e) ? lastPS : (pL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(pL.e) + " · SL " + f_m(pL.s) + " · TP " + f_m(pL.t) + " · " + f_hlS(pL.st) + (pL.ok ? "" : " · สวน QT")
+    f_k(8, "PSP", psV, na(pL.e) or pL.st < 0 or not pL.ok ? color.gray : f_dc(pL.d), "PSP = แท่งจุดสุด " + str.tostring(psLen) + " แท่ง ปิดคนละสีกับ " + ssSym)
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(hlNew, "Hidden LQ ใหม่", "QT FRACTAL: ตั้ง Limit Hidden LQ ใหม่")
