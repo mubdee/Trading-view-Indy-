@@ -504,6 +504,8 @@ f_ev() =>
     [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true)
     float lw = ta.lowest(low, psLen)[1]
     float hi = ta.highest(high, psLen)[1]
+    int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
+    int   hiT = time[1 - ta.highestbars(high, psLen)[1]]
     bool kU = ssInv ? xc < xo : xc > xo
     bool kD = ssInv ? xc > xo : xc < xo
     bool dv = not na(xc) and ((close > open and kD) or (close < open and kU))
@@ -514,12 +516,12 @@ f_ev() =>
     if dv and low < lw
         pd := 1
         p1 := lw
-        x1 := time[-ta.lowestbars(low, psLen)[1] + 1]
+        x1 := lwT
         p2 := low
     else if dv and high > hi
         pd := -1
         p1 := hi
-        x1 := time[-ta.highestbars(high, psLen)[1] + 1]
+        x1 := hiT
         p2 := high
     [hd, hp, ht, pd, p1, x1, p2, barstate.isconfirmed ? time : na]
 
