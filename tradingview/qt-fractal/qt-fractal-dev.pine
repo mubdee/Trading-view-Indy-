@@ -577,7 +577,52 @@ f_en() =>
         pX := hiT
     [bE, bS, bT, eE, eS, eT, pd, pE, pS, pP, pT, pX]
 
-[ebE, ebS, ebT, eeE, eeS, eeT, epd, epE, epS, epP, epT, epX] = request.security(tk, enTf, f_en(), lookahead = barmerge.lookahead_off)
+// TF จุดเข้าเล็กกว่ากราฟ → อ่านแท่งย่อยแท่งสุดท้ายตรง ๆ · ใหญ่กว่า/เท่ากัน → ค่าแท่งที่ปิดแล้ว
+f_lt(array<float> a) => a.size() > 0 ? a.last() : na
+f_li(array<int> a) => a.size() > 0 ? a.last() : na
+float ebE = na
+float ebS = na
+int   ebT = na
+float eeE = na
+float eeS = na
+int   eeT = na
+int   epd = na
+float epE = na
+float epS = na
+float epP = na
+int   epT = na
+int   epX = na
+if timeframe.in_seconds() > timeframe.in_seconds(enTf)
+    [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12] = request.security_lower_tf(tk, enTf, f_en())
+    ebE := f_lt(a1)
+    ebS := f_lt(a2)
+    ebT := f_li(a3)
+    eeE := f_lt(a4)
+    eeS := f_lt(a5)
+    eeT := f_li(a6)
+    epd := f_li(a7)
+    epE := f_lt(a8)
+    epS := f_lt(a9)
+    epP := f_lt(a10)
+    epT := f_li(a11)
+    epX := f_li(a12)
+else
+    [b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12] = request.security(tk, enTf, f_en(), lookahead = barmerge.lookahead_off)
+    ebE := b1
+    ebS := b2
+    ebT := b3
+    eeE := b4
+    eeS := b5
+    eeT := b6
+    epd := b7
+    epE := b8
+    epS := b9
+    epP := b10
+    epT := b11
+    epX := b12
+ebT := na(ebT) ? ebT[1] : ebT
+eeT := na(eeT) ? eeT[1] : eeT
+epT := na(epT) ? epT[1] : epT
 var HL hlBu = HL.new()
 var HL hlBe = HL.new()
 f_hlUpd(hlBu)
