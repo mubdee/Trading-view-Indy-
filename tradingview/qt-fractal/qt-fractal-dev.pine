@@ -263,11 +263,11 @@ var string lastSS = "—"
 if ssBear
     lastSS := "▼ Bear SSMT · Q" + str.tostring(cQD + 1)
     line.new(nz(spHt, time), spmH, time, spmH, xloc = xloc.bar_time, color = cBe, width = 1, style = line.style_solid)
-    label.new(int((nz(spHt, time) + time) / 2), spmH, "SSMT", xloc = xloc.bar_time, style = label.style_label_down, color = #00000000, textcolor = cBe, size = size.tiny)
+    label.new(int((nz(spHt, time) + time) / 2), spmH, "SSMT", xloc = xloc.bar_time, style = label.style_label_up, color = #00000000, textcolor = cBe, size = size.tiny)
 if ssBull
     lastSS := "▲ Bull SSMT · Q" + str.tostring(cQD + 1)
     line.new(nz(spLt, time), spmL, time, spmL, xloc = xloc.bar_time, color = cBu, width = 1, style = line.style_solid)
-    label.new(int((nz(spLt, time) + time) / 2), spmL, "SSMT", xloc = xloc.bar_time, style = label.style_label_up, color = #00000000, textcolor = cBu, size = size.tiny)
+    label.new(int((nz(spLt, time) + time) / 2), spmL, "SSMT", xloc = xloc.bar_time, style = label.style_label_down, color = #00000000, textcolor = cBu, size = size.tiny)
 
 // ═══════════════════════════ กล่อง QUARTER ═══════════════════════════
 f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
@@ -542,7 +542,23 @@ var array<string> TFN = array.from("H4", "H1", "M30", "M15", "M5")
 bool psNew = false
 bool hlNew = false
 
-f_put(int i, int hd, float hp, int ht, int pd, float p1, int x1, float p2, int et) =>
+// หาแท่งบนกราฟที่ทำปลายไส้นั้นจริง (TF กราฟเล็กกว่า) หรือแท่งกราฟที่ครอบเวลานั้น (TF กราฟใหญ่กว่า)
+f_at(int t, int dur, float p, bool lo) =>
+    int r = t
+    int hit = na
+    float tk2 = syminfo.mintick * 2
+    for i = 0 to 499
+        if na(time[i])
+            break
+        if time[i] <= t
+            r := na(hit) ? time[i] : hit
+            break
+        if time[i] < t + dur and (lo ? low[i] <= p + tk2 : high[i] >= p - tk2)
+            hit := time[i]
+        r := na(hit) ? r : hit
+    r
+
+f_put(int i, int hd, float hp, int ht, int pd, float p1, int x1, float p2, int et, int dur) =>
     bool nw = false
     if not na(et) and et != evL.get(i)
         evL.set(i, et)
@@ -550,7 +566,7 @@ f_put(int i, int hd, float hp, int ht, int pd, float p1, int x1, float p2, int e
             int key = ht * 10 + i
             if not zK.includes(key)
                 zP.push(hp)
-                zX.push(ht)
+                zX.push(f_at(ht, dur, hp, hd > 0))
                 zD.push(hd)
                 zT.push(TFN.get(i))
                 zK.push(key)
@@ -566,9 +582,9 @@ f_put(int i, int hd, float hp, int ht, int pd, float p1, int x1, float p2, int e
         if psOn and not na(pd)
             psD.set(i, pd)
             psP1.set(i, p1)
-            psX1.set(i, x1)
+            psX1.set(i, f_at(x1, dur, p1, pd > 0))
             psP2.set(i, p2)
-            psX2.set(i, et)
+            psX2.set(i, f_at(et, dur, p2, pd > 0))
     nw
 
 f_tf(int i, string tf) =>
@@ -579,10 +595,10 @@ f_tf(int i, string tf) =>
         [a1, a2, a3, a4, a5, a6, a7, a8] = request.security_lower_tf(tk, tf, f_ev())
         for j = 0 to a8.size() - 1
             if j >= 0 and a8.size() > 0
-                nw := f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), a6.get(j), a7.get(j), a8.get(j)) or nw
+                nw := f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), a6.get(j), a7.get(j), a8.get(j), int(timeframe.in_seconds(tf) * 1000)) or nw
     else
         [b1, b2, b3, b4, b5, b6, b7, b8] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off)
-        nw := f_put(i, b1, b2, b3, b4, b5, b6, b7, b8)
+        nw := f_put(i, b1, b2, b3, b4, b5, b6, b7, b8, int(timeframe.in_seconds(tf) * 1000))
     [nw, psX2.get(i) != px0]
 
 [hn0, hq0] = f_tf(0, "240")
@@ -634,6 +650,16 @@ if barstate.islast
                 int x2 = x + hxDt * hlExt
                 hxL.push(line.new(x, p, x2, p, xloc = xloc.bar_time, color = hlCol, width = 1))
                 hxB.push(label.new(x2, p, "Hidden " + tx, xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = hlCol, size = size.tiny))
+    // ป้าย Hidden ที่อยู่ใกล้กัน → เลื่อนไปขวาให้เหลื่อมกัน อ่านได้ทุกป้าย
+    int nH = hxB.size()
+    if nH > 1
+        for i = 1 to nH - 1
+            label lj = hxB.get(i)
+            for k = 0 to i - 1
+                label lk = hxB.get(k)
+                if math.abs(lj.get_y() - lk.get_y()) < 0.35 * nz(atrH) and math.abs(lj.get_x() - lk.get_x()) < hxDt * 6
+                    lj.set_x(lk.get_x() + hxDt * 7)
+                    hxL.get(i).set_x2(lk.get_x() + hxDt * 7)
     // PSP ชุดล่าสุดของแต่ละ TF
     array<int> hxPu = array.new<int>(5, 0)
     for i = 0 to 4
