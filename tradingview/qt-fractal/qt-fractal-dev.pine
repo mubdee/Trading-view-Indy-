@@ -470,33 +470,37 @@ f_ev() =>
     var int   wLi = na
     var float qH  = na
     var float qL  = na
+    var bool  wHu = true
+    var bool  wLu = true
     if not na(pH)
         qH  := wH
         wH  := pH
         wHi := bar_index - hlLen
+        wHu := false
     if not na(pL)
         qL  := wL
         wL  := pL
         wLi := bar_index - hlLen
+        wLu := false
     int   hd = na
     float hp = na
     int   ht = na
-    if not na(wH) and close > wH
+    if not wHu and close > wH
+        wHu := true
         [kv, kk] = f_key(wHi, true)
         float ref = kk > 0 and not na(wL) and bar_index - kk > wLi ? wL : qL
         if kk > 0 and not na(ref) and kv < ref and low[kk - 1] > kv
             hd := 1
             hp := low[kk - 1]
             ht := time[kk - 1]
-        wH := na
-    if not na(wL) and close < wL
+    if not wLu and close < wL
+        wLu := true
         [kv, kk] = f_key(wLi, false)
         float ref = kk > 0 and not na(wH) and bar_index - kk > wHi ? wH : qH
         if kk > 0 and not na(ref) and kv > ref and high[kk - 1] < kv
             hd := -1
             hp := high[kk - 1]
             ht := time[kk - 1]
-        wL := na
     [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true)
     float lw = ta.lowest(low, psLen)[1]
     float hi = ta.highest(high, psLen)[1]
