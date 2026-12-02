@@ -656,6 +656,7 @@ if psNew
     label.new(int((epX + epT) / 2), epP, "PSP", xloc = xloc.bar_time, style = psBu ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = pc, size = size.tiny)
     if epE != epS
         f_hlSet(psBu ? psBuH : psBeH, epd, epE, epS, ok)
+        (psBu ? psBuH : psBeH).t0 := epT
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
@@ -688,10 +689,10 @@ if showDash and barstate.islast
     f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB, sPH, sPL, sDN)
     f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB, uPH, uPL, uDN)
     HL hL = na(hlBe.t0) or (not na(hlBu.t0) and hlBu.t0 > hlBe.t0) ? hlBu : hlBe
-    string hlV = not hlOn ? "ปิด" : na(hL.e) ? "ยังไม่มี setup" : (hL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(hL.e) + " · SL " + f_m(hL.s) + " · TP " + f_m(hL.t) + " · " + f_hlS(hL.st) + (hL.ok ? "" : " · สวน QT")
+    string hlV = not hlOn ? "ปิด" : na(hL.e) ? "ยังไม่มี setup" : str.format_time(hL.t0, "HH:mm", "Asia/Bangkok") + (hL.d > 0 ? " ▲ BUY " : " ▼ SELL ") + f_m(hL.e) + " · SL " + f_m(hL.s) + " · TP " + f_m(hL.t) + " · " + f_hlS(hL.st) + (hL.ok ? "" : " · สวน QT")
     f_k(7, "Hidden LQ", hlV, na(hL.e) or hL.st < 0 or not hL.ok ? color.gray : f_dc(hL.d), "MSS → Limit ที่ hidden liQ (แท่งถัดจาก Key) · SL = Key · TP = T50 วัน หรือ RR " + str.tostring(hlRR) + (hlFlt ? "\nกรอง: Bias QT วัน + ฝั่งเข้า TO วัน" : ""))
     HL pL = na(psBeH.t0) or (not na(psBuH.t0) and psBuH.t0 > psBeH.t0) ? psBuH : psBeH
-    string psV = not psOn ? "ปิด" : na(pL.e) ? lastPS : (pL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(pL.e) + " · SL " + f_m(pL.s) + " · TP " + f_m(pL.t) + " · " + f_hlS(pL.st) + (pL.ok ? "" : " · สวน QT")
+    string psV = not psOn ? "ปิด" : na(pL.e) ? lastPS : str.format_time(pL.t0, "HH:mm", "Asia/Bangkok") + (pL.d > 0 ? " ▲ BUY " : " ▼ SELL ") + f_m(pL.e) + " · SL " + f_m(pL.s) + " · TP " + f_m(pL.t) + " · " + f_hlS(pL.st) + (pL.ok ? "" : " · สวน QT")
     f_k(8, "PSP", psV, na(pL.e) or pL.st < 0 or not pL.ok ? color.gray : f_dc(pL.d), "PSP = แท่งจุดสุด " + str.tostring(psLen) + " แท่ง ปิดคนละสีกับ " + ssSym)
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
