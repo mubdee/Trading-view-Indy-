@@ -220,6 +220,10 @@ var float spmH = na
 var float spmL = na
 var float spkH = na
 var float spkL = na
+var int   smHt = na
+var int   smLt = na
+var int   spHt = na
+var int   spLt = na
 var bool  sdS  = false
 var bool  sdB  = false
 bool ssBear = false
@@ -227,6 +231,10 @@ bool ssBull = false
 if newDQ
     spmH := smH
     spmL := smL
+    spHt := smHt
+    spLt := smLt
+    smHt := time
+    smLt := time
     spkH := skH
     spkL := skL
     smH  := high
@@ -236,6 +244,8 @@ if newDQ
     sdS  := false
     sdB  := false
 else
+    smHt := high > smH ? time : smHt
+    smLt := low < smL ? time : smLt
     smH := math.max(smH, high)
     smL := math.min(smL, low)
     skH := na(skH) ? xH : math.max(skH, nz(xH, skH))
@@ -252,10 +262,12 @@ if ssOn and intra and not na(spmH) and not na(spkH) and not na(skH)
 var string lastSS = "—"
 if ssBear
     lastSS := "▼ Bear SSMT · Q" + str.tostring(cQD + 1)
-    label.new(bar_index, high, "SSMT ▼", style = label.style_label_down, color = color.new(cBe, 20), textcolor = color.white, size = size.tiny)
+    line.new(nz(spHt, time), spmH, time, spmH, xloc = xloc.bar_time, color = cBe, width = 1, style = line.style_solid)
+    label.new(int((nz(spHt, time) + time) / 2), spmH, "SSMT", xloc = xloc.bar_time, style = label.style_label_down, color = #00000000, textcolor = cBe, size = size.tiny)
 if ssBull
     lastSS := "▲ Bull SSMT · Q" + str.tostring(cQD + 1)
-    label.new(bar_index, low, "SSMT ▲", style = label.style_label_up, color = color.new(cBu, 20), textcolor = color.white, size = size.tiny)
+    line.new(nz(spLt, time), spmL, time, spmL, xloc = xloc.bar_time, color = cBu, width = 1, style = line.style_solid)
+    label.new(int((nz(spLt, time) + time) / 2), spmL, "SSMT", xloc = xloc.bar_time, style = label.style_label_up, color = #00000000, textcolor = cBu, size = size.tiny)
 
 // ═══════════════════════════ กล่อง QUARTER ═══════════════════════════
 f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
@@ -431,6 +443,7 @@ hlFlt = input.bool(true, "กรอง: ตาม Bias QT วัน + อยู�
 hlRR  = input.float(2.0, "TP สำรอง RR (ถ้า T50 วันไม่อยู่ฝั่งกำไร)", 0.5, 10, 0.5, group = G6)
 psOn  = input.bool(true, "PSP (เทียบสัญลักษณ์เดียวกับ SSMT)", group = G6)
 psLen = input.int(10, "PSP = จุดสุดของ N แท่ง", 3, 50, group = G6)
+enTf  = input.timeframe("5", "TF จุดเข้า (คงที่ทุก TF กราฟ)", group = G6)
 
 type HL
     int   d
@@ -498,66 +511,102 @@ f_key(int from, bool bu) =>
             k := i
     [v, k]
 
-float pvH = ta.pivothigh(high, hlLen, hlLen)
-float pvL = ta.pivotlow(low, hlLen, hlLen)
-var float wsH  = na
-var int   wsHi = na
-var float wsL  = na
-var int   wsLi = na
-if not na(pvH)
-    wsH  := pvH
-    wsHi := bar_index - hlLen
-if not na(pvL)
-    wsL  := pvL
-    wsLi := bar_index - hlLen
+// คำนวณบน TF จุดเข้าคงที่ (enTf) → เปลี่ยน TF กราฟแล้วราคาจุดเข้าไม่เปลี่ยน
+f_en() =>
+    float pH = ta.pivothigh(high, hlLen, hlLen)
+    float pL = ta.pivotlow(low, hlLen, hlLen)
+    var float wH = na
+    var int   wHi = na
+    var float wL = na
+    var int   wLi = na
+    if not na(pH)
+        wH  := pH
+        wHi := bar_index - hlLen
+    if not na(pL)
+        wL  := pL
+        wLi := bar_index - hlLen
+    var float bE = na
+    var float bS = na
+    var int   bT = na
+    var float eE = na
+    var float eS = na
+    var int   eT = na
+    if not na(wH) and close > wH
+        [kv, kk] = f_key(wHi, true)
+        wH := na
+        if kk > 0 and low[kk - 1] > kv
+            bE := low[kk - 1]
+            bS := kv
+            bT := time
+    if not na(wL) and close < wL
+        [kv, kk] = f_key(wLi, false)
+        wL := na
+        if kk > 0 and high[kk - 1] < kv
+            eE := high[kk - 1]
+            eS := kv
+            eT := time
+    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true)
+    float lw = ta.lowest(low, psLen)[1]
+    float hi = ta.highest(high, psLen)[1]
+    int   lwT = time[-ta.lowestbars(low, psLen)[1] + 1]
+    int   hiT = time[-ta.highestbars(high, psLen)[1] + 1]
+    var int   pd = 0
+    var float pE = na
+    var float pS = na
+    var float pP = na
+    var int   pT = na
+    var int   pX = na
+    bool kU = ssInv ? xc < xo : xc > xo
+    bool kD = ssInv ? xc > xo : xc < xo
+    bool dv = not na(xc) and ((close > open and kD) or (close < open and kU))
+    if dv and low < lw
+        pd := 1
+        pE := (low + math.min(open, close)) / 2
+        pS := low
+        pP := lw
+        pT := time
+        pX := lwT
+    else if dv and high > hi
+        pd := -1
+        pE := (high + math.max(open, close)) / 2
+        pS := high
+        pP := hi
+        pT := time
+        pX := hiT
+    [bE, bS, bT, eE, eS, eT, pd, pE, pS, pP, pT, pX]
+
+[ebE, ebS, ebT, eeE, eeS, eeT, epd, epE, epS, epP, epT, epX] = request.security(tk, enTf, f_en(), lookahead = barmerge.lookahead_on)
 var HL hlBu = HL.new()
 var HL hlBe = HL.new()
 f_hlUpd(hlBu)
 f_hlUpd(hlBe)
 bool hlNew = false
-if hlOn and intra and barstate.isconfirmed
-    if not na(wsH) and close > wsH
-        [kv, kk] = f_key(wsHi, true)
-        wsH := na
-        if kk > 0
-            float hq = low[kk - 1]
-            if hq > kv and f_okQ(1, hq)
-                f_hlSet(hlBu, 1, hq, kv)
-                hlNew := true
-    if not na(wsL) and close < wsL
-        [kv, kk] = f_key(wsLi, false)
-        wsL := na
-        if kk > 0
-            float hq = high[kk - 1]
-            if hq < kv and f_okQ(-1, hq)
-                f_hlSet(hlBe, -1, hq, kv)
-                hlNew := true
+if hlOn and intra
+    if not na(ebT) and ebT != nz(ebT[1]) and f_okQ(1, ebE)
+        f_hlSet(hlBu, 1, ebE, ebS)
+        hlNew := true
+    if not na(eeT) and eeT != nz(eeT[1]) and f_okQ(-1, eeE)
+        f_hlSet(hlBe, -1, eeE, eeS)
+        hlNew := true
 
-float lwN = ta.lowest(low, psLen)
-float hiN = ta.highest(high, psLen)
 var string lastPS = "—"
 var int    psD    = 0
 var HL psBuH = HL.new(nm = "PSP")
 var HL psBeH = HL.new(nm = "PSP")
 f_hlUpd(psBuH)
 f_hlUpd(psBeH)
-bool psBu = false
-bool psBe = false
-if psOn and intra and barstate.isconfirmed and not na(xC) and not na(xO)
-    bool kU = ssInv ? xC < xO : xC > xO
-    bool kD = ssInv ? xC > xO : xC < xO
-    bool dv = (close > open and kD) or (close < open and kU)
-    psBu := dv and low <= lwN
-    psBe := dv and high >= hiN and not psBu
-    if psBu or psBe
-        bool ok = f_okQ(psBu ? 1 : -1, close)
-        psD    := psBu ? 1 : -1
-        float pE = psBu ? (low + math.min(open, close)) / 2 : (high + math.max(open, close)) / 2
-        float pS = psBu ? low : high
-        lastPS := (psBu ? "▲ PSP " : "▼ PSP ") + str.format_time(time, "HH:mm", "Asia/Bangkok") + (ok ? " ✓QT" : " สวน QT")
-        if ok and pE != pS
-            f_hlSet(psBu ? psBuH : psBeH, psD, pE, pS)
-        label.new(bar_index, psBu ? low : high, "PSP", style = psBu ? label.style_label_up : label.style_label_down, color = color.new(psBu ? cBu : cBe, ok ? 0 : 60), textcolor = color.white, size = size.tiny)
+bool psNew = psOn and intra and not na(epT) and epT != nz(epT[1])
+bool psBu = psNew and epd > 0
+bool psBe = psNew and epd < 0
+if psNew
+    bool ok = f_okQ(epd, epE)
+    psD    := epd
+    lastPS := (psBu ? "▲ PSP " : "▼ PSP ") + str.format_time(epT, "HH:mm", "Asia/Bangkok") + (ok ? " ✓QT" : " สวน QT")
+    color pc = color.new(psBu ? cBu : cBe, ok ? 0 : 60)
+    line.new(epX, epP, epT, epP, xloc = xloc.bar_time, color = pc, width = 1, style = line.style_solid)
+    label.new(int((epX + epT) / 2), epP, "PSP", xloc = xloc.bar_time, style = psBu ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = pc, size = size.tiny)
+    if ok and epE != epS
+        f_hlSet(psBu ? psBuH : psBeH, epd, epE, epS)
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
