@@ -577,7 +577,7 @@ f_en() =>
         pX := hiT
     [bE, bS, bT, eE, eS, eT, pd, pE, pS, pP, pT, pX]
 
-[ebE, ebS, ebT, eeE, eeS, eeT, epd, epE, epS, epP, epT, epX] = request.security(tk, enTf, f_en(), lookahead = barmerge.lookahead_on)
+[ebE, ebS, ebT, eeE, eeS, eeT, epd, epE, epS, epP, epT, epX] = request.security(tk, enTf, f_en(), lookahead = barmerge.lookahead_off)
 var HL hlBu = HL.new()
 var HL hlBe = HL.new()
 f_hlUpd(hlBu)
@@ -586,9 +586,11 @@ bool hlNew = false
 if hlOn and intra
     if not na(ebT) and ebT != nz(ebT[1])
         f_hlSet(hlBu, 1, ebE, ebS, f_okQ(1, ebE))
+        hlBu.t0 := ebT
         hlNew := true
     if not na(eeT) and eeT != nz(eeT[1])
         f_hlSet(hlBe, -1, eeE, eeS, f_okQ(-1, eeE))
+        hlBe.t0 := eeT
         hlNew := true
 
 var string lastPS = "—"
