@@ -210,7 +210,7 @@ float dT75 = f_tg(dB, dTO, d75)
 float sT50 = s50
 
 // ═══════════════════════════ SSMT (Quarter วัน) ═══════════════════════════
-[xH, xL] = request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true)
+[xH, xL, xO, xC] = request.security(ssSym, timeframe.period, [high, low, open, close], ignore_invalid_symbol = true)
 bool newDQ = cQD != cQD[1] or cID != cID[1]
 var float smH  = na
 var float smL  = na
@@ -421,10 +421,139 @@ string crA = f_ca("W", c6d, c6s) + " · " + f_ca("D", c5d, c5s) + " · " + f_ca(
 string crI = f_ci("W", c6d, c6s, c6g, c6x, c6t) + f_ci("D", c5d, c5s, c5g, c5x, c5t) + f_ci("H4", c4d, c4s, c4g, c4x, c4t) + f_ci("H1", c3d, c3s, c3g, c3x, c3t) + f_ci("M30", c2d, c2s, c2g, c2x, c2t)
 int crD = c6s == 0 and c6d != 0 ? c6d : c5s == 0 and c5d != 0 ? c5d : c4s == 0 and c4d != 0 ? c4d : c3s == 0 and c3d != 0 ? c3d : c2s == 0 ? c2d : 0
 
-// ═══════════════════════════ DASHBOARD (7 แถว · มือถือ) ═══════════════════════════
+// ═══════════════════════════ จุดเข้า: HIDDEN LQ (Limit หลัง MSS) · PSP ═══════════════════════════
+// Hidden LQ: ราคาปิดทะลุ swing (MSS) → Key = จุดสุดต้นขา → ตั้ง Limit ที่ High/Low แท่งถัดจาก Key · SL = Key · TP = T50 วัน (หรือ RR)
+// PSP: แท่งที่เป็นจุดสุด N แท่ง ปิดคนละสีกับสัญลักษณ์ที่เทียบ (XAG) → เข้าราคาปิด · SL ปลายไส้
+G6 = "⑤+ จุดเข้า Hidden LQ · PSP (TF กราฟ)"
+hlOn  = input.bool(true, "Hidden LQ · Limit หลัง MSS", group = G6)
+hlLen = input.int(3, "Swing (แท่งซ้าย/ขวา)", 1, 10, group = G6)
+hlFlt = input.bool(true, "กรอง: ตาม Bias QT วัน + อยู่ฝั่งเข้า TO วัน", group = G6)
+hlRR  = input.float(2.0, "TP สำรอง RR (ถ้า T50 วันไม่อยู่ฝั่งกำไร)", 0.5, 10, 0.5, group = G6)
+psOn  = input.bool(true, "PSP (เทียบสัญลักษณ์เดียวกับ SSMT)", group = G6)
+psLen = input.int(10, "PSP = จุดสุดของ N แท่ง", 3, 50, group = G6)
+
+type HL
+    int   d
+    float e
+    float s
+    float t
+    int   t0
+    int   st = 0
+    line  le
+    line  ls
+    line  lt
+    label lb
+
+f_okQ(int d, float px) => not hlFlt or (d > 0 ? dB > 0 and px < dTO : dB < 0 and px > dTO)
+f_hlS(int st) => st == 0 ? "รอเข้า" : st == 1 ? "เข้าแล้ว" : st == 2 ? "TP ✓" : st == -1 ? "SL ✗" : "ถึง TP ก่อนเข้า"
+f_hlTx(HL h) => (h.d > 0 ? "HLQ BUY " : "HLQ SELL ") + f_m(h.e) + " · " + f_hlS(h.st)
+
+f_hlSet(HL h, int d, float e, float s) =>
+    float tg = (d > 0 ? d50 > e : d50 < e) ? d50 : e + d * hlRR * math.abs(e - s)
+    h.le.delete()
+    h.ls.delete()
+    h.lt.delete()
+    h.lb.delete()
+    h.d  := d
+    h.e  := e
+    h.s  := s
+    h.t  := tg
+    h.t0 := time
+    h.st := 0
+    color c = d > 0 ? cBu : cBe
+    h.le := line.new(time, e, time, e, xloc = xloc.bar_time, color = c, style = line.style_dashed)
+    h.ls := line.new(time, s, time, s, xloc = xloc.bar_time, color = color.gray, style = line.style_dotted)
+    h.lt := line.new(time, tg, time, tg, xloc = xloc.bar_time, color = color.new(c, 40), style = line.style_dotted)
+    h.lb := label.new(time, e, f_hlTx(h), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = c, size = size.tiny)
+
+f_hlUpd(HL h) =>
+    if not na(h.e) and h.st >= 0 and h.st < 2
+        bool hitE = h.d > 0 ? low <= h.e : high >= h.e
+        bool hitS = h.d > 0 ? low <= h.s : high >= h.s
+        bool hitT = h.d > 0 ? high >= h.t : low <= h.t
+        if h.st == 0
+            if hitE
+                h.st := hitS ? -1 : 1
+            else if hitT
+                h.st := -2
+        else if hitS
+            h.st := -1
+        else if hitT
+            h.st := 2
+        h.le.set_x2(time)
+        h.ls.set_x2(time)
+        h.lt.set_x2(time)
+        h.lb.set_xy(time, h.e)
+        h.lb.set_text(f_hlTx(h))
+
+f_key(int from, bool bu) =>
+    int n = math.max(math.min(bar_index - from, 150), 1)
+    float v = bu ? low : high
+    int k = 0
+    for i = 1 to n
+        float x = bu ? low[i] : high[i]
+        if bu ? x < v : x > v
+            v := x
+            k := i
+    [v, k]
+
+float pvH = ta.pivothigh(high, hlLen, hlLen)
+float pvL = ta.pivotlow(low, hlLen, hlLen)
+var float wsH  = na
+var int   wsHi = na
+var float wsL  = na
+var int   wsLi = na
+if not na(pvH)
+    wsH  := pvH
+    wsHi := bar_index - hlLen
+if not na(pvL)
+    wsL  := pvL
+    wsLi := bar_index - hlLen
+var HL hlBu = HL.new()
+var HL hlBe = HL.new()
+f_hlUpd(hlBu)
+f_hlUpd(hlBe)
+bool hlNew = false
+if hlOn and intra and barstate.isconfirmed
+    if not na(wsH) and close > wsH
+        [kv, kk] = f_key(wsHi, true)
+        wsH := na
+        if kk > 0
+            float hq = low[kk - 1]
+            if hq > kv and f_okQ(1, hq)
+                f_hlSet(hlBu, 1, hq, kv)
+                hlNew := true
+    if not na(wsL) and close < wsL
+        [kv, kk] = f_key(wsLi, false)
+        wsL := na
+        if kk > 0
+            float hq = high[kk - 1]
+            if hq < kv and f_okQ(-1, hq)
+                f_hlSet(hlBe, -1, hq, kv)
+                hlNew := true
+
+float lwN = ta.lowest(low, psLen)
+float hiN = ta.highest(high, psLen)
+var string lastPS = "—"
+var int    psD    = 0
+bool psBu = false
+bool psBe = false
+if psOn and intra and barstate.isconfirmed and not na(xC) and not na(xO)
+    bool kU = ssInv ? xC < xO : xC > xO
+    bool kD = ssInv ? xC > xO : xC < xO
+    bool dv = (close > open and kD) or (close < open and kU)
+    psBu := dv and low <= lwN
+    psBe := dv and high >= hiN and not psBu
+    if psBu or psBe
+        bool ok = f_okQ(psBu ? 1 : -1, close)
+        psD    := psBu ? 1 : -1
+        lastPS := (psBu ? "▲ PSP " : "▼ PSP ") + str.format_time(time, "HH:mm", "Asia/Bangkok") + " · เข้า " + f_m(close) + " · SL " + f_m(psBu ? low : high) + (ok ? " ✓QT" : " สวน QT")
+        label.new(bar_index, psBu ? low : high, "PSP", style = psBu ? label.style_label_up : label.style_label_down, color = color.new(psBu ? cBu : cBe, ok ? 0 : 60), textcolor = color.white, size = size.tiny)
+
+// ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 7, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 9, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_k(int r, string k, string v, color c, string tip) =>
     td.cell(0, r, k, text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, r, v, text_color = c, text_size = tsz, text_halign = text.align_right, tooltip = tip)
@@ -451,8 +580,14 @@ if showDash and barstate.islast
     f_qr(4, "วัน", 2, cQD, dB, dT, dTO, dH, dL, d50, dWJ, dWB, dPH, dPL, dDN)
     f_qr(5, "6 ชม.", 3, cQS, sB, sT, sTO, sH, sL, s50, sWJ, sWB, sPH, sPL, sDN)
     f_qr(6, "90 น.", 4, cQU, uB, uT, uTO, uH, uL, u50, uWJ, uWB, uPH, uPL, uDN)
+    HL hL = na(hlBe.t0) or (not na(hlBu.t0) and hlBu.t0 > hlBe.t0) ? hlBu : hlBe
+    string hlV = not hlOn ? "ปิด" : na(hL.e) ? "ยังไม่มี setup" : (hL.d > 0 ? "▲ BUY LIMIT " : "▼ SELL LIMIT ") + f_m(hL.e) + " · SL " + f_m(hL.s) + " · TP " + f_m(hL.t) + " · " + f_hlS(hL.st)
+    f_k(7, "Hidden LQ", hlV, na(hL.e) or hL.st < 0 ? color.gray : f_dc(hL.d), "MSS → Limit ที่ hidden liQ (แท่งถัดจาก Key) · SL = Key · TP = T50 วัน หรือ RR " + str.tostring(hlRR) + (hlFlt ? "\nกรอง: Bias QT วัน + ฝั่งเข้า TO วัน" : ""))
+    f_k(8, "PSP", psOn ? lastPS : "ปิด", f_dc(psD), "PSP = แท่งจุดสุด " + str.tostring(psLen) + " แท่ง ปิดคนละสีกับ " + ssSym)
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
+alertcondition(hlNew, "Hidden LQ ใหม่", "QT FRACTAL: ตั้ง Limit Hidden LQ ใหม่")
+alertcondition(psBu or psBe, "PSP", "QT FRACTAL: PSP")
 alertcondition(ssBear or ssBull, "QT SSMT", "QT FRACTAL: SSMT ระหว่าง Quarter วัน")
 alertcondition(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่", "QT FRACTAL: CRT ใหม่ (M30–W)")
 
