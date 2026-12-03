@@ -232,10 +232,10 @@ f_ctx(int L) =>
 
 string tk = syminfo.tickerid
 lkh = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on
-[wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 3000)
-[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 3000)
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh, calc_bars_count = 5000)
-[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh, calc_bars_count = 5000)
+[wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 2000)
+[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 2000)
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh, calc_bars_count = 3000)
+[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh, calc_bars_count = 3000)
 
 // Quarter ปัจจุบัน (ตามเวลาแท่งบนกราฟ)
 [cQW, cIW] = f_q(1)
@@ -253,7 +253,7 @@ float dT75 = f_tg(dB, dTO, d75)
 // ═══════════════════════════ SSMT (Quarter วัน) ═══════════════════════════
 // เทียบ High/Low ของ Quarter วันก่อนหน้า: ทองทำ HH แต่ XAG ไม่ทำ (หรือกลับกัน) = Bear SSMT · LL แบบเดียวกัน = Bull SSMT
 // ตัดสินตลอดทั้ง Quarter: ถ้าอีกตัวทะลุตามทีหลัง → ยกเลิก (ลบเส้น) · จบ Quarter ยังไม่ถูกยกเลิก = ยืนยัน ✓
-[xH, xL] = request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true)
+[xH, xL] = request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true, calc_bars_count = 2000)
 bool newDQ = cQD != cQD[1] or cID != cID[1]
 var float smH  = na
 var float smL  = na
@@ -476,11 +476,11 @@ f_cs(bool bu, bool be, float h1, float l1, float h2, float l2, int t) =>
             st := 1
     [d, st, tg, sl, tt]
 
-[k2u, k2e, k2h, k2l, k2H, k2L, k2t] = request.security(tk, "30",  f_crt(), lookahead = barmerge.lookahead_on)
-[k3u, k3e, k3h, k3l, k3H, k3L, k3t] = request.security(tk, "60",  f_crt(), lookahead = barmerge.lookahead_on)
-[k4u, k4e, k4h, k4l, k4H, k4L, k4t] = request.security(tk, "240", f_crt(), lookahead = barmerge.lookahead_on)
-[k5u, k5e, k5h, k5l, k5H, k5L, k5t] = request.security(tk, "D",   f_crt(), lookahead = barmerge.lookahead_on)
-[k6u, k6e, k6h, k6l, k6H, k6L, k6t] = request.security(tk, "W",   f_crt(), lookahead = barmerge.lookahead_on)
+[k2u, k2e, k2h, k2l, k2H, k2L, k2t] = request.security(tk, "30",  f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
+[k3u, k3e, k3h, k3l, k3H, k3L, k3t] = request.security(tk, "60",  f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
+[k4u, k4e, k4h, k4l, k4H, k4L, k4t] = request.security(tk, "240", f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
+[k5u, k5e, k5h, k5l, k5H, k5L, k5t] = request.security(tk, "D",   f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
+[k6u, k6e, k6h, k6l, k6H, k6L, k6t] = request.security(tk, "W",   f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
 [c2d, c2s, c2g, c2x, c2t] = f_cs(k2u, k2e, k2h, k2l, k2H, k2L, k2t)
 [c3d, c3s, c3g, c3x, c3t] = f_cs(k3u, k3e, k3h, k3l, k3H, k3L, k3t)
 [c4d, c4s, c4g, c4x, c4t] = f_cs(k4u, k4e, k4h, k4l, k4H, k4L, k4t)
@@ -512,7 +512,7 @@ psLen = input.int(10, "PSP = จุดสุดใหม่ของ N แท่
 psMrg = input.float(0.15, "รวมเส้นถ้าห่างไม่เกิน (x ATR)", 0, 2, 0.05, group = G6)
 
 f_ev() =>
-    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true)
+    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 800)
     float lw = ta.lowest(low, psLen)[1]
     float hi = ta.highest(high, psLen)[1]
     int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
@@ -549,7 +549,7 @@ f_at(int t, int dur, float p, bool lo) =>
     int r = t
     int hit = na
     float tk2 = syminfo.mintick * 2
-    for i = 0 to 499
+    for i = 0 to 299
         if na(time[i])
             break
         if time[i] <= t
@@ -577,12 +577,12 @@ f_tf(int i, string tf) =>
     int px0 = psX2.get(i)
     int dur = int(timeframe.in_seconds(tf) * 1000)
     if timeframe.in_seconds() > timeframe.in_seconds(tf)
-        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev())
+        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev(), calc_bars_count = 800)
         if a5.size() > 0
             for j = 0 to a5.size() - 1
                 f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), dur)
     else
-        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off)
+        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 800)
         f_put(i, b1, b2, b3, b4, b5, dur)
     psX2.get(i) != px0
 
