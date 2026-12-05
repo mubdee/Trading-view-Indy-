@@ -469,58 +469,49 @@ if showDB
 // ═══════════════════════════ เส้น TRUE OPEN / กรอบ / SL / เป้า ═══════════════════════════
 int xb = int(chS * 1000 * 40)
 int xe = int(chS * 1000 * 19)   // ป้ายเส้นอยู่ขวาของกล่อง OB (ค่าเริ่ม 15 แท่ง)
-float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.014   // ~1 บรรทัดตัวอักษร (tiny)
-var array<float> lvY = array.new<float>()
-var array<int>   lvK = array.new<int>()
+float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.018   // ~1 บรรทัดตัวอักษร (tiny)
+var array<float>  lvY = array.new<float>()
+var array<label>  lvB = array.new<label>()
+var array<string> lvN = array.new<string>()
 f_nl(string st) => line.new(time, close, time, close, xloc = xloc.bar_time, style = st)
 f_nb() => label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, size = size.tiny)
-var line  lW  = f_nl(line.style_solid)
-var line  lD  = f_nl(line.style_dashed)
-var line  lX  = f_nl(line.style_dashed)
-var line  lS  = f_nl(line.style_dotted)
-var line  lU  = f_nl(line.style_dotted)
-var line  lAH = f_nl(line.style_dashed)
-var line  lAL = f_nl(line.style_dashed)
-var line  lSL = f_nl(line.style_dotted)
-var line  l25 = f_nl(line.style_dotted)
-var line  l50 = f_nl(line.style_solid)
-var line  l75 = f_nl(line.style_dotted)
-var line  lS5 = f_nl(line.style_dotted)
-var label bW  = f_nb()
-var label bD  = f_nb()
-var label bX  = f_nb()
-var label bS  = f_nb()
-var label bU  = f_nb()
-var label bAH = f_nb()
-var label bAL = f_nb()
-var label bSL = f_nb()
-var label b25 = f_nb()
-var label b50 = f_nb()
-var label b75 = f_nb()
-var label bS5 = f_nb()
+// เวลาแท่งแรกของ Quarter qq ในรอบล่าสุด (บนกราฟ) → จุดเริ่มเส้นตรงกับแท่งที่เกิดจริง
+f_t0(int q, int cid, int qq) =>
+    var int t = na
+    if q == qq and (q != q[1] or cid != cid[1])
+        t := time
+    t
+int tW1 = f_t0(cQW, cIW, 1)
+int tD0 = f_t0(cQD, cID, 0)
+int tD1 = f_t0(cQD, cID, 1)
+int tD2 = f_t0(cQD, cID, 2)
+int tS1 = f_t0(cQS, cIS, 1)
+int tU1 = f_t0(cQU, cIU, 1)
 
-// ป้ายที่ราคาใกล้กัน → เลื่อนไปขวาทีละคอลัมน์ ไม่ให้ตัวหนังสือทับกัน
-f_lv(line l, label b, bool on, float y, string t, color c) =>
+// เส้นเริ่มที่แท่งจริง (x1) · ป้ายที่ราคาใกล้กันรวมเป็นป้ายเดียว เช่น "TDO · Q1 L 3754.34"
+f_lv(line l, label b, bool on, float y, string t, color c, int x1) =>
     if on and not na(y)
-        int k = 0
-        bool hit = true
-        while hit and k < 6
-            hit := false
-            if lvY.size() > 0
-                for i = 0 to lvY.size() - 1
-                    if math.abs(lvY.get(i) - y) < lvTol and lvK.get(i) == k
-                        hit := true
-            if hit
-                k += 1
-        lvY.push(y)
-        lvK.push(k)
-        int xo = time + xe + k * int(chS * 1000 * 11)
-        l.set_xy1(time - xb, y)
+        int xo = time + xe
+        l.set_xy1(na(x1) or x1 > time ? time - xb : x1, y)
         l.set_xy2(xo, y)
         l.set_color(c)
-        b.set_xy(xo, y)
-        b.set_text(t + " " + str.tostring(y, format.mintick))
-        b.set_textcolor(c)
+        int hit = -1
+        if lvY.size() > 0
+            for i = 0 to lvY.size() - 1
+                if math.abs(lvY.get(i) - y) < lvTol
+                    hit := i
+                    break
+        if hit >= 0
+            lvN.set(hit, lvN.get(hit) + " · " + t)
+            lvB.get(hit).set_text(lvN.get(hit) + " " + str.tostring(lvY.get(hit), format.mintick))
+            b.set_text("")
+        else
+            lvY.push(y)
+            lvB.push(b)
+            lvN.push(t)
+            b.set_xy(xo, y)
+            b.set_text(t + " " + str.tostring(y, format.mintick))
+            b.set_textcolor(c)
     else
         l.set_color(#00000000)
         b.set_text("")
@@ -529,20 +520,22 @@ if barstate.islast
     color tc = dB > 0 ? cBu : cBe
     color sc = sB > 0 ? cBu : cBe
     bool  dAct = dB != 0 and dRS == 0
+    int   tTO = dMD == 2 and not xTOq2 ? tD2 : tD1
     lvY.clear()
-    lvK.clear()
-    f_lv(lW, bW, showTO and cQW >= 1, wO2, "TWO", cTO)
-    f_lv(lD, bD, showTO and intra and cQD >= 1, dO2, "TDO", cTO)
-    f_lv(lX, bX, showTO and intra and dMD == 2 and cQD >= 2 and not xTOq2, dTO, "TO XAMD", color.new(cTO, 20))
-    f_lv(lS, bS, showTO and chS <= 900 and cQS >= 1, sO2, "TSO", color.new(cTO, 30))
-    f_lv(lU, bU, showTO and chS <= 300 and cQU >= 1, uO2, "TO µ", color.new(cTO, 50))
-    f_lv(lAH, bAH, showQ1 and intra and dMD > 0, dH, (dMD == 2 ? "Q2" : "Q1") + " H", cQ1)
-    f_lv(lAL, bAL, showQ1 and intra and dMD > 0, dL, (dMD == 2 ? "Q2" : "Q1") + " L", cQ1)
-    f_lv(lSL, bSL, showSL and intra and dAct, dSL, "SL วัน", color.new(tc, 30))
-    f_lv(l25, b25, showTg and intra and dAct, dT25, "T25", color.new(tc, 40))
-    f_lv(l50, b50, showTg and intra and dAct, d50, "T50 วัน", tc)
-    f_lv(l75, b75, showTg and intra and dAct, dT75, "T75", color.new(tc, 40))
-    f_lv(lS5, bS5, showTgS and chS <= 900 and sB != 0 and sRS == 0, s50, "T50 S", color.new(sc, 50))
+    lvB.clear()
+    lvN.clear()
+    f_lv(lD, bD, showTO and intra and cQD >= 1, dO2, "TDO", cTO, tD1)
+    f_lv(lX, bX, showTO and intra and dMD == 2 and cQD >= 2 and not xTOq2, dTO, "TO XAMD", color.new(cTO, 20), tD2)
+    f_lv(lSL, bSL, showSL and intra and dAct, dSL, "SL วัน", color.new(tc, 30), tTO)
+    f_lv(l50, b50, showTg and intra and dAct, d50, "T50 วัน", tc, tTO)
+    f_lv(l25, b25, showTg and intra and dAct, dT25, "T25", color.new(tc, 40), tTO)
+    f_lv(l75, b75, showTg and intra and dAct, dT75, "T75", color.new(tc, 40), tTO)
+    f_lv(lAH, bAH, showQ1 and intra and dMD > 0, dH, (dMD == 2 ? "Q2" : "Q1") + " H", cQ1, dMD == 2 ? tD1 : tD0)
+    f_lv(lAL, bAL, showQ1 and intra and dMD > 0, dL, (dMD == 2 ? "Q2" : "Q1") + " L", cQ1, dMD == 2 ? tD1 : tD0)
+    f_lv(lW, bW, showTO and cQW >= 1, wO2, "TWO", cTO, tW1)
+    f_lv(lS, bS, showTO and chS <= 900 and cQS >= 1, sO2, "TSO", color.new(cTO, 30), tS1)
+    f_lv(lU, bU, showTO and chS <= 300 and cQU >= 1, uO2, "TO µ", color.new(cTO, 50), tU1)
+    f_lv(lS5, bS5, showTgS and chS <= 900 and sB != 0 and sRS == 0, s50, "T50 S", color.new(sc, 50), tS1)
 
 // ═══════════════════════════ CRT (Candle Range Theory) ═══════════════════════════
 // แท่ง 1 = ช่วง (H/L) · แท่ง 2 กวาด Low แท่ง 1 แล้วปิดกลับเข้าช่วง = CRT ▲ (เป้า High แท่ง 1)
@@ -741,14 +734,17 @@ msSup = input.color(#00897b, "Support (V · RBS)", inline = "mc", group = G7)
 f_msE() =>
     float pa = ta.pivothigh(math.max(open, close), msLen, msLen)
     float pv = ta.pivotlow(math.min(open, close), msLen, msLen)
-    [pa[1], time[msLen + 1], pv[1], close[1], high[1], low[1], time[1]]
+    int j = msLen + 1
+    [pa[1], time[j], time_close[j], close[j] >= open[j], pv[1], close[1], high[1], low[1], time[1]]
 string msTfx = timeframe.in_seconds(msTf) < chS ? timeframe.period : msTf
 int    msS   = timeframe.in_seconds(msTfx)
 string msNm  = msS >= 86400 ? "D" : msS >= 3600 ? "H" + str.tostring(msS / 3600) : "M" + str.tostring(msS / 60)
-[mA, mT, mV, mC, mH, mL, mBt] = if msOn
+[mA, mT, mTc, mBull, mV, mC, mH, mL, mBt] = if msOn
     request.security(tk, msTfx, f_msE(), lookahead = barmerge.lookahead_on, calc_bars_count = 800)
 else
-    [float(na), int(na), float(na), float(na), float(na), float(na), int(na)]
+    [float(na), int(na), int(na), false, float(na), float(na), float(na), float(na), int(na)]
+// เวลาแท่งบนกราฟที่เป็นจุดของระดับ: ราคาปิด = แท่งสุดท้ายของแท่ง TF นั้น · ราคาเปิด = แท่งแรก
+int msXc = na(mTc) ? mT : mTc - chS * 1000
 // k: 1 = A · -1 = V · 2 = SBR · -2 = RBS (บวก = Resistance · ลบ = Support)
 var array<float> mlP = array.new<float>()
 var array<int>   mlK = array.new<int>()
@@ -778,12 +774,12 @@ if msOn and not na(mBt) and mBt != nz(mBt[1])
     if not na(mA)
         mlP.push(mA)
         mlK.push(1)
-        mlT.push(mT)
+        mlT.push(mBull ? msXc : mT)
         mlF.push(true)
     if not na(mV)
         mlP.push(mV)
         mlK.push(-1)
-        mlT.push(mT)
+        mlT.push(mBull ? mT : msXc)
         mlF.push(true)
     while mlP.size() > 80
         mlP.shift()
@@ -829,7 +825,16 @@ if barstate.islast
                 color c = k > 0 ? msRes : msSup
                 string tx = (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : "RBS") + " " + msNm
                 msLn.push(line.new(mlT.get(i), p, xr, p, xloc = xloc.bar_time, color = color.new(c, mlF.get(i) ? 20 : 50), width = 1, style = mlF.get(i) ? line.style_solid : line.style_dashed))
-                msLb.push(label.new(xr, p, tx, xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = c, size = size.tiny))
+                int hit = -1
+                if msLb.size() > 0
+                    for j = 0 to msLb.size() - 1
+                        if math.abs(msLb.get(j).get_y() - p) < lvTol
+                            hit := j
+                            break
+                if hit >= 0
+                    msLb.get(hit).set_text(msLb.get(hit).get_text() + " · " + tx)
+                else
+                    msLb.push(label.new(xr, p, tx, xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = c, size = size.tiny))
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
