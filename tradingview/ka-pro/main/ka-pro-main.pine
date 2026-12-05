@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════
-// KEY ALCHEMIST PRO v9.2 · HTF Liquidity Sweep (Turtle Soup) → CISD / MSS → OTE × Key Level × MSNR (Pine Script v6)
+// KEY ALCHEMIST PRO v9.13 (ไฟล์สำรองสำหรับแก้ · ทดลองก่อนย้ายเข้า MAIN) · HTF Liquidity Sweep (Turtle Soup) → CISD / MSS → OTE × Key Level × MSNR (Pine Script v6)
 // อ้างอิง: Key Alchemist (amirxau77) · MSNR (SL 10 PIPS) · เลเวลจาก MSNR × SMC ตัวเดิม
 // v2 (2026-11-24):
 //   · Bias TF ใหญ่ (M5: H1 = TS · H4 = Bias) → เทรดเฉพาะทิศ Bias (ลดไม้สวนเทรนด์ที่โดน SL)
@@ -35,14 +35,66 @@
 //   · ไม่เปิดไม้สวนทางกับไม้ที่ค้างอยู่ · ไม่ตั้ง Limit ซ้ำราคาเดิม · Bias ต้องนิ่งก่อนเทรด · Bias เปลี่ยน → ยกเลิก Limit ที่สวน
 // v9.1: เร็วขึ้น (ลดแท่งที่คำนวณ · ลด MTF ย้อนหลัง · ลูปสั้นลง)
 // v9.2: ตาราง "แผนตั้งไม้" บอกชัดว่าตั้ง Limit ตรงไหน (Entry · SL · TP) · ✅ ตั้งเลย · ⏳ รอเงื่อนไข · ✗ ห้ามเทรด + เหตุผล
+// v9.3 DEV (2026-11-25): เลือกช่วงวิเคราะห์ได้ "จากแท่งไหน → ถึงแท่งไหน"
+//   · 3 โหมด: ย้อนหลัง N แท่งล่าสุด (แบบเดิม) · เลือกวันเวลา จาก → ถึง · นับแท่งย้อนหลัง จาก → ถึง
+//   · หา Setup เฉพาะในช่วง · จบช่วง → หยุดหาไม้ ยกเลิก Limit ที่ยังไม่โดน (เลือกได้) ไม้ที่เข้าแล้วปล่อยจนปิด
+//   · แรเงาช่วงบนกราฟ · Dashboard บอกช่วง + จำนวนแท่ง · MSNR อุ่นเครื่อง 300 แท่งก่อนเริ่มช่วง
+//   · MTF: TF ที่ไม่มีข้อมูลย้อนไปถึง (เช่น M1 ของวันเก่า) ไม่นับ → ช่วงเก่าไม่โดนตัดทิ้งเพราะข้อมูลขาด
+// v9.4 DEV (2026-11-25):
+//   · Bias ใช้โครงสร้างเดียวกับตาราง MTF (H4 + H1) เป็นค่าเริ่มต้น → ไม่ขัดกันอีก (เดิม Bias H4▲ แต่ตาราง H4▼)
+//   · Dashboard แถว "ข้ามเพราะ": นับว่า Setup ถูกข้าม/หมดเวลาเพราะอะไร (3 อันดับแรก) · เหตุผลทั้งหมดใน tooltip
+// v9.5 DEV (2026-11-25):
+//   · ไม้เงา: Setup ที่ถูกข้ามจำลองเข้าไม้จริง (Entry/SL/TP เดิม) → Dashboard บอกว่าแต่ละ filter ตัดไม้ที่ได้/เสียกี่ R · กล่องจางบนกราฟ (เปิด/ปิดได้)
+//   · Reversal: TS / KR / RE สวน Bias ได้ ถ้า M15 + M5 กลับทิศ (CHoCH) ไปทางเดียวกับไม้แล้ว (ค่าเริ่มต้นปิด · ดูผลไม้เงา "สวน Bias" ก่อนเปิด)
+// v9.6 DEV (2026-11-25): แม่นขึ้น (อ้างอิง ICT Turtle Soup / CISD / SMT)
+//   · SMT ทอง × เงิน (XAGUSD): ทองกวาด High แต่เงินไม่ทำ High ใหม่ (หรือกลับกันที่ Low) = +1 คะแนน TS (บังคับได้)
+//   · แท่งกวาดต้องปฏิเสธชัด: ราคาปิดกลับ ≥ X% ของความยาวแท่ง (กวาดอ่อน = ไม่นับ TS)
+//   · Entry: เพิ่ม FVG ของขา displacement (CE ของ FVG แรกหลังจุด TS) เป็นเลเวลซ้อนใน OTE
+// v9.7 DEV (2026-11-25): เสถียร
+//   · ไม่เลื่อน SL กันทุน (BE) เป็นค่าเริ่มต้น → ถือถึง SL / TP2
+//   · โครงสร้าง MTF (ตาราง · Bias · filter · Reversal) ใช้เฉพาะแท่ง TF ใหญ่ที่ปิดแล้ว → ไม่เปลี่ยนกลางแท่ง ไม่ repaint ตอน realtime
+// v9.8 DEV (2026-11-25): ครบตาม ICT guide
+//   · KEY: Equal Highs / Lows (EQH / EQL) ที่ยังไม่ถูกกวาด · Opening Range London (02:00-02:30) + NY AM (09:30-10:00)
+//   · Entry: Order Block แบบ ICT (แท่งสวนทางสุดท้ายก่อน displacement) + Breaker (OB ฝั่งตรงข้ามที่ถูกทะลุหลังกวาด liQ)
+//   · เวลา: NY AM killzone 07:00-10:00 · London Close 11:00-12:00 · Macro 09:50-10:10 / 10:50-11:10 · เส้น NY Open 09:30
+//   · SMT เทียบ DXY ได้ (กลับทิศ): ทองกวาด High แต่ DXY ไม่ทำ Low ใหม่ = SMT ▼ · เลือก เงิน / DXY / อย่างใดอย่างหนึ่ง / ทั้งคู่
+// v9.9 DEV (2026-11-25):
+//   · KEY: swing M15 + M30 (ไส้ที่ยังไม่ถูกกวาด · Ts m15 / m30) เพิ่มจาก H1 / H4
+//   · Reversal แบบใหม่ (ค่าเริ่มต้น): สวน Bias ได้ถ้า M5 MSS กลับทิศแล้ว + KEY ที่ถูกกวาดซ้อนกัน ≥ 2 อย่าง (เช่น EQL·LOR·M15) · ไม้ REV ไม่ถูกยกเลิกตอน Bias สวน
+//   · KR เข้าที่ QM key (MSNR) ได้ (ค่าเริ่มต้น: QM ถ้ามี ไม่งั้น CE 0.5)
+// v9.10 DEV (2026-11-25): Quarterly Theory (AMDX · Daye)
+//   · แบ่งวัน 4 Quarter (NY): Q1 Asia 18-00 (A) · Q2 London 00-06 (M) · Q3 NY AM 06-12 (D) · Q4 NY PM 12-18 (X) · แต่ละช่วงแบ่ง 90 นาที × 4
+//   · True Open = open ของ Q2 (วัน = 00:00 NY · 90 นาที = ต้น Q2 ของเซสชัน) · Q1 ของเซสชันกวาดแล้ว = Manipulation → หาไม้ฝั่งตรงข้าม (Buy ใต้ True Open / Sell เหนือ)
+//   · AMDX ให้คะแนน +1 หรือบังคับ · ไม่เปิดไม้ใหม่ช่วง Q1 ของวัน (Accumulation) · High/Low Q1 ของเซสชันเป็น KEY
+//   · ไม้ REV (สวน Bias) ไม่ต้องผ่าน filter MTF 3/5 (เช็ก M5 MSS แล้ว) · Dashboard Next BUY/SELL นับ Reversal
+// v9.11 DEV (2026-11-25): เสถียร (ผลย้อนหลังไม่เปลี่ยนเมื่อมีแท่งใหม่ / โหลดกราฟใหม่)
+//   · ช่วงวิเคราะห์ค่าเริ่มต้น = ย้อนหลัง N วัน เริ่มเที่ยงคืน NY (เดิมนับแท่ง → จุดเริ่มเลื่อนทุกแท่ง → ไม้ย้อนหลังเปลี่ยนเวลาโหลดใหม่)
+//   · ข้อมูล MTF ย้อนหลังพอทั้งช่วง: M5 2500 · M15 1000 แท่ง (เดิม M5 800 = ไม่ถึง 3 วัน → ไม้วันเก่าเปลี่ยนตามข้อมูลที่หายไป)
+//   · filter MTF ไม่นับ M1 เป็นค่าเริ่มต้น (M1 สลับไปมาบ่อย + ข้อมูลย้อนหลังแค่ ~13 ชม.) → ตัดสินจาก H4 · H1 · M15 · M5
+//   · KR: ราคา Entry ล็อกตอนเกิด Model (ไม่กระโดดตามราคา)
+// v9.12 DEV (2026-11-25): แถบ Quarter ใต้กราฟแบบ Daye (แถวบน 90 นาที · แถวล่าง Quarter ของวัน · กรอบเข้ม = ช่วงปัจจุบัน)
+// v9.13 DEV (2026-11-25): BOS / CHoCH ต้องทะลุด้วยเนื้อเทียน: แท่งที่ปิดทะลุต้องเป็นแท่งทิศเดียวกัน + เนื้อเทียน ≥ 50% ของแท่ง (ไส้ทะลุ / แท่งไส้ยาวปิดเฉียด ไม่นับ) · เส้น BOS / CHoCH บางลง
 // ไม่ repaint: ข้อมูล HTF ใช้เฉพาะแท่งที่ปิดแล้ว · สัญญาณ TF ชาร์ตยืนยันตอนแท่งปิด
 // ════════════════════════════════════════════════════════════════
 //@version=6
-indicator("Key Alchemist PRO · TS × CISD × MSNR", shorttitle="KA PRO", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500, max_bars_back=1000, calc_bars_count=2500)
+indicator("Key Alchemist PRO · TS × CISD × MSNR × AMDX", shorttitle="KA PRO", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500, max_bars_back=1000, calc_bars_count=2500)
 
 // ───────── Inputs ─────────
-string GP = "ความเร็ว"
-int    calcN = input.int(1200, "หา Setup ย้อนหลัง (แท่ง)", minval=300, maxval=2500, step=100, group=GP, display=display.none, tooltip="M5: 1200 แท่ง ≈ 4 วัน · ถ้าขึ้น error 'takes too long' ให้ลดลง\nKEY ของ TF ใหญ่เก็บย้อนหลังได้ไกลกว่านี้ (2500 แท่ง) แม้ไม่เห็นบนจอ")
+string GP = "ช่วงวิเคราะห์ (จากแท่งไหน → ถึงแท่งไหน) · ความเร็ว"
+string R_N = "ย้อนหลัง N แท่งล่าสุด"
+string R_D = "ย้อนหลัง N วัน (เริ่มเที่ยงคืน NY · เสถียร)"
+string R_T = "เลือกวันเวลา (จาก → ถึง)"
+string R_B = "นับแท่งย้อนหลัง (จาก → ถึง)"
+string rngMode = input.string(R_D, "วิเคราะห์ช่วง", options=[R_D, R_N, R_T, R_B], group=GP, tooltip="ย้อนหลัง N วัน = เริ่มที่เที่ยงคืน NY ของ N วันก่อน (แนะนำ · จุดเริ่มไม่เลื่อนทุกแท่ง → ผลย้อนหลังไม่เปลี่ยนเวลาโหลดใหม่)\nย้อนหลัง N แท่ง = แบบเดิม (ถึงแท่งล่าสุด)\nเลือกวันเวลา = กำหนด จาก / ถึง (เวลาตาม timezone ของกราฟ)\nนับแท่ง = จากแท่งที่ X ถึงแท่งที่ Y นับย้อนจากแท่งล่าสุด (0 = แท่งล่าสุด)\nกราฟโหลดได้ 2500 แท่ง (M5 ≈ 8 วัน) · เลือกเก่ากว่านั้นไม่ได้")
+int    nDays = input.int(3, "N วัน (โหมดย้อนหลัง N วัน)", minval=1, maxval=7, group=GP, display=display.none, tooltip="M5: กราฟโหลดได้ ~8 วัน · ใช้ไม่เกิน 6 วันเพื่อให้มีข้อมูลอุ่นเครื่อง")
+int    calcN = input.int(1200, "N แท่ง (โหมดย้อนหลัง N แท่ง)", minval=300, maxval=2500, step=100, group=GP, display=display.none, tooltip="M5: 1200 แท่ง ≈ 4 วัน · ถ้าขึ้น error 'takes too long' ให้ลดลง\nKEY ของ TF ใหญ่เก็บย้อนหลังได้ไกลกว่านี้ (2500 แท่ง) แม้ไม่เห็นบนจอ")
+int    tFrom = input.time(timestamp("24 Nov 2026 07:00 +0700"), "จาก (วันเวลา)", group=GP, display=display.none)
+int    tTo   = input.time(timestamp("25 Nov 2026 23:55 +0700"), "ถึง (วันเวลา)", group=GP, display=display.none)
+bool   toNow = input.bool(false, "ถึง = แท่งล่าสุด (ไม่ใช้เวลา 'ถึง')", group=GP, display=display.none)
+int    bFrom = input.int(1200, "จากแท่งที่ (นับย้อนจากแท่งล่าสุด)", minval=1, maxval=2500, group=GP, display=display.none)
+int    bTo   = input.int(0, "ถึงแท่งที่ (0 = แท่งล่าสุด)", minval=0, maxval=2500, group=GP, display=display.none)
+bool   cxlEnd = input.bool(true, "จบช่วง → ยกเลิก Limit ที่ยังไม่โดน (ไม้ที่เข้าแล้วปล่อยจนปิด)", group=GP, display=display.none)
+bool   showRng = input.bool(true, "แรเงาช่วงวิเคราะห์บนกราฟ", group=GP, display=display.none)
 int    htfN  = input.int(300, "HTF: ขอข้อมูลย้อนหลัง (แท่ง HTF)", minval=100, maxval=5000, step=100, group=GP, display=display.none)
 
 string G0 = "KEY/.LVL (Liquidity TF ใหญ่) + Bias"
@@ -56,18 +108,64 @@ string asiaS  = input.session("0700-1200", "Asia session (เวลาไทย)
 string poMode = input.string("NY Midnight Open (PO3)", "Premium/Discount เทียบกับ", options=["NY Midnight Open (PO3)", "Range TF ของ TS"], group=G0, tooltip="PO3: Bias ลง → Sell เหนือ Open · Bias ขึ้น → Buy ใต้ Open")
 bool   useCE  = input.bool(true, "KEY: CE 0.5 ของไส้ swing TF ใหญ่ (Single liQ)", group=G0)
 bool   use3c  = input.bool(true, "KEY: โมเดล 3 แท่ง HTF (แท่ง 2 กวาดแท่ง 1 แล้วปิดกลับ)", group=G0)
+bool   useEq  = input.bool(true, "KEY: Equal Highs / Lows (EQH / EQL)", group=G0, tooltip="swing High/Low 2 จุดที่สูง/ต่ำเท่ากัน (ห่างไม่เกิน x ATR) และยังไม่ถูกกวาด = BSL / SSL ที่ชัด")
+float  eqA    = input.float(0.1, "EQH / EQL ห่างกันไม่เกิน (x ATR)", minval=0.02, step=0.02, group=G0, display=display.none)
+bool   useM15K = input.bool(true, "KEY: swing M15 (Ts m15)", group=G0, tooltip="swing High/Low ของ M15 ที่ยังไม่ถูกกวาด เป็น KEY (ใช้เมื่อกราฟเล็กกว่า M15)")
+bool   useM30K = input.bool(true, "KEY: swing M30 (Ts m30)", group=G0, tooltip="swing High/Low ของ M30 ที่ยังไม่ถูกกวาด เป็น KEY (ใช้เมื่อกราฟเล็กกว่า M30)")
+bool   useOR  = input.bool(true, "KEY: Opening Range London (02:00-02:30) · NY AM (09:30-10:00)", group=G0, tooltip="High / Low ของ 30 นาทีแรกของ London และ NY AM (เวลา New York) เป็น KEY ให้กวาด")
 string dirMode = input.string("Buy + Sell", "ทิศที่เทรด", options=["Buy + Sell", "Buy อย่างเดียว", "Sell อย่างเดียว"], group=G0)
 bool   useBias = input.bool(true, "เทรดเฉพาะทิศ Bias", group=G0, tooltip="Bias = ทิศ BOS ล่าสุด (ปิดเนื้อเทียนทะลุ swing)")
-string biasMode = input.string("H4 + H1 ตรงกัน", "Bias จาก", options=["H4 + H1 ตรงกัน", "TF Bias (H4)", "TF ของ TS (H1)"], group=G0, tooltip="H4 + H1 ตรงกัน = ทั้ง 2 TF ต้อง BOS ทิศเดียวกัน ถ้าไม่ตรง = – (ไม่เทรด) · M5 ใช้ H4/H1 · TF อื่นตาม TF Pairing")
+string B_M = "โครงสร้าง MTF: H4 + H1 ตรงกัน (ตรงกับตาราง)"
+string biasMode = input.string(B_M, "Bias จาก", options=[B_M, "H4 + H1 ตรงกัน", "TF Bias (H4)", "TF ของ TS (H1)"], group=G0, tooltip="โครงสร้าง MTF = ใช้ Trend H4 + H1 ตัวเดียวกับตาราง MTF (แนะนำ · ไม่ขัดกับตาราง)\nH4 + H1 ตรงกัน = BOS ของ TF ใหญ่ (HTF Swing length) ทั้ง 2 TF ต้องทิศเดียวกัน ถ้าไม่ตรง = – (ไม่เทรด) · M5 ใช้ H4/H1 · TF อื่นตาม TF Pairing")
+string RV_OFF = "ปิด"
+string RV_MK  = "M5 MSS + KEY ซ้อน ≥ 2"
+string RV_TF  = "M15 + M5 กลับทิศ"
+string revMode = input.string(RV_MK, "Reversal: TS / KR / RE สวน Bias ได้เมื่อ", options=[RV_OFF, RV_MK, RV_TF], group=G0, tooltip="M5 MSS + KEY ซ้อน ≥ 2 = โครงสร้าง M5 กลับทิศมาทางไม้แล้ว และ KEY ที่ถูกกวาดซ้อนกันอย่างน้อย 2 อย่าง (เช่น EQL·LOR·M15 หรือ + SMT)\nM15 + M5 กลับทิศ = Trend M15 และ M5 ต้องกลับมาทางไม้ทั้งคู่\nไม้ที่เข้าแบบนี้มีป้าย REV · ดูผลในแถวไม้เงา 'สวน Bias'")
+int    revMin = input.int(2, "Reversal: KEY ซ้อนอย่างน้อย", minval=1, maxval=4, group=G0, display=display.none)
 int    rngLen = input.int(40, "HTF Dealing range (แท่ง HTF)", minval=10, group=G0, display=display.none, tooltip="ใช้หา Premium/Discount และ ERL สำรอง")
 
 string GM = "โครงสร้าง MTF (H4 → M1)"
 bool   useMtf  = input.bool(true, "ไล่โครงสร้าง H4 · H1 · M15 · M5 · M1", group=GM)
 int    mLen    = input.int(3, "Swing length (ทุก TF)", minval=1, maxval=10, group=GM, display=display.none)
-int    mtfMin  = input.int(3, "ไม้ต้องตรงทิศโครงสร้างอย่างน้อย (TF จาก 5) · 0 = ปิด", minval=0, maxval=5, group=GM, display=display.none)
+int    mtfMin  = input.int(3, "ไม้ต้องตรงทิศโครงสร้างอย่างน้อย (จำนวน TF) · 0 = ปิด", minval=0, maxval=5, group=GM, display=display.none)
+bool   useM1F  = input.bool(false, "filter MTF นับ M1 ด้วย", group=GM, tooltip="ปิด (แนะนำ) = นับ H4 · H1 · M15 · M5 (4 TF) · M1 สลับทิศบ่อยและมีข้อมูลย้อนหลังแค่ ~13 ชม. ทำให้ผลย้อนหลังไม่นิ่ง")
+string BB_C = "ราคาปิดทะลุ (แบบเดิม)"
+string BB_B = "เนื้อเทียนทะลุ (แท่งทิศเดียวกัน · เนื้อ ≥ X% ของแท่ง)"
+string bosMode = input.string(BB_B, "BOS / CHoCH นับเมื่อ", options=[BB_B, BB_C], group=GM, tooltip="เนื้อเทียนทะลุ = แท่งที่ปิดเลย swing ต้องเป็นแท่งเขียว (ขึ้น) / แดง (ลง) และเนื้อเทียนยาวอย่างน้อย X% ของทั้งแท่ง\nไส้ทะลุแล้วปิดกลับ หรือแท่งไส้ยาวที่ปิดเฉียดเส้น = ไม่นับ\nใช้กับทุก TF · Bias · ตาราง MTF · Reversal")
+float  bosBody = input.float(0.5, "เนื้อเทียนอย่างน้อย (% ของแท่ง)", minval=0.1, maxval=0.9, step=0.05, group=GM, display=display.none)
 bool   showMtfL = input.bool(true, "เส้น BOS / CHoCH ล่าสุดของแต่ละ TF", group=GM)
+int    mlw     = input.int(1, "ความหนาเส้น BOS / CHoCH", minval=1, maxval=3, group=GM, display=display.none)
 bool   showMtfT = input.bool(true, "ตารางโครงสร้าง MTF", group=GM)
 string mtfPos  = input.string("บนขวา", "ตำแหน่งตาราง MTF", options=["บนขวา", "ล่างขวา", "บนซ้าย", "ล่างซ้าย"], group=GM, display=display.none)
+
+string GT = "ความแม่น: SMT · แท่งกวาด"
+string SMT_OFF = "ปิด"
+string SMT_SC  = "ให้คะแนน (+1)"
+string SMT_REQ = "บังคับ (ต้องมี SMT)"
+string smtMode = input.string(SMT_SC, "SMT Divergence", options=[SMT_OFF, SMT_SC, SMT_REQ], group=GT, tooltip="ทองกวาด High แต่คู่เทียบไม่ทำ High ใหม่ (Sell) · ทองกวาด Low แต่คู่เทียบไม่ทำ Low ใหม่ (Buy) = Smart money ไม่ยืนยันการเบรก → TS แข็งขึ้น\nใช้กับคู่ที่วิ่งไปทางเดียวกัน (ทอง–เงิน)")
+string SP_AG  = "เงิน (XAGUSD)"
+string SP_DX  = "DXY (กลับทิศ)"
+string SP_ANY = "เงิน หรือ DXY"
+string SP_ALL = "เงิน และ DXY"
+string smtPair = input.string(SP_ANY, "SMT เทียบกับ", options=[SP_AG, SP_DX, SP_ANY, SP_ALL], group=GT, tooltip="เงิน: วิ่งทางเดียวกับทอง · DXY: วิ่งสวนทอง (ทองกวาด High แต่ DXY ไม่ทำ Low ใหม่ = SMT ▼)")
+string smtSym  = input.symbol("OANDA:XAGUSD", "คู่เทียบ: เงิน", group=GT)
+string smtSym2 = input.symbol("TVC:DXY", "คู่เทียบ: DXY", group=GT)
+bool   reqRej  = input.bool(true, "แท่งกวาดต้องปฏิเสธชัด", group=GT, tooltip="แท่งที่ปิดกลับต้องปิดห่างจากไส้ ≥ X% ของความยาวแท่ง · กวาดแล้วปิดชิดไส้ = แรงยังไม่หมด มักทะลุต่อ")
+float  rejMin  = input.float(0.35, "ปิดกลับอย่างน้อย (% ของแท่ง)", minval=0.1, maxval=0.9, step=0.05, group=GT, display=display.none)
+bool   useFvgE = input.bool(true, "Entry: FVG ของขา displacement เป็นเลเวลซ้อน", group=GT)
+bool   useObE  = input.bool(true, "Entry: Order Block (ICT) + Breaker เป็นเลเวลซ้อน", group=GT, tooltip="OB = แท่งสวนทางแท่งสุดท้ายก่อน displacement (Entry ที่ open)\nBreaker = OB ฝั่งตรงข้ามที่ต้นขาวิ่งเข้าไปกวาด liQ แล้วถูกราคาปิดทะลุ (Entry ที่ CE ของแท่ง)")
+
+string GQ = "Quarterly Theory (AMDX · Daye)"
+string QT_OFF = "ปิด"
+string QT_SC  = "ให้คะแนน (+1)"
+string QT_REQ = "บังคับ (ต้องตรง AMDX)"
+string qtMode = input.string(QT_SC, "AMDX: Manipulation + True Open", options=[QT_OFF, QT_SC, QT_REQ], group=GQ, tooltip="ตรง AMDX = Q1 ของเซสชัน (90 นาทีแรก) ถูกกวาดฝั่งตรงข้ามแล้ว (Manipulation) และ Entry อยู่ฝั่งถูกของ True Open\nBuy: กวาด Low Q1 + Entry ใต้ True Open · Sell: กวาด High Q1 + Entry เหนือ True Open\nเซสชัน (NY): Asia 18-00 · London 00-06 · NY AM 06-12 · NY PM 12-18")
+bool   qtNoA  = input.bool(true, "ไม่เปิดไม้ใหม่ช่วง Q1 ของวัน (Asia 18:00-00:00 NY = Accumulation)", group=GQ, tooltip="เวลาไทย ≈ 06:00-12:00 (ฤดูหนาว US) / 05:00-11:00 (ฤดูร้อน US)")
+bool   useQ1K = input.bool(true, "KEY: High / Low Q1 ของเซสชัน (90 นาทีแรก)", group=GQ)
+bool   showQT = input.bool(true, "เส้น True Open 90 นาที + High/Low Q1", group=GQ)
+bool   showQS  = input.bool(true, "แถบ Quarter ใต้กราฟ (บน 90 นาที · ล่าง วัน)", group=GQ, tooltip="สี: Q1 เทา (A) · Q2 แดง (M) · Q3 เขียว (D) · Q4 ฟ้า (X) · กรอบเข้ม = ช่วงปัจจุบัน\nวางใต้ Low ของช่วงที่แสดง")
+int    qsDays  = input.int(2, "แถบ Quarter: ย้อนหลัง (วัน)", minval=1, maxval=5, group=GQ, display=display.none)
+bool   showQbg = input.bool(false, "แรเงา Quarter ของวัน (Q1 เทา · Q2 แดง · Q3 เขียว · Q4 ฟ้า)", group=GQ, display=display.none)
 
 string G1 = "ยืนยันบน TF ชาร์ต"
 string confMode = input.string("CISD (เร็ว)", "ยืนยันด้วย", options=["CISD (เร็ว)", "MSS (ชัวร์)", "CISD หรือ MSS (อันไหนก่อน)", "CISD + MSS (ครบทั้งคู่)"], group=G1)
@@ -78,7 +176,8 @@ bool   reqDisp  = input.bool(true, "บังคับขายืนยัน�
 
 string GK = "Key Alchemist Model (KR) · Re-entry (RE)"
 bool   useKR   = input.bool(true, "KR: รอราคากลับมาที่ KEY หลังกวาด liQ / IDM", group=GK, tooltip="หลัง TS → CISD/MSS: จด KEY ไว้ · รอ pullback ทำ IDM (swing ภายใน) · ราคากวาด IDM → ตั้ง Limit ที่ KEY [CE 0.5] · TP = SSL/BSL ใต้/เหนือ Accumulation")
-string krEnt   = input.string("CE 0.5", "KR เข้าที่", options=["CE 0.5", "KEY", "จุดสุด (Hidden liQ)"], group=GK, display=display.none, tooltip="จุดสุด = Hidden liQ model: รอราคากวาด IDM + Hidden liQ แล้วเข้าที่ swing เดิมของ TS")
+string K_QM    = "QM ถ้ามี / CE 0.5"
+string krEnt   = input.string(K_QM, "KR เข้าที่", options=[K_QM, "CE 0.5", "KEY", "จุดสุด (Hidden liQ)"], group=GK, display=display.none, tooltip="QM ถ้ามี = QM key (MSNR) ระหว่างราคากับจุดสุดที่ใกล้ KEY ที่สุด · ไม่มี QM → CE 0.5\nจุดสุด = Hidden liQ model: รอราคากวาด IDM + Hidden liQ แล้วเข้าที่ swing เดิมของ TS")
 int    krLife  = input.int(24, "KR รอได้นาน (แท่ง TF ของ TS)", minval=2, maxval=120, group=GK, display=display.none)
 int    accLen  = input.int(20, "Accumulation: ช่วงแท่ง", minval=5, maxval=100, group=GK, display=display.none)
 float  accA    = input.float(4.0, "Accumulation: กรอบแคบกว่า (x ATR)", minval=1.0, step=0.5, group=GK, display=display.none)
@@ -103,7 +202,7 @@ float  slMinA  = input.float(1.0, "SL ขั้นต่ำ (x ATR)", minval=0.0
 float  minRR   = input.float(2.0, "TP2 ต้องได้อย่างน้อย (R)", minval=0.5, step=0.1, group=GR, display=display.none)
 float  maxRR   = input.float(4.0, "TP2 ไม่เกิน (R)", minval=1.0, step=0.5, group=GR, display=display.none, tooltip="ERL ไกลเกินนี้ → ใช้ระยะนี้แทน (ไม่ตั้งเป้า 15R-20R ที่ราคาไปไม่ถึง)")
 float  partPct = input.float(50, "ปิดที่ TP1 (%)", minval=0, maxval=100, step=5, group=GR, display=display.none)
-bool   beOn    = input.bool(true, "ถึง TP1 → เลื่อน SL กันทุน", group=GR)
+bool   beOn    = input.bool(false, "ถึง TP1 → เลื่อน SL กันทุน (BE)", group=GR, tooltip="ปิด = ถือถึง SL หรือ TP2 (ยังแบ่งปิดที่ TP1 ตาม % ที่ตั้ง)")
 int    fillHtf = input.int(3, "Limit ต้องโดนภายใน (แท่ง HTF) · 0 = ไม่จำกัด", minval=0, group=GR, display=display.none)
 int    maxAct  = input.int(3, "ไม้เปิดพร้อมกันสูงสุด", minval=1, maxval=10, group=GR, display=display.none)
 
@@ -112,7 +211,10 @@ int    minScore = input.int(5, "ตั้ง Limit เฉพาะ Score ≥", m
 bool   reqPD    = input.bool(false, "บังคับ Sell ใน Premium / Buy ใน Discount", group=G3)
 bool   reqKz    = input.bool(false, "บังคับยืนยันใน Killzone", group=G3)
 string kzLon    = input.session("0200-0500", "London killzone (เวลา New York)", group=G3, display=display.none)
-string kzNy     = input.session("0830-1100", "New York killzone (เวลา New York)", group=G3, display=display.none)
+string kzNy     = input.session("0700-1000", "New York AM killzone (เวลา New York)", group=G3, display=display.none)
+bool   useLc    = input.bool(true, "นับ London Close (เวลา New York) เป็น Killzone", group=G3)
+string kzLc     = input.session("1100-1200", "London Close (เวลา New York)", group=G3, display=display.none)
+bool   useMac   = input.bool(true, "นับ Macro 09:50-10:10 · 10:50-11:10 (NY) เป็น Killzone", group=G3)
 bool   useSB    = input.bool(true, "นับ Silver Bullet (03-04 · 10-11 · 14-15 NY) เป็น Killzone", group=G3)
 
 string GS = "Smooth: คุมไม้ทั้งวัน"
@@ -131,6 +233,8 @@ bool   showKey = input.bool(true, "เส้น KEY ของ TF ใหญ่ใ
 int    nKey    = input.int(2, "จำนวนเส้น KEY (ฝั่งละ)", minval=1, maxval=6, group=G4, display=display.none)
 bool   showTL  = input.bool(true, "แสดง Trendline", group=G4)
 bool   showSkip = input.bool(false, "แสดง Setup ที่ไม่ผ่าน filter (✕ + เหตุผลใน tooltip)", group=G4)
+bool   useShd   = input.bool(true, "ไม้เงา: จำลองไม้ที่ถูกข้าม (นับผลใน Dashboard)", group=G4, tooltip="Setup ที่ถูก filter ตัด → จำลองว่าถ้าตั้ง Limit จริงจะได้กี่ R · ไม่นับรวมสถิติจริง")
+bool   showShd  = input.bool(true, "ไม้เงา: วาดกล่องจางบนกราฟ", group=G4, display=display.none)
 bool   showNext = input.bool(true, "ไม้ต่อไป (แผนรอกวาด BSL / SSL)", group=G4)
 bool   showStr = input.bool(true, "เส้น KEY / CE / CISD / MSS ของแต่ละ Setup", group=G4)
 bool   showMs  = input.bool(true, "เลเวล MSNR ใกล้ราคา", group=G4)
@@ -156,9 +260,32 @@ color colTxt  = input.color(#9598a1, "ตัวอักษรรอง", group=
 color cNone  = color.new(color.black, 100)
 float atr    = ta.atr(14)
 float tol    = atr * 0.05
-bool  canRun = bar_index > last_bar_index - calcN
+// ช่วงวิเคราะห์: canRun = แท่งนี้อยู่ในช่วง (หา Setup ได้) · msRun = MSNR (อุ่นเครื่อง 300 แท่งก่อนเริ่ม)
+int   rA     = math.min(tFrom, tTo)
+// จุดเริ่มแบบวัน: เที่ยงคืน NY ของ N วันก่อนแท่งล่าสุด (เปลี่ยนเฉพาะตอนขึ้นวันใหม่)
+int   lbT    = last_bar_time - nDays * 86400000
+int   dStart = timestamp("America/New_York", year(lbT, "America/New_York"), month(lbT, "America/New_York"), dayofmonth(lbT, "America/New_York"), 0, 0)
+int   rB     = math.max(tFrom, tTo)
+int   bHi    = math.max(bFrom, bTo)
+int   bLo    = math.min(bFrom, bTo)
+bool  canRun = rngMode == R_D ? time >= dStart : rngMode == R_T ? time >= rA and (toNow or time <= rB) : rngMode == R_B ? bar_index >= last_bar_index - bHi and bar_index <= last_bar_index - bLo : bar_index > last_bar_index - calcN
+var bool rngSeen = false
+var int  rngN    = 0
+var int  rngT0   = na
+var int  rngT1   = na
+if canRun
+    if not rngSeen
+        rngT0 := time
+    rngSeen := true
+    rngN    += 1
+    rngT1   := time
+bool  pastEnd = rngSeen and not canRun        // จบช่วงแล้ว → ไม่หาไม้ใหม่
+var int firstT = time
+bool  msRun  = not pastEnd and (rngMode == R_D ? time >= dStart - 300 * timeframe.in_seconds() * 1000 : rngMode == R_T ? time >= rA - 300 * timeframe.in_seconds() * 1000 : rngMode == R_B ? bar_index >= last_bar_index - bHi - 300 : canRun)
 bool  inSB   = useSB and (not na(time(timeframe.period, "0300-0400", "America/New_York")) or not na(time(timeframe.period, "1000-1100", "America/New_York")) or not na(time(timeframe.period, "1400-1500", "America/New_York")))
-bool  inKz   = not na(time(timeframe.period, kzLon, "America/New_York")) or not na(time(timeframe.period, kzNy, "America/New_York")) or inSB
+bool  inMac  = useMac and (not na(time(timeframe.period, "0950-1010", "America/New_York")) or not na(time(timeframe.period, "1050-1110", "America/New_York")))
+bool  inLc   = useLc and not na(time(timeframe.period, kzLc, "America/New_York"))
+bool  inKz   = not na(time(timeframe.period, kzLon, "America/New_York")) or not na(time(timeframe.period, kzNy, "America/New_York")) or inSB or inMac or inLc
 
 int    chSec   = timeframe.in_seconds()
 string autoHtf = chSec <= 60 ? "15" : chSec <= 180 ? "30" : chSec <= 300 ? "60" : chSec <= 900 ? "240" : chSec <= 3600 ? "D" : chSec <= 14400 ? "W" : "M"
@@ -211,6 +338,11 @@ f_ctx(int R) =>
     [mid[1], bT[1], bB[1], uT[1], uB[1]]
 
 // ───────── Bias: ทิศ BOS ล่าสุด (ปิดเนื้อเทียนทะลุ swing) ของ TF Bias ─────────
+// แท่งนี้ทะลุ p ด้วยเนื้อเทียน (up = ขึ้น)
+f_bk(bool up, float p, float o, float c, float h, float l) =>
+    bool cl = up ? c > p : c < p
+    bosMode == BB_C ? cl : cl and (up ? c > o : c < o) and math.abs(c - o) >= bosBody * (h - l)
+
 f_bias(int L) =>
     float ph = ta.pivothigh(high, L, L)
     float pl = ta.pivotlow(low, L, L)
@@ -221,20 +353,26 @@ f_bias(int L) =>
         lh := ph
     if not na(pl)
         lo := pl
-    if not na(lh) and close > lh
+    if not na(lh) and f_bk(true, lh, open, close, high, low)
         b  := 1
         lh := na
-    if not na(lo) and close < lo
+    if not na(lo) and f_bk(false, lo, open, close, high, low)
         b  := -1
         lo := na
     b[1]
 
 [p1H, p1L, p1T, c1H, c1L, h3D, h3K, h3C, h3T] = request.security(syminfo.tickerid, htf, f_piv(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 [p2H, p2L, p2T, c2H, c2L, x3D, x3K, x3C, x3T] = request.security(syminfo.tickerid, btf, f_piv(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+// swing M15 / M30 (แท่งที่ปิดแล้ว · ไม่ repaint)
+f_swk(int L) =>
+    float ph = ta.pivothigh(high, L, L)
+    float pl = ta.pivotlow(low, L, L)
+    [ph[1], pl[1], time[L + 1]]
+[q1H, q1L, q1T] = request.security(syminfo.tickerid, "15", f_swk(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=600)
+[q3H, q3L, q3T] = request.security(syminfo.tickerid, "30", f_swk(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=400)
 [cMid, fbT, fbB, fuT, fuB]   = request.security(syminfo.tickerid, htf, f_ctx(rngLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-int  bias4 = request.security(syminfo.tickerid, btf, f_bias(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-int  bias1 = request.security(syminfo.tickerid, htf, f_bias(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
-int  bias  = biasMode == "TF Bias (H4)" ? bias4 : biasMode == "TF ของ TS (H1)" ? bias1 : bias4 == bias1 ? bias4 : 0
+int  bias4r = request.security(syminfo.tickerid, btf, f_bias(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+int  bias1r = request.security(syminfo.tickerid, htf, f_bias(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 [dH, dLo, dT] = request.security(syminfo.tickerid, "D", [high[1], low[1], time[1]], lookahead=barmerge.lookahead_on, calc_bars_count=60)
 [wH, wL, wT] = request.security(syminfo.tickerid, "W", [high[1], low[1], time[1]], lookahead=barmerge.lookahead_on, calc_bars_count=20)
 // ───────── โครงสร้าง MTF: Trend + BOS/CHoCH ล่าสุด (ปิดเนื้อเทียนทะลุ swing) ─────────
@@ -256,14 +394,14 @@ f_struct(int L, int off) =>
     if not na(pl)
         sl  := pl
         slT := time[L]
-    if not na(sh) and close > sh
+    if not na(sh) and f_bk(true, sh, open, close, high, low)
         ev   := tr == -1 ? 2 : 1
         evP  := sh
         evT0 := shT
         evT1 := time
         tr   := 1
         sh   := na
-    if not na(sl) and close < sl
+    if not na(sl) and f_bk(false, sl, open, close, high, low)
         ev   := tr == 1 ? -2 : -1
         evP  := sl
         evT0 := slT
@@ -272,20 +410,64 @@ f_struct(int L, int off) =>
         sl   := na
     [tr[off], ev[off], evP[off], evT0[off], evT1[off]]
 
-[mT0, mE0, mP0, mA0, mB0] = request.security(syminfo.tickerid, "240", f_struct(mLen, 0), lookahead=barmerge.lookahead_off, calc_bars_count=200)
-[mT1, mE1, mP1, mA1, mB1] = request.security(syminfo.tickerid, "60", f_struct(mLen, 0), lookahead=barmerge.lookahead_off, calc_bars_count=300)
-[mT2, mE2, mP2, mA2, mB2] = request.security(syminfo.tickerid, "15", f_struct(mLen, 0), lookahead=barmerge.lookahead_off, calc_bars_count=500)
-[mT3, mE3, mP3, mA3, mB3] = request.security(syminfo.tickerid, "5", f_struct(mLen, 0), lookahead=barmerge.lookahead_off, calc_bars_count=800)
-[mT4, mE4, mP4, mA4, mB4] = request.security(syminfo.tickerid, "1", f_struct(mLen, 0), lookahead=barmerge.lookahead_off, calc_bars_count=800)
+// เสถียร: TF ที่ใหญ่กว่าชาร์ต ใช้ค่าแท่งที่ปิดแล้ว ([1] + lookahead_on = ไม่ repaint · ไม่เปลี่ยนกลางแท่ง) · TF เท่า/เล็กกว่าชาร์ต ใช้ค่าล่าสุด
+int oH4  = timeframe.in_seconds("240") > timeframe.in_seconds() ? 1 : 0
+int oH1  = timeframe.in_seconds("60") > timeframe.in_seconds() ? 1 : 0
+int oM15 = timeframe.in_seconds("15") > timeframe.in_seconds() ? 1 : 0
+int oM5  = timeframe.in_seconds("5") > timeframe.in_seconds() ? 1 : 0
+int oM1  = timeframe.in_seconds("1") > timeframe.in_seconds() ? 1 : 0
+[mT0, mE0, mP0, mA0, mB0] = request.security(syminfo.tickerid, "240", f_struct(mLen, oH4), lookahead=barmerge.lookahead_on, calc_bars_count=200)
+[mT1, mE1, mP1, mA1, mB1] = request.security(syminfo.tickerid, "60", f_struct(mLen, oH1), lookahead=barmerge.lookahead_on, calc_bars_count=300)
+[mT2, mE2, mP2, mA2, mB2] = request.security(syminfo.tickerid, "15", f_struct(mLen, oM15), lookahead=barmerge.lookahead_on, calc_bars_count=1000)
+[mT3, mE3, mP3, mA3, mB3] = request.security(syminfo.tickerid, "5", f_struct(mLen, oM5), lookahead=barmerge.lookahead_on, calc_bars_count=2500)
+[mT4, mE4, mP4, mA4, mB4] = request.security(syminfo.tickerid, "1", f_struct(mLen, oM1), lookahead=barmerge.lookahead_on, calc_bars_count=800)
+
+// ───────── Bias: โครงสร้าง MTF (H4 + H1 ตัวเดียวกับตาราง) หรือ BOS ของ TF ใหญ่ ─────────
+bool useMB = biasMode == B_M
+int  bias4 = useMB ? nz(mT0) : nz(bias4r)
+int  bias1 = useMB ? nz(mT1) : nz(bias1r)
+int  bias  = biasMode == "TF Bias (H4)" ? bias4 : biasMode == "TF ของ TS (H1)" ? bias1 : bias4 == bias1 ? bias4 : 0
+string b4T = useMB ? "H4" : btfT
+string b1T = useMB ? "H1" : htfT
+
+// ───────── SMT: คู่เทียบ (เงิน · DXY) TF เดียวกับชาร์ต ─────────
+[svH, svL] = request.security(smtSym, timeframe.period, [high, low], ignore_invalid_symbol=true)
+[dxH, dxL] = request.security(smtSym2, timeframe.period, [high, low], ignore_invalid_symbol=true)
+// hiSide = true: High ช่วงกวาด (W แท่งล่าสุด) ต่ำกว่า High ก่อนหน้า (W..LB) = ไม่ยืนยัน · false: Low ช่วงกวาดสูงกว่า Low ก่อนหน้า
+// เงิน: Sell → hiSide · DXY (กลับทิศ): Sell → Low side
+f_smtX(bool dxy, bool hiSide, int W, int LB) =>
+    bool ok = false
+    if LB > W + 2
+        float rec = na
+        float prv = na
+        for j = 0 to LB
+            float v = dxy ? (hiSide ? dxH[j] : dxL[j]) : (hiSide ? svH[j] : svL[j])
+            if not na(v)
+                if j < W
+                    rec := na(rec) ? v : hiSide ? math.max(rec, v) : math.min(rec, v)
+                else
+                    prv := na(prv) ? v : hiSide ? math.max(prv, v) : math.min(prv, v)
+        ok := not na(rec) and not na(prv) and (hiSide ? rec < prv : rec > prv)
+    ok
+
+// Reversal: M15 + M5 กลับทิศไปทาง d แล้ว (ทั้ง 2 TF trend = d)
+f_rev(int d, string tg) =>
+    int nk = str.split(tg, "·").size() + (str.contains(tg, "SMT") ? 1 : 0) + (str.contains(tg, "sLiQ") ? 1 : 0)
+    revMode == RV_TF ? mT2 == d and mT3 == d : revMode == RV_MK ? mT3 == d and nk >= revMin : false
 
 // จำนวน TF (จาก 5) ที่โครงสร้างตรงกับทิศ d
 f_al(int d) =>
-    (mT0 == d ? 1 : 0) + (mT1 == d ? 1 : 0) + (mT2 == d ? 1 : 0) + (mT3 == d ? 1 : 0) + (mT4 == d ? 1 : 0)
+    (mT0 == d ? 1 : 0) + (mT1 == d ? 1 : 0) + (mT2 == d ? 1 : 0) + (mT3 == d ? 1 : 0) + (useM1F and mT4 == d ? 1 : 0)
+
+// จำนวน TF ที่มีข้อมูลย้อนไปถึงแท่งนี้ (แท่งเก่ามาก M1/M5 อาจไม่มีข้อมูล → ไม่นับ)
+f_av() =>
+    (na(mT0) ? 0 : 1) + (na(mT1) ? 0 : 1) + (na(mT2) ? 0 : 1) + (na(mT3) ? 0 : 1) + (not useM1F or na(mT4) ? 0 : 1)
 
 // เหตุผลที่ไม่ผ่าน filter MTF (ว่าง = ผ่าน)
 f_mtfWhy(int d) =>
-    int n = f_al(d)
-    useMtf and mtfMin > 0 and n < mtfMin ? "โครงสร้าง MTF " + str.tostring(n) + "/5" : ""
+    int n  = f_al(d)
+    int av = f_av()
+    useMtf and mtfMin > 0 and n < math.min(mtfMin, av) ? "โครงสร้าง MTF " + str.tostring(n) + "/" + str.tostring(av) : ""
 
 bool newH1 = timeframe.change(htf)
 bool newH4 = timeframe.change(btf)
@@ -393,7 +575,7 @@ bool  bearOCL = close[1] < open[1] and close < open and gapSz >= math.max(gapA *
 bool  bullOCL = close[1] > open[1] and close > open and gapSz >= math.max(gapA * atr, syminfo.mintick)
 float mrg = math.max(atr * 0.15, syminfo.mintick)
 
-if canRun
+if msRun
     if not na(cH)
         f_push(resL, cH, "A", bar_index - pvR, time[pvR], mrg)
         chP.push(cH)
@@ -530,6 +712,12 @@ if newH1
         f_kAdd(kHi, c1H, tH1, htfT + " CE", c1H, mrg, true)
     if useCE and not na(p1L)
         f_kAdd(kLo, c1L, tL1, htfT + " CE", c1L, mrg, false)
+if useM15K and timeframe.in_seconds("15") > timeframe.in_seconds() and timeframe.change("15")
+    f_kAdd(kHi, q1H, f_exactT(q1H, q1T, true), "M15", na, mrg, true)
+    f_kAdd(kLo, q1L, f_exactT(q1L, q1T, false), "M15", na, mrg, false)
+if useM30K and timeframe.in_seconds("30") > timeframe.in_seconds() and timeframe.change("30")
+    f_kAdd(kHi, q3H, f_exactT(q3H, q3T, true), "M30", na, mrg, true)
+    f_kAdd(kLo, q3L, f_exactT(q3L, q3T, false), "M30", na, mrg, false)
 if newH4
     int tH2 = f_exactT(p2H, p2T, true)
     int tL2 = f_exactT(p2L, p2T, false)
@@ -568,6 +756,80 @@ if useAs and not inAs and inAs[1]
     f_kAdd(kHi, asH, asHT, "ASH", na, mrg, true)
     f_kAdd(kLo, asL, asLT, "ASL", na, mrg, false)
 
+// Opening Range: 30 นาทีแรกของ London (02:00) และ NY AM (09:30) เวลา New York
+bool inLOR = not na(time(timeframe.period, "0200-0230", "America/New_York"))
+bool inNOR = not na(time(timeframe.period, "0930-1000", "America/New_York"))
+var float lorH = na
+var float lorL = na
+var int   lorHT = na
+var int   lorLT = na
+var float norH = na
+var float norL = na
+var int   norHT = na
+var int   norLT = na
+var float nyO  = na      // NY Open 09:30
+var int   nyOT = na
+if inLOR and not inLOR[1]
+    lorH  := high
+    lorL  := low
+    lorHT := time
+    lorLT := time
+else if inLOR
+    if high > lorH
+        lorH  := high
+        lorHT := time
+    if low < lorL
+        lorL  := low
+        lorLT := time
+if inNOR and not inNOR[1]
+    norH  := high
+    norL  := low
+    norHT := time
+    norLT := time
+    nyO   := open
+    nyOT  := time
+else if inNOR
+    if high > norH
+        norH  := high
+        norHT := time
+    if low < norL
+        norL  := low
+        norLT := time
+if useOR and not inLOR and inLOR[1]
+    f_kAdd(kHi, lorH, lorHT, "LOR", na, mrg, true)
+    f_kAdd(kLo, lorL, lorLT, "LOR", na, mrg, false)
+if useOR and not inNOR and inNOR[1]
+    f_kAdd(kHi, norH, norHT, "NYOR", na, mrg, true)
+    f_kAdd(kLo, norL, norLT, "NYOR", na, mrg, false)
+
+// Equal Highs / Lows: swing ใหม่สูง/ต่ำเท่ากับ swing เดิม (ห่าง ≤ eqA x ATR) และไม่มีแท่งไหนกวาดระหว่างนั้น
+if useEq and not na(spH) and swHP.size() > 1
+    int lastH = swHP.size() - 1
+    for i = lastH - 1 to math.max(0, lastH - 10)
+        float p0 = swHP.get(i)
+        int   bA = swHB.get(i)
+        if math.abs(p0 - spH) <= eqA * atr and bar_index - bA < 300
+            float pe = math.max(p0, spH)
+            float mx = high
+            for j = 0 to bar_index - bA - 1
+                mx := math.max(mx, high[j])
+            if mx <= pe
+                f_kAdd(kHi, pe, time[bar_index - bA], "EQH", na, mrg, true)
+            break
+if useEq and not na(spL) and swLP.size() > 1
+    int lastL = swLP.size() - 1
+    for i = lastL - 1 to math.max(0, lastL - 10)
+        float p0 = swLP.get(i)
+        int   bA = swLB.get(i)
+        if math.abs(p0 - spL) <= eqA * atr and bar_index - bA < 300
+            float pe = math.min(p0, spL)
+            float mn = low
+            for j = 0 to bar_index - bA - 1
+                mn := math.min(mn, low[j])
+            if mn >= pe
+                f_kAdd(kLo, pe, time[bar_index - bA], "EQL", na, mrg, false)
+            break
+
 // PO3: NY Midnight Open
 int nyDay = dayofmonth(time, "America/New_York")
 var float dOpen  = na
@@ -576,6 +838,80 @@ if nyDay != nyDay[1]
     dOpen  := open
     dOpenT := time
 float pdMid = poMode == "Range TF ของ TS" or na(dOpen) ? cMid : dOpen
+
+// ───────── Quarterly Theory: Quarter ของวัน (6 ชม.) + 90 นาที (เวลา New York · วันเริ่ม 18:00) ─────────
+int qMin = (hour(time, "America/New_York") * 60 + minute(time, "America/New_York") + 360) % 1440
+int dQ   = math.floor(qMin / 360)              // 0..3 = Q1 Asia · Q2 London · Q3 NY AM · Q4 NY PM
+int mQ   = math.floor((qMin % 360) / 90)       // 0..3 = Q1..Q4 ของ 90 นาที ในเซสชัน
+var float sQ1H = na      // Q1 ของเซสชัน (Accumulation)
+var float sQ1L = na
+var int   sQ1HT = na
+var int   sQ1LT = na
+var float sTO  = na      // True Open 90 นาที (open ต้น Q2 ของเซสชัน)
+var int   sTOT = na
+var bool  sMH  = false   // Q1 High ถูกกวาด (Manipulation ขึ้น → หา Sell)
+var bool  sML  = false   // Q1 Low ถูกกวาด (Manipulation ลง → หา Buy)
+var float dQ1H = na      // Q1 ของวัน (Asia)
+var float dQ1L = na
+var bool  dMH  = false
+var bool  dML  = false
+if dQ != dQ[1]
+    sQ1H  := high
+    sQ1L  := low
+    sQ1HT := time
+    sQ1LT := time
+    sTO   := na
+    sMH   := false
+    sML   := false
+    if dQ == 0
+        dQ1H := high
+        dQ1L := low
+        dMH  := false
+        dML  := false
+else if mQ == 0
+    if high > sQ1H
+        sQ1H  := high
+        sQ1HT := time
+    if low < sQ1L
+        sQ1L  := low
+        sQ1LT := time
+else
+    if mQ == 1 and mQ[1] == 0
+        sTO  := open
+        sTOT := time
+        if useQ1K
+            f_kAdd(kHi, sQ1H, sQ1HT, "Q1", na, mrg, true)
+            f_kAdd(kLo, sQ1L, sQ1LT, "Q1", na, mrg, false)
+    if high > sQ1H
+        sMH := true
+    if low < sQ1L
+        sML := true
+if dQ == 0 and dQ[1] == 0
+    dQ1H := math.max(dQ1H, high)
+    dQ1L := math.min(dQ1L, low)
+if dQ > 0 and not na(dQ1H)
+    if high > dQ1H
+        dMH := true
+    if low < dQ1L
+        dML := true
+
+// ตรง AMDX: Manipulation ฝั่งตรงข้ามเกิดแล้ว + Entry อยู่ฝั่งถูกของ True Open (เซสชัน หรือ วัน)
+f_qtOk(int d, float e) =>
+    bool sOk = d == 1 ? sML and (na(sTO) or e <= sTO) : sMH and (na(sTO) or e >= sTO)
+    bool dOk = dQ > 0 and (d == 1 ? dML and (na(dOpen) or e <= dOpen) : dMH and (na(dOpen) or e >= dOpen))
+    sOk or dOk
+
+f_qtWhy(int d, float e) =>
+    qtNoA and dQ == 0 ? "AMDX: Q1 สะสม (Asia)" : qtMode == QT_REQ and not f_qtOk(d, e) ? "AMDX: ยังไม่มี Manipulation / ผิดฝั่ง True Open" : ""
+
+f_qtSc(int d, float e) =>
+    qtMode == QT_SC and f_qtOk(d, e) ? 1 : 0
+
+string dnS = "/" + str.tostring(8 + (qtMode == QT_SC ? 1 : 0))
+
+// filter MTF: ไม้ REV (สวน Bias) ข้าม (เช็ก M5 MSS ใน Reversal แล้ว)
+f_mw(int d, int b) =>
+    useBias and b != d ? "" : f_mtfWhy(d)
 
 // ───────── Smooth: สถิติรายวัน [0 ไม้วันนี้ · 1 R วันนี้ · 2 แพ้ติด · 3 แท่งที่โดน SL ล่าสุด] ─────────
 var array<float> dS = array.from(0.0, 0.0, 0.0, -100000.0)
@@ -601,6 +937,8 @@ type Tr
     int    typ         // 0 = TS · 1 = KR · 2 = RE · 3 = CT
     int    bF    = na
     bool   t1Hit = false
+    int    sk    = -1         // ไม้เงา: หมวดเหตุผลที่ถูกข้าม
+    bool   rv    = false      // ไม้ Reversal (สวน Bias) → ไม่ยกเลิกตอน Bias สวน
     box    bxR
     box    bxW
     line   l1
@@ -622,6 +960,22 @@ type KZ
     int    swB    = na
     int    nKR    = 0
     int    nRe    = 0
+    float  ent    = na    // Entry KR ที่ล็อกตอนเกิด Model
+
+// KR Entry: QM key (MSNR) ระหว่างราคากับจุดสุด ใกล้ KEY ที่สุด · ไม่มี → CE 0.5
+f_krCalc(KZ z) =>
+    bool  s = z.dir == -1
+    float q = na
+    if krEnt == K_QM
+        array<Lv> a = s ? resL : supL
+        for l in a
+            if str.contains(l.tag, "QM") and (s ? l.p > close and l.p <= z.ext : l.p < close and l.p >= z.ext)
+                if na(q) or math.abs(l.p - z.key) < math.abs(q - z.key)
+                    q := l.p
+    krEnt == "KEY" ? z.key : krEnt == "จุดสุด (Hidden liQ)" ? z.ext : not na(q) ? q : z.ce
+
+f_krE(KZ z) =>
+    na(z.ent) ? f_krCalc(z) : z.ent
 
 var array<Tr> act   = array.new<Tr>()
 var array<float> tR = array.new<float>(4, 0.0)   // Net R แยกประเภท
@@ -647,6 +1001,7 @@ var bool   aIrl  = false
 var bool   aPd   = false
 var bool   aCH   = false
 var bool   aMH   = false
+var bool   aSmt  = false
 var label  aTsLb = na
 var float  pSwH  = na     // BSL ที่เพิ่งโดนกวาด (Single liQ)
 var int    pSwHB = na
@@ -745,11 +1100,54 @@ f_open(int typ, int dir, float e, float sl, float t1, float t2, bool liqT, strin
     f_keepL(l1)
     f_keepB(lb)
     dS.set(0, dS.get(0) + 1)
-    act.push(Tr.new(dir=dir, st=2, e=e, sl=sl, t1=t1, t2=t2, rr1=rr1, rr2=rr2, b0=bar_index, typ=typ, bxR=bR, bxW=bW, l1=l1, lb=lb))
+    act.push(Tr.new(dir=dir, st=2, e=e, sl=sl, t1=t1, t2=t2, rr1=rr1, rr2=rr2, b0=bar_index, typ=typ, bxR=bR, bxW=bW, l1=l1, lb=lb, rv=useBias and bias != dir))
     alert("KA PRO · " + syminfo.ticker + " · " + nm + " LIMIT " + f_px(e) + " · SL " + f_px(sl) + " · TP1 " + f_px(t1) + " · TP2 " + f_px(t2) + " · " + info, alert.freq_once_per_bar_close)
+
+// นับเหตุผลที่ Setup ถูกข้าม (แสดงใน Dashboard)
+var array<string> skNm = array.from("สวน Bias", "MTF", "Score ต่ำ", "นอก KZ", "ไม่มี Disp", "ไม่อยู่ P/D", "ไม้เต็ม", "วิ่งเลย OTE", "ไม่ทับ MSNR", "คุมไม้/วัน", "TS ไม่เกิด CISD", "TS โดนทะลุ", "กวาดอ่อน", "ไม่มี SMT", "AMDX")
+var array<int>    skN  = array.new<int>(15, 0)
+f_skK(string why) =>
+    str.startswith(why, "สวน Bias") ? 0 : str.startswith(why, "โครงสร้าง MTF") ? 1 : str.startswith(why, "Score") ? 2 : str.startswith(why, "นอก Killzone") ? 3 : str.startswith(why, "ไม่มี Displacement") ? 4 : str.startswith(why, "ไม่อยู่ Premium") ? 5 : str.startswith(why, "ไม้เต็ม") ? 6 : str.startswith(why, "ราคาวิ่งเลย") ? 7 : str.startswith(why, "ไม่มีเลเวล MSNR") ? 8 : str.startswith(why, "TS ไม่เกิด") ? 10 : str.startswith(why, "TS โดนทะลุ") ? 11 : str.startswith(why, "กวาดอ่อน") ? 12 : str.startswith(why, "ไม่มี SMT") ? 13 : str.startswith(why, "AMDX") ? 14 : 9
+f_skCnt(string why) =>
+    int k = f_skK(why)
+    skN.set(k, skN.get(k) + 1)
+
+// ───────── ไม้เงา: จำลอง Setup ที่ถูกข้าม ─────────
+var array<Tr>    shd  = array.new<Tr>()
+var array<float> shR  = array.new<float>(15, 0.0)
+var array<int>   shN  = array.new<int>(15, 0)
+var array<int>   shWn = array.new<int>(15, 0)
+var array<box>   gSX  = array.new<box>()
+var array<label> gSB  = array.new<label>()
+
+f_shd(int typ, int dir, float e, float sl, float t1, float t2, string why) =>
+    if useShd and not na(e) and not na(sl) and e != sl
+        bool  s    = dir == -1
+        float risk = math.abs(e - sl)
+        int   k    = f_skK(why)
+        string nm  = (typ == 0 ? "TS" : typ == 1 ? "KR" : typ == 2 ? "RE" : "CT") + (s ? " ▼" : " ▲")
+        box   bR   = na
+        box   bW   = na
+        label lb   = na
+        if showShd
+            bR := box.new(bar_index, e, bar_index + offs, sl, border_color=color.new(colTxt, 85), border_width=1, bgcolor=color.new(colSell, 96))
+            bW := box.new(bar_index, e, bar_index + offs, t2, border_color=color.new(colTxt, 85), border_width=1, bgcolor=color.new(colBuy, 96))
+            lb := label.new(bar_index, e, "เงา " + nm, style=label.style_label_right, color=cNone, textcolor=color.new(colTxt, 45), size=size.tiny, tooltip="ไม้เงา (ไม่ได้เข้าจริง) · ข้ามเพราะ " + why + "\nEntry " + f_px(e) + " · SL " + f_px(sl) + " · TP1 " + f_px(t1) + " · TP2 " + f_px(t2))
+            gSX.push(bR)
+            gSX.push(bW)
+            gSB.push(lb)
+            if gSX.size() > 60
+                box.delete(gSX.shift())
+                box.delete(gSX.shift())
+            if gSB.size() > 30
+                label.delete(gSB.shift())
+        shd.push(Tr.new(dir=dir, st=2, e=e, sl=sl, t1=t1, t2=t2, rr1=math.abs(t1 - e) / risk, rr2=math.abs(t2 - e) / risk, b0=bar_index, typ=typ, bxR=bR, bxW=bW, lb=lb, sk=k))
+        if shd.size() > 40
+            shd.shift()
 
 // ป้าย ✕ ของ Setup ที่ไม่ผ่าน filter (เหตุผลใน tooltip)
 f_skip(bool s, string nm, string why) =>
+    f_skCnt(why)
     if showSkip
         f_keepB(label.new(bar_index, s ? high : low, "✕", style=s ? label.style_label_down : label.style_label_up, color=cNone, textcolor=color.new(colTxt, 30), size=size.tiny, tooltip=nm + " ข้าม · " + why))
 
@@ -825,6 +1223,10 @@ if barstate.isconfirmed
     if sD == 0 and use3c and newH1 and h3D != 0 and canRun and tfOk and (h3D == -1 ? allowS : allowB)
         sD := h3D
         sK := KL.new(h3K, h3T, "3C " + htfT, h3C, bar_index - nHtf)
+    // แท่งกวาดต้องปฏิเสธชัด: ปิดห่างจากไส้ ≥ rejMin ของความยาวแท่ง
+    if sD != 0 and reqRej and high > low and (sD == -1 ? high - close : close - low) / (high - low) < rejMin
+        f_skCnt("กวาดอ่อน")
+        sD := 0
     if sD != 0
         bool sS = sD == -1
         // Single liQ: กวาดเลเวลที่ต่ำกว่า (Sell) / สูงกว่า (Buy) มาก่อนหรือพร้อมกัน แล้วค่อยแตะ KEY/CE
@@ -838,7 +1240,7 @@ if barstate.isconfirmed
         aKey  := sK.p
         aKT   := sK.t
         aTag  := sK.tag + (sLiq ? " +sLiQ" : "")
-        aStr  := sLiq or str.contains(aTag, "·") or str.contains(aTag, btfT) or str.contains(aTag, "PD") or str.contains(aTag, "PW") or str.contains(aTag, "AS")
+        aStr  := sLiq or str.contains(aTag, "·") or str.contains(aTag, btfT) or str.contains(aTag, "PD") or str.contains(aTag, "PW") or str.contains(aTag, "AS") or str.contains(aTag, "EQ") or str.contains(aTag, "OR")
         aArm  := bar_index
         aBias := bias
         aCH   := false
@@ -851,7 +1253,14 @@ if barstate.isconfirmed
         aIrl  := isS ? not na(fbB) and aExt >= fbB : not na(fuT) and aExt <= fuT
         aPd   := isS ? aKey >= pdMid : aKey <= pdMid
         aMss  := isS ? f_swBefore(swLP, swLB, aExtB) : f_swBefore(swHP, swHB, aExtB)
-        aTsLb := label.new(aExtB, aExt, "TS", style=isS ? label.style_label_down : label.style_label_up, color=cNone, textcolor=colKey, size=txtSz, tooltip="Turtle Soup · กวาด " + aTag + " · KEY " + f_px(aKey) + " · Bias " + (aBias == 1 ? "▲" : aBias == -1 ? "▼" : "–"))
+        int smW = math.max(1, math.min(bar_index - nz(sK.hitB, bar_index) + 3, 60))
+        int smL = math.min(150, int((time - nz(sK.t, time)) / (chSec * 1000)))
+        bool smAg = smtMode != SMT_OFF and smtPair != SP_DX ? f_smtX(false, isS, smW, smL) : false
+        bool smDx = smtMode != SMT_OFF and smtPair != SP_AG ? f_smtX(true, not isS, smW, smL) : false
+        aSmt  := smtPair == SP_ALL ? smAg and smDx : smAg or smDx
+        if aSmt
+            aTag := aTag + " +SMT(" + (smAg and smDx ? "Ag·DXY" : smAg ? "Ag" : "DXY") + ")"
+        aTsLb := label.new(aExtB, aExt, aSmt ? "TS·SMT" : "TS", style=isS ? label.style_label_down : label.style_label_up, color=cNone, textcolor=colKey, size=txtSz, tooltip="Turtle Soup · กวาด " + aTag + " · KEY " + f_px(aKey) + " · Bias " + (aBias == 1 ? "▲" : aBias == -1 ? "▼" : "–"))
         f_keepB(aTsLb)
         alert("KA PRO · " + syminfo.ticker + " · กวาด " + aTag + (isS ? " ▼ (รอ Sell)" : " ▲ (รอ Buy)") + " · KEY " + f_px(aKey) + " · Bias " + btfT + (aBias == 1 ? " ▲" : aBias == -1 ? " ▼" : " –"), alert.freq_once_per_bar_close)
     if not na(hiSw)
@@ -864,8 +1273,10 @@ if barstate.isconfirmed
 // ═════ 2) รอ CISD / MSS บน TF ชาร์ต → Setup TS (เข้าที่ OTE) + สร้าง Model KR ═════
 if armed and barstate.isconfirmed
     bool inval = isS ? close > aExt : close < aExt
-    if inval or bar_index - aArm > armHtf * nHtf
+    if inval or bar_index - aArm > armHtf * nHtf or not canRun
         armed := false
+        if canRun
+            f_skCnt(inval ? "TS โดนทะลุ" : "TS ไม่เกิด")
         label.set_text(aTsLb, label.get_text(aTsLb) + (inval ? " ✕" : " ·"))
         label.set_textcolor(aTsLb, color.new(colTxt, 40))
     else
@@ -893,16 +1304,40 @@ if armed and barstate.isconfirmed
             float legX   = isS ? low : high
             float bodyMx = 0.0
             bool  fvg    = false
+            float fvgCE  = na      // CE ของ FVG แรกหลังจุด TS (ใกล้จุด TS ที่สุด)
             for j = 0 to n
                 legX   := isS ? math.min(legX, low[j]) : math.max(legX, high[j])
                 bodyMx := math.max(bodyMx, math.abs(close[j] - open[j]))
                 if j <= n - 2 and (isS ? high[j] < low[j + 2] : low[j] > high[j + 2])
-                    fvg := true
+                    fvg   := true
+                    fvgCE := isS ? (high[j] + low[j + 2]) / 2 : (low[j] + high[j + 2]) / 2
             bool  dispOk = bodyMx >= dispAtr * atr or fvg
+            // ICT Order Block: แท่งสวนทางแท่งสุดท้ายก่อน displacement (ที่/ก่อนจุด TS) → Entry ที่ open
+            // Breaker: OB ฝั่งตรงข้ามที่ต้นขาวิ่งเข้าไปกวาด liQ แล้วถูกปิดทะลุ → Entry ที่ CE ของแท่ง
+            float obE = na
+            float brE = na
+            if useObE
+                for k = n to n + 10
+                    if isS ? close[k] > open[k] : close[k] < open[k]
+                        obE := open[k]
+                        break
+                int   m    = n
+                float ext2 = isS ? low[n] : high[n]
+                for k = n to n + 40
+                    if isS ? low[k] < ext2 : high[k] > ext2
+                        ext2 := isS ? low[k] : high[k]
+                        m    := k
+                for k = m to m + 5
+                    if isS ? close[k] < open[k] : close[k] > open[k]
+                        if isS ? close < low[k] : close > high[k]
+                            brE := (high[k] + low[k]) / 2
+                        break
             float tlV    = isS ? tlBear : tlBull
             // Model KR: จด KEY ไว้รอราคากลับมา (หลัง BOS / Accumulation / กวาด IDM)
             if useKR or useRe
-                zones.push(KZ.new(dir=aDir, key=aKey, ce=aCE, ext=aExt, leg=legX, base=(aStr ? 1 : 0) + (aIrl ? 1 : 0) + (aPd ? 1 : 0), born=bar_index, tag=aTag))
+                zones.push(KZ.new(dir=aDir, key=aKey, ce=aCE, ext=aExt, leg=legX, base=(aStr ? 1 : 0) + (aIrl ? 1 : 0) + (aPd ? 1 : 0) + (smtMode == SMT_SC and aSmt ? 1 : 0), born=bar_index, tag=aTag))
+                KZ z0 = zones.last()
+                z0.ent := f_krCalc(z0)
                 if zones.size() > 4
                     zones.shift()
             // Fib ของขา: 0 = ปลายขา · 1 = จุด TS
@@ -936,6 +1371,15 @@ if armed and barstate.isconfirmed
             if f_ok(tlV, isS, near, lim)
                 cp.push(tlV)
                 ct.push("TL")
+            if useFvgE and f_ok(fvgCE, isS, near, lim)
+                cp.push(fvgCE)
+                ct.push("FVG")
+            if useObE and f_ok(obE, isS, near, lim)
+                cp.push(obE)
+                ct.push("OB")
+            if useObE and f_ok(brE, isS, near, lim)
+                cp.push(brE)
+                ct.push("BRK")
             array<Lv> ms = isS ? resL : supL
             for l in ms
                 if f_ok(l.p, isS, near, lim)
@@ -998,8 +1442,13 @@ if armed and barstate.isconfirmed
                 sc += nTag >= 2 ? 1 : 0
                 sc += inKz ? 1 : 0
                 sc += aBias == aDir ? 1 : 0
+                sc += smtMode == SMT_SC and aSmt ? 1 : 0
+                sc += f_qtSc(aDir, e)
+                string den = "/" + str.tostring(8 + (smtMode == SMT_SC ? 1 : 0) + (qtMode == QT_SC ? 1 : 0))
                 string gr = f_grade(sc)
-                why := useBias and aBias != aDir ? "สวน Bias" : f_mtfWhy(aDir) != "" ? f_mtfWhy(aDir) : reqDisp and not dispOk ? "ไม่มี Displacement" : reqPD and not aPd ? "ไม่อยู่ Premium/Discount" : reqKz and not inKz ? "นอก Killzone" : sc < minScore ? "Score " + str.tostring(sc) + "/8" : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(aDir, e)
+                why := useBias and aBias != aDir and not f_rev(aDir, aTag) ? "สวน Bias" : f_mw(aDir, aBias) != "" ? f_mw(aDir, aBias) : reqDisp and not dispOk ? "ไม่มี Displacement" : reqPD and not aPd ? "ไม่อยู่ Premium/Discount" : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(aDir, e) != "" ? f_qtWhy(aDir, e) : smtMode == SMT_REQ and not aSmt ? "ไม่มี SMT" : sc < minScore ? "Score " + str.tostring(sc) + den : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(aDir, e)
+                if why != ""
+                    f_shd(0, aDir, e, sl, t1, t2, why)
                 if why == ""
                     if showStr
                         f_keepL(line.new(aKT, aKey, time, aKey, xloc=xloc.bar_time, color=color.new(colKey, 30), width=lw, style=line.style_dotted))
@@ -1010,9 +1459,9 @@ if armed and barstate.isconfirmed
                             f_keepL(line.new(aExtB, aCisd, bar_index, aCisd, color=colCisd, width=lw))
                         if aMH and not na(aMss)
                             f_keepL(line.new(aExtB, aMss, bar_index, aMss, color=color.new(colCisd, 30), width=lw, style=line.style_dotted))
-                    f_open(0, aDir, e, sl, t1, t2, liqT, gr, str.tostring(sc) + "/8 · " + aTag + " · " + (aCH and aMH ? "CISD+MSS" : aCH ? "CISD" : "MSS") + " · " + tg)
+                    f_open(0, aDir, e, sl, t1, t2, liqT, gr, str.tostring(sc) + den + " · " + (aBias != aDir ? "REV · " : "") + aTag + " · " + (aCH and aMH ? "CISD+MSS" : aCH ? "CISD" : "MSS") + " · " + tg)
                     label.set_text(aTsLb, label.get_text(aTsLb) + " ✓")
-                    lastTxt := "TS " + side + " " + gr + " (" + str.tostring(sc) + "/8) · " + (aCH and aMH ? "CISD+MSS" : aCH ? "CISD" : "MSS")
+                    lastTxt := "TS " + side + " " + gr + " (" + str.tostring(sc) + den + ") · " + (aCH and aMH ? "CISD+MSS" : aCH ? "CISD" : "MSS")
                     lastE   := f_px(e) + " · " + tg
                     lastSl  := f_px(sl) + " / " + f_px(t2)
                     lastC   := isS ? colSell : colBuy
@@ -1028,7 +1477,7 @@ if barstate.isconfirmed and zones.size() > 0
     for i = zones.size() - 1 to 0
         KZ   z = zones.get(i)
         bool s = z.dir == -1
-        if (s ? close > z.ext : close < z.ext) or bar_index - z.born > krLife * nHtf
+        if (s ? close > z.ext : close < z.ext) or bar_index - z.born > krLife * nHtf or not canRun
             zones.remove(i)
         else
             z.leg := s ? math.min(z.leg, low) : math.max(z.leg, high)
@@ -1043,7 +1492,7 @@ if barstate.isconfirmed and zones.size() > 0
             // ① KR: กวาด IDM แล้ว → Limit ที่ KEY [CE 0.5] / จุดสุด (Hidden liQ)
             if useKR and z.nKR == 0 and z.idmHit and canRun
                 z.nKR := 1
-                float e = krEnt == "KEY" ? z.key : krEnt == "จุดสุด (Hidden liQ)" ? z.ext : z.ce
+                float e = f_krE(z)
                 if s ? e > close + tol and e <= z.ext : e < close - tol and e >= z.ext
                     float sl = s ? z.ext + slA * atr : z.ext - slA * atr
                     if math.abs(e - sl) < slMinA * atr
@@ -1054,16 +1503,17 @@ if barstate.isconfirmed and zones.size() > 0
                     if math.abs(e - t1) < risk or math.abs(t1 - e) >= math.abs(t2 - e)
                         t1 := s ? e - risk : e + risk
                     [tg, nTag] = f_tags(e, s, cz, z.ce, z.key, s ? tlBear : tlBull)
-                    int sc = z.base + 1 + (isAcc ? 1 : 0) + (inKz ? 1 : 0) + (bias == z.dir ? 1 : 0) + (nTag >= 2 ? 1 : 0)
-                    string why = useBias and bias != z.dir ? "สวน Bias" : f_mtfWhy(z.dir) != "" ? f_mtfWhy(z.dir) : reqKz and not inKz ? "นอก Killzone" : sc < minScore ? "Score " + str.tostring(sc) + "/8" : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(z.dir, e)
+                    int sc = z.base + 1 + (isAcc ? 1 : 0) + (inKz ? 1 : 0) + (bias == z.dir ? 1 : 0) + (nTag >= 2 ? 1 : 0) + f_qtSc(z.dir, e)
+                    string why = useBias and bias != z.dir and not f_rev(z.dir, z.tag) ? "สวน Bias" : f_mw(z.dir, bias) != "" ? f_mw(z.dir, bias) : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(z.dir, e) != "" ? f_qtWhy(z.dir, e) : sc < minScore ? "Score " + str.tostring(sc) + dnS : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(z.dir, e)
                     if why == ""
-                        f_open(1, z.dir, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + "/8 · " + z.tag + " · IDM✓" + (isAcc ? " ACC" : "") + (tg == "" ? "" : " · " + tg))
-                        lastTxt := "KR " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + "/8) · IDM✓"
-                        lastE   := f_px(e) + " · " + (tg == "" ? krEnt : tg)
+                        f_open(1, z.dir, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + dnS + " · " + (useBias and bias != z.dir ? "REV · " : "") + z.tag + " · IDM✓" + (isAcc ? " ACC" : "") + (tg == "" ? "" : " · " + tg))
+                        lastTxt := "KR " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + dnS + ") · IDM✓"
+                        lastE   := f_px(e) + " · " + (tg == "" ? "KR" : tg)
                         lastSl  := f_px(sl) + " / " + f_px(t2)
                         lastC   := s ? colSell : colBuy
                     else
                         f_skip(s, "KR " + sd, why)
+                        f_shd(1, z.dir, e, sl, t1, t2, why)
             // ② RE: BOS ไปทางเดียวกัน → Limit ที่ key level ใหม่ (swing ที่เป็นต้นขา BOS)
             float pv2 = s ? spL : spH
             if not na(pv2) and bar_index - sLen > z.born
@@ -1085,16 +1535,17 @@ if barstate.isconfirmed and zones.size() > 0
                     if math.abs(e - t1) < risk or math.abs(t1 - e) >= math.abs(t2 - e)
                         t1 := s ? e - risk : e + risk
                     [tg, nTag] = f_tags(e, s, cz, na, na, s ? tlBear : tlBull)
-                    int sc = z.base + 1 + (inKz ? 1 : 0) + (bias == z.dir ? 1 : 0) + (nTag >= 1 ? 1 : 0) + (nTag >= 2 ? 1 : 0)
-                    string why = useBias and bias != z.dir ? "สวน Bias" : f_mtfWhy(z.dir) != "" ? f_mtfWhy(z.dir) : reqKz and not inKz ? "นอก Killzone" : sc < minScore ? "Score " + str.tostring(sc) + "/8" : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(z.dir, e)
+                    int sc = z.base + 1 + (inKz ? 1 : 0) + (bias == z.dir ? 1 : 0) + (nTag >= 1 ? 1 : 0) + (nTag >= 2 ? 1 : 0) + f_qtSc(z.dir, e)
+                    string why = useBias and bias != z.dir and not f_rev(z.dir, z.tag) ? "สวน Bias" : f_mw(z.dir, bias) != "" ? f_mw(z.dir, bias) : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(z.dir, e) != "" ? f_qtWhy(z.dir, e) : sc < minScore ? "Score " + str.tostring(sc) + dnS : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(z.dir, e)
                     if why == ""
-                        f_open(2, z.dir, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + "/8 · BOS" + (tg == "" ? "" : " · " + tg))
-                        lastTxt := "RE " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + "/8) · หลัง BOS"
+                        f_open(2, z.dir, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + dnS + " · " + (useBias and bias != z.dir ? "REV · " : "") + "BOS" + (tg == "" ? "" : " · " + tg))
+                        lastTxt := "RE " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + dnS + ") · หลัง BOS"
                         lastE   := f_px(e) + (tg == "" ? "" : " · " + tg)
                         lastSl  := f_px(sl) + " / " + f_px(t2)
                         lastC   := s ? colSell : colBuy
                     else
                         f_skip(s, "RE " + sd, why)
+                        f_shd(2, z.dir, e, sl, t1, t2, why)
 
 // ═════ 3.5) CT: Continuation ตาม Bias · BOS บน TF ชาร์ต → Limit ที่ต้นขา BOS (ต้องทับเลเวล MSNR) ═════
 if useCT and useBias and canRun and tfOk and barstate.isconfirmed and bias != 0 and swLP.size() > 0 and swHP.size() > 0
@@ -1118,17 +1569,18 @@ if useCT and useBias and canRun and tfOk and barstate.isconfirmed and bias != 0 
                 t1 := s ? e - risk : e + risk
             bool  disp = math.abs(close - open) >= dispAtr * atr
             // Score: Bias + BOS (2) · ทับ MSNR ≥1 · ≥2 · Displacement · Killzone · Entry อยู่ Premium/Discount ของ H1 · H4 = H1
-            int   sc   = 2 + (nTag >= 1 ? 1 : 0) + (nTag >= 2 ? 1 : 0) + (disp ? 1 : 0) + (inKz ? 1 : 0) + ((s ? e >= pdMid : e <= pdMid) ? 1 : 0) + (bias4 == bias1 ? 1 : 0)
+            int   sc   = 2 + (nTag >= 1 ? 1 : 0) + (nTag >= 2 ? 1 : 0) + (disp ? 1 : 0) + (inKz ? 1 : 0) + ((s ? e >= pdMid : e <= pdMid) ? 1 : 0) + (bias4 == bias1 ? 1 : 0) + f_qtSc(bias, e)
             string sd  = s ? "SELL" : "BUY"
-            string why = nTag == 0 ? "ไม่มีเลเวล MSNR ที่ต้นขา" : f_mtfWhy(bias) != "" ? f_mtfWhy(bias) : reqKz and not inKz ? "นอก Killzone" : sc < minScore ? "Score " + str.tostring(sc) + "/8" : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(bias, e)
+            string why = nTag == 0 ? "ไม่มีเลเวล MSNR ที่ต้นขา" : f_mtfWhy(bias) != "" ? f_mtfWhy(bias) : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(bias, e) != "" ? f_qtWhy(bias, e) : sc < minScore ? "Score " + str.tostring(sc) + dnS : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(bias, e)
             if why == ""
-                f_open(3, bias, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + "/8 · Bias " + (s ? "▼" : "▲") + " BOS · " + tg)
-                lastTxt := "CT " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + "/8) · BOS ตาม Bias"
+                f_open(3, bias, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + dnS + " · Bias " + (s ? "▼" : "▲") + " BOS · " + tg)
+                lastTxt := "CT " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + dnS + ") · BOS ตาม Bias"
                 lastE   := f_px(e) + " · " + tg
                 lastSl  := f_px(sl) + " / " + f_px(t2)
                 lastC   := s ? colSell : colBuy
             else
                 f_skip(s, "CT " + sd, why)
+                f_shd(3, bias, e, sl, t1, t2, why)
 
 // ═════ 4) จัดการไม้ทั้งหมด ═════
 float pp = partPct / 100.0
@@ -1144,7 +1596,7 @@ if act.size() > 0
                     t.st := 3
                     t.bF := bar_index
                     alert("KA PRO · " + syminfo.ticker + " · " + (s ? "SELL" : "BUY") + " filled " + f_px(t.e), alert.freq_once_per_bar)
-                else if (s ? low <= t.t1 : high >= t.t1) or (fillHtf > 0 and bar_index - t.b0 > fillHtf * nHtf) or (cxlFlip and useBias and bias != 0 and bias != t.dir)
+                else if (s ? low <= t.t1 : high >= t.t1) or (fillHtf > 0 and bar_index - t.b0 > fillHtf * nHtf) or (cxlFlip and useBias and bias != 0 and bias != t.dir and not t.rv) or (cxlEnd and not canRun)
                     res := "ยกเลิก"
         else if t.st == 3 and bar_index > t.bF
             float curSL = t.t1Hit and beOn ? t.e : t.sl
@@ -1202,6 +1654,56 @@ if act.size() > 0
                 label.set_text(t.lb, label.get_text(t.lb) + " " + (res == "TP2" ? "✓" : res == "BE" ? "BE" : "✗") + str.tostring(r, "+#.#;-#.#"))
                 alert("KA PRO · " + syminfo.ticker + " · " + (s ? "SELL" : "BUY") + " ปิด " + res + " " + str.tostring(r, "+#.##;-#.##") + "R", alert.freq_once_per_bar)
             act.remove(i)
+
+// ═════ 4.5) ไม้เงา: จำลองผล (กติกาเดียวกับไม้จริง · ไม่นับในสถิติจริง) ═════
+if shd.size() > 0
+    for i = shd.size() - 1 to 0
+        Tr    t   = shd.get(i)
+        bool  s   = t.dir == -1
+        string res = ""
+        float r   = 0.0
+        if t.st == 2
+            if bar_index > t.b0
+                if s ? high >= t.e : low <= t.e
+                    t.st := 3
+                    t.bF := bar_index
+                else if (s ? low <= t.t1 : high >= t.t1) or (fillHtf > 0 and bar_index - t.b0 > fillHtf * nHtf)
+                    res := "ไม่โดน"
+        else if t.st == 3 and bar_index > t.bF
+            float curSL = t.t1Hit and beOn ? t.e : t.sl
+            bool  hitSL = s ? high >= curSL : low <= curSL
+            bool  hitT1 = s ? low <= t.t1 : high >= t.t1
+            bool  hitT2 = s ? low <= t.t2 : high >= t.t2
+            if hitSL
+                r   := t.t1Hit ? pp * t.rr1 - (beOn ? 0.0 : 1.0 - pp) : -1.0
+                res := "ปิด"
+            else
+                if hitT1 and not t.t1Hit
+                    t.t1Hit := true
+                if hitT2
+                    r   := pp * t.rr1 + (1.0 - pp) * t.rr2
+                    res := "ปิด"
+        if res == ""
+            if not na(t.bxR)
+                box.set_right(t.bxR, bar_index + offs)
+                box.set_right(t.bxW, bar_index + offs)
+        else
+            if res == "ไม่โดน"
+                if not na(t.bxR)
+                    box.delete(t.bxR)
+                    box.delete(t.bxW)
+                    label.delete(t.lb)
+            else
+                shR.set(t.sk, shR.get(t.sk) + r)
+                shN.set(t.sk, shN.get(t.sk) + 1)
+                if r > 0
+                    shWn.set(t.sk, shWn.get(t.sk) + 1)
+                if not na(t.bxR)
+                    box.set_right(t.bxR, bar_index)
+                    box.set_right(t.bxW, bar_index)
+                    label.set_text(t.lb, label.get_text(t.lb) + " " + str.tostring(r, "+#.#;-#.#") + "R")
+                    label.set_textcolor(t.lb, color.new(r > 0 ? colBuy : r < 0 ? colSell : colTxt, 40))
+            shd.remove(i)
 
 // ═════ ป้ายด้านขวา: รวมป้ายที่ราคาใกล้กันอัตโนมัติ (ไม่ทับกัน) ═════
 var array<float>  rlP = array.new<float>()
@@ -1281,7 +1783,7 @@ if barstate.islast
     if showArm and useKR
         for z in zones
             if z.nKR == 0
-                float kp = krEnt == "KEY" ? z.key : krEnt == "จุดสุด (Hidden liQ)" ? z.ext : z.ce
+                float kp = f_krE(z)
                 color zc = z.dir == -1 ? colSell : colBuy
                 f_ln(time[math.min(bar_index - z.born, 999)], kp, color.new(zc, 40), line.style_dashed)
                 f_rl(kp, "KR " + (z.dir == -1 ? "▼" : "▲") + (z.idmHit ? " Limit" : " รอ IDM"), zc, "Key Alchemist Model · " + z.tag + " · Entry " + f_px(kp) + (na(z.idm) ? "" : " · IDM " + f_px(z.idm)))
@@ -1333,6 +1835,17 @@ if barstate.islast
     if showDO and not na(dOpen)
         f_ln(dOpenT, dOpen, color.new(chart.fg_color, 60), line.style_dotted)
         f_rl(dOpen, "NY Open", color.new(chart.fg_color, 30), "NY Midnight Open · Bias ลง: Sell เหนือเส้นนี้ · Bias ขึ้น: Buy ใต้เส้นนี้")
+    if showQT and not na(sTO)
+        f_ln(sTOT, sTO, color.new(colCisd, 50), line.style_dotted)
+        f_rl(sTO, "TO 90m", colCisd, "True Open 90 นาที (ต้น Q2 ของเซสชัน) · Buy ใต้เส้นนี้ / Sell เหนือเส้นนี้")
+    if showQT and mQ > 0
+        f_ln(sQ1HT, sQ1H, color.new(colTxt, sMH ? 75 : 50), line.style_dotted)
+        f_rl(sQ1H, "Q1 H" + (sMH ? " ✓กวาด" : ""), colTxt, "High ของ Q1 เซสชัน (Accumulation)")
+        f_ln(sQ1LT, sQ1L, color.new(colTxt, sML ? 75 : 50), line.style_dotted)
+        f_rl(sQ1L, "Q1 L" + (sML ? " ✓กวาด" : ""), colTxt, "Low ของ Q1 เซสชัน (Accumulation)")
+    if showDO and not na(nyO) and time - nyOT < 86400000
+        f_ln(nyOT, nyO, color.new(chart.fg_color, 70), line.style_dotted)
+        f_rl(nyO, "NY 9:30", color.new(chart.fg_color, 40), "NY Open 09:30 (เวลา New York) · ราคาอ้างอิงของ NY AM")
     // ═ แผนตั้งไม้: ✅ ตั้งเลย · 📍 ถืออยู่ · ⏳ รอเงื่อนไข · ✗ ห้ามเทรด ═
     plS.clear()
     plC.clear()
@@ -1349,17 +1862,17 @@ if barstate.islast
         for z in zones
             if z.nKR == 0
                 bool  s  = z.dir == -1
-                float e  = krEnt == "KEY" ? z.key : krEnt == "จุดสุด (Hidden liQ)" ? z.ext : z.ce
+                float e  = f_krE(z)
                 float sl = s ? z.ext + slA * atr : z.ext - slA * atr
                 if math.abs(e - sl) < slMinA * atr
                     sl := s ? e + slMinA * atr : e - slMinA * atr
                 [t2, lq] = f_t2(s, e, math.abs(e - sl))
-                string w = useBias and bias != z.dir ? "สวน Bias" : f_mtfWhy(z.dir) != "" ? f_mtfWhy(z.dir) : f_gate(z.dir, e)
+                string w = useBias and bias != z.dir and not f_rev(z.dir, z.tag) ? "สวน Bias" : f_mw(z.dir, bias) != "" ? f_mw(z.dir, bias) : f_gate(z.dir, e)
                 string cd = na(z.idm) ? "รอ pullback ทำ IDM ก่อน" : "ตั้งได้หลังราคากวาด IDM " + f_px(z.idm)
                 plS.push((w == "" ? "⏳ " : "✗ ") + "KR " + f_side(s) + " LIMIT " + f_px(e) + " · SL " + f_px(sl) + " · TP " + f_px(t2) + " · " + (w == "" ? cd : w))
                 plC.push(w == "" ? (s ? colSell : colBuy) : colTxt)
     // CT ล่วงหน้า: ถ้าแท่งปิดทะลุ swing ตาม Bias → Limit ที่ต้นขา
-    if useCT and useBias and bias != 0 and swLP.size() > 0 and swHP.size() > 0
+    if useCT and useBias and not pastEnd and bias != 0 and swLP.size() > 0 and swHP.size() > 0
         bool  s   = bias == -1
         float brk = s ? swLP.last() : swHP.last()
         float org = s ? swHP.last() : swLP.last()
@@ -1377,18 +1890,18 @@ if barstate.islast
                 f_rl(org, "PLAN CT " + f_side(s) + " LIMIT", s ? colSell : colBuy, "ถ้าแท่งปิด" + (s ? "ใต้ " : "เหนือ ") + f_px(brk) + " → " + f_side(s) + " LIMIT " + f_px(org) + " · SL " + f_px(sl) + " · TP " + f_px(t2))
     // TS: กวาดแล้วรอ CISD
     if armed
-        string w = useBias and bias != aDir ? "สวน Bias" : f_mtfWhy(aDir)
+        string w = useBias and bias != aDir and not f_rev(aDir, aTag) ? "สวน Bias" : f_mw(aDir, bias)
         plS.push((w == "" ? "⏳ " : "✗ ") + "TS " + f_side(isS) + " · กวาด " + aTag + " แล้ว · รอแท่งปิด" + (isS ? "ใต้" : "เหนือ") + " CISD " + f_px(aCisd) + " → อินดี้ตั้ง Limit ที่ OTE/KEY ให้" + (w == "" ? "" : " · " + w))
         plC.push(w == "" ? (isS ? colSell : colBuy) : colTxt)
-    else
+    else if not pastEnd
         array<KL> nb1 = f_nearK(kHi, true, 1)
         array<KL> ns1 = f_nearK(kLo, false, 1)
         if nb1.size() > 0 and allowS
-            bool ok = not useBias or bias == -1
+            bool ok = not useBias or bias == -1 or f_rev(-1, nb1.get(0).tag)
             plS.push((ok ? "⏳ " : "✗ ") + "TS SELL · รอไส้กวาด " + nb1.get(0).tag + " " + f_px(nb1.get(0).p) + " แล้วปิดกลับใต้ → CISD → อินดี้ตั้ง Limit" + (ok ? "" : " · สวน Bias (อย่าตั้งรอ)"))
             plC.push(ok ? colSell : colTxt)
         if ns1.size() > 0 and allowB
-            bool ok = not useBias or bias == 1
+            bool ok = not useBias or bias == 1 or f_rev(1, ns1.get(0).tag)
             plS.push((ok ? "⏳ " : "✗ ") + "TS BUY · รอไส้กวาด " + ns1.get(0).tag + " " + f_px(ns1.get(0).p) + " แล้วปิดกลับเหนือ → CISD → อินดี้ตั้ง Limit" + (ok ? "" : " · สวน Bias (อย่าตั้งรอ)"))
             plC.push(ok ? colBuy : colTxt)
     // วาดป้าย: เรียงราคา แล้วรวมป้ายที่ใกล้กัน (< 0.35 ATR)
@@ -1433,7 +1946,7 @@ f_brT(float p, int t0, bool up) =>
     for j = 0 to 600
         if na(time[j]) or time[j] < t0
             break
-        if up ? close[j] > p : close[j] < p
+        if f_bk(up, p, open[j], close[j], high[j], low[j])
             r := time[j]
     r
 
@@ -1448,7 +1961,7 @@ f_mDraw(string nm, int tr, int ev, float p, int t0, int t1, int w) =>
         int   b  = na(b0) ? t1 : b0
         color c  = up ? colBuy : colSell
         string tx = nm + " " + (math.abs(ev) == 2 ? "CHoCH" : "BOS") + (up ? " ▲" : " ▼")
-        mL.push(line.new(a, p, b, p, xloc=xloc.bar_time, color=color.new(c, 15), width=w, style=math.abs(ev) == 2 ? line.style_dashed : line.style_solid))
+        mL.push(line.new(a, p, b, p, xloc=xloc.bar_time, color=color.new(c, 40), width=w, style=math.abs(ev) == 2 ? line.style_dashed : line.style_solid))
         mB.push(label.new(b, p, tx, xloc=xloc.bar_time, style=up ? label.style_label_lower_right : label.style_label_upper_right, color=cNone, textcolor=c, size=size.tiny, tooltip=tx + " · " + f_px(p) + " · เทรนด์ " + nm + (tr == 1 ? " ขึ้น" : tr == -1 ? " ลง" : " –")))
 
 f_tr(int tr) =>
@@ -1469,16 +1982,16 @@ if useMtf and barstate.islast
     while mB.size() > 0
         label.delete(mB.pop())
     if showMtfL
-        f_mDraw("H4", mT0, mE0, mP0, mA0, mB0, 2)
-        f_mDraw("H1", mT1, mE1, mP1, mA1, mB1, 2)
-        f_mDraw("M15", mT2, mE2, mP2, mA2, mB2, 1)
-        f_mDraw("M5", mT3, mE3, mP3, mA3, mB3, 1)
-        f_mDraw("M1", mT4, mE4, mP4, mA4, mB4, 1)
+        f_mDraw("H4", mT0, mE0, mP0, mA0, mB0, mlw)
+        f_mDraw("H1", mT1, mE1, mP1, mA1, mB1, mlw)
+        f_mDraw("M15", mT2, mE2, mP2, mA2, mB2, mlw)
+        f_mDraw("M5", mT3, mE3, mP3, mA3, mB3, mlw)
+        f_mDraw("M1", mT4, mE4, mP4, mA4, mB4, mlw)
     if showMtfT
         int    d    = mT0
         int    nAl  = f_al(d)
         bool   htfOk = d != 0 and mT1 == d
-        string cas  = d == 0 ? "H4 ยังไม่มีทิศ · รอ" : not htfOk ? "H4 " + f_tr(d) + " · H1 " + f_tr(mT1) + " สวน → รอ H1 CHoCH ตาม H4" : nAl == 5 ? "ครบ 5 TF " + f_tr(d) + " · ไหลตามเทรนด์ (CT / Pullback)" : mT4 == d and mE4 == 2 * d and mT3 != d ? "M1 CHoCH " + f_tr(d) + " ✓ Trigger เร็ว · รอ M5 ตาม" : mT3 == d and mE3 == 2 * d ? "M5 CHoCH " + f_tr(d) + " ✓ Trigger · หา Entry ใน OTE / KEY" : mT2 != d ? "M15 Pullback · รอ M5/M1 CHoCH " + f_tr(d) : "รอ M5/M1 CHoCH " + f_tr(d)
+        string cas  = d == 0 ? "H4 ยังไม่มีทิศ · รอ" : not htfOk ? "H4 " + f_tr(d) + " · H1 " + f_tr(mT1) + " สวน → รอ H1 CHoCH ตาม H4" : nAl == f_av() ? "ครบ " + str.tostring(nAl) + " TF " + f_tr(d) + " · ไหลตามเทรนด์ (CT / Pullback)" : mT4 == d and mE4 == 2 * d and mT3 != d ? "M1 CHoCH " + f_tr(d) + " ✓ Trigger เร็ว · รอ M5 ตาม" : mT3 == d and mE3 == 2 * d ? "M5 CHoCH " + f_tr(d) + " ✓ Trigger · หา Entry ใน OTE / KEY" : mT2 != d ? "M15 Pullback · รอ M5/M1 CHoCH " + f_tr(d) : "รอ M5/M1 CHoCH " + f_tr(d)
         color  cc   = d == 1 ? colBuy : d == -1 ? colSell : colTxt
         f_mRow(0, "TF", "Trend", "ล่าสุด", chart.fg_color)
         f_mRow(1, "H4", f_tr(mT0), f_ev(mE0, mP0), mT0 == 1 ? colBuy : mT0 == -1 ? colSell : colTxt)
@@ -1486,11 +1999,11 @@ if useMtf and barstate.islast
         f_mRow(3, "M15", f_tr(mT2), f_ev(mE2, mP2), mT2 == 1 ? colBuy : mT2 == -1 ? colSell : colTxt)
         f_mRow(4, "M5", f_tr(mT3), f_ev(mE3, mP3), mT3 == 1 ? colBuy : mT3 == -1 ? colSell : colTxt)
         f_mRow(5, "M1", f_tr(mT4), f_ev(mE4, mP4), mT4 == 1 ? colBuy : mT4 == -1 ? colSell : colTxt)
-        f_mRow(6, "Cascade", str.tostring(nAl) + "/5 " + f_tr(d), cas, cc)
+        f_mRow(6, "Cascade", str.tostring(nAl) + "/" + str.tostring(f_av()) + " " + f_tr(d), cas, cc)
 
 // ═════ Dashboard ═════
 string dPos = dashPos == "บนขวา" ? position.top_right : dashPos == "ล่างซ้าย" ? position.bottom_left : dashPos == "บนซ้าย" ? position.top_left : position.bottom_right
-var table dash = table.new(dPos, 2, 12, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
+var table dash = table.new(dPos, 2, 16, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
 f_row(int r, string a, string b, color cb) =>
     table.cell(dash, 0, r, a, text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, r, b, text_color=cb, text_size=size.tiny, text_halign=text.align_right)
@@ -1518,10 +2031,12 @@ if showDash and barstate.islast
     string nxC = useCT and bias != 0 and swLP.size() > 0 and swHP.size() > 0 ? (bias == -1 ? "▼ ปิดใต้ " + f_px(swLP.last()) : "▲ ปิดเหนือ " + f_px(swHP.last())) : "รอ Bias ชัด"
     string st = not tfOk ? "TF TS ต้องใหญ่กว่า TF ชาร์ต" : armed ? "กวาด " + aTag + (isS ? " ▼" : " ▲") + " · รอ " + (confMode == "CISD + MSS (ครบทั้งคู่)" ? "CISD+MSS" : confMode == "MSS (ชัวร์)" ? "MSS" : "CISD") : nP + nF > 0 ? "Limit " + str.tostring(nP) + " · ในไม้ " + str.tostring(nF) : "รอไม้ต่อไป"
     string ty = "TS " + str.tostring(tR.get(0), "+#.#;-#.#") + "(" + str.tostring(tN.get(0)) + ") · KR " + str.tostring(tR.get(1), "+#.#;-#.#") + "(" + str.tostring(tN.get(1)) + ") · RE " + str.tostring(tR.get(2), "+#.#;-#.#") + "(" + str.tostring(tN.get(2)) + ") · CT " + str.tostring(tR.get(3), "+#.#;-#.#") + "(" + str.tostring(tN.get(3)) + ")"
-    f_row(0, "KA PRO", "Bias " + btfT + (bias4 == 1 ? "▲" : bias4 == -1 ? "▼" : "–") + " " + htfT + (bias1 == 1 ? "▲" : bias1 == -1 ? "▼" : "–") + " → " + bTx, bC)
+    f_row(0, "KA PRO", "Bias " + b4T + (bias4 == 1 ? "▲" : bias4 == -1 ? "▼" : "–") + " " + b1T + (bias1 == 1 ? "▲" : bias1 == -1 ? "▼" : "–") + " → " + bTx, bC)
     f_row(1, "สถานะ", st, armed ? (isS ? colSell : colBuy) : chart.fg_color)
-    f_row(2, "Next ▼ SELL", nxS + (useBias and bias != -1 ? " ✗Bias" : ""), useBias and bias != -1 ? colTxt : colSell)
-    f_row(3, "Next ▲ BUY", nxB + (useBias and bias != 1 ? " ✗Bias" : ""), useBias and bias != 1 ? colTxt : colBuy)
+    bool okS = not useBias or bias == -1 or (nb.size() > 0 and f_rev(-1, nb.get(0).tag))
+    bool okB = not useBias or bias == 1 or (ns.size() > 0 and f_rev(1, ns.get(0).tag))
+    f_row(2, "Next ▼ SELL", nxS + (okS ? (useBias and bias != -1 ? " REV" : "") : " ✗Bias"), okS ? colSell : colTxt)
+    f_row(3, "Next ▲ BUY", nxB + (okB ? (useBias and bias != 1 ? " REV" : "") : " ✗Bias"), okB ? colBuy : colTxt)
     f_row(4, "Next CT", nxC, bias == 0 ? colTxt : colCisd)
     f_row(5, "Model KR/RE", str.tostring(nZ) + " รอราคากลับ KEY", nZ > 0 ? colKey : colTxt)
     f_row(6, "ล่าสุด", lastTxt, lastC)
@@ -1530,6 +2045,58 @@ if showDash and barstate.islast
     f_row(9, "Net R", str.tostring(sumR, "+#.#;-#.#") + "R" + (tot > 0 ? " · เฉลี่ย " + str.tostring(sumR / tot, "+#.##;-#.##") + "R/ไม้" : ""), sumR >= 0 ? colBuy : colSell)
     f_row(10, "แยกประเภท", ty, colTxt)
     string gw = f_gate(bias != 0 ? bias : 1, na)
+    string rTx = rngN == 0 ? "ไม่มีแท่งในช่วงนี้ (เกิน 2500 แท่งที่โหลด?)" : str.format_time(rngT0, "dd/MM HH:mm") + " → " + (pastEnd ? str.format_time(rngT1, "dd/MM HH:mm") : "ล่าสุด") + " · " + str.tostring(rngN) + " แท่ง" + (rngMode == R_T and rA < firstT ? " · เริ่มจริงที่แท่งแรกที่โหลด" : "") + (pastEnd ? " · จบช่วง" : "")
+    // ข้ามเพราะ: 3 อันดับแรก · ทั้งหมดใน tooltip
+    array<int> cc0 = skN.copy()
+    string skTop = ""
+    for q = 1 to 3
+        int bi = -1
+        int bv = 0
+        for k = 0 to cc0.size() - 1
+            if cc0.get(k) > bv
+                bv := cc0.get(k)
+                bi := k
+        if bi >= 0
+            skTop := skTop + (skTop == "" ? "" : " · ") + skNm.get(bi) + " " + str.tostring(bv)
+            cc0.set(bi, 0)
+    string skAll = ""
+    for k = 0 to skN.size() - 1
+        if skN.get(k) > 0
+            skAll := skAll + skNm.get(k) + " " + str.tostring(skN.get(k)) + "\n"
+    table.cell(dash, 0, 13, "ข้ามเพราะ", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 13, skTop == "" ? "-" : skTop, text_color=skTop == "" ? colTxt : colKey, text_size=size.tiny, text_halign=text.align_right, tooltip=skAll == "" ? "ยังไม่มี Setup ถูกข้าม" : "Setup ที่ถูกข้ามในช่วงวิเคราะห์:\n" + skAll)
+    // ไม้เงา: ถ้าเข้าไม้ที่ถูกข้ามจะได้กี่ R (เรียงตามจำนวนไม้)
+    int   shTot = 0
+    float shSum = 0.0
+    for k = 0 to shN.size() - 1
+        shTot += shN.get(k)
+        shSum += shR.get(k)
+    array<int> cc1 = shN.copy()
+    string shTop = ""
+    for q = 1 to 2
+        int bi = -1
+        int bv = 0
+        for k = 0 to cc1.size() - 1
+            if cc1.get(k) > bv
+                bv := cc1.get(k)
+                bi := k
+        if bi >= 0
+            shTop := shTop + " · " + skNm.get(bi) + " " + str.tostring(shR.get(bi), "+#.#;-#.#") + "R/" + str.tostring(bv)
+            cc1.set(bi, 0)
+    string shAll = ""
+    for k = 0 to shN.size() - 1
+        if shN.get(k) > 0
+            shAll := shAll + skNm.get(k) + ": " + str.tostring(shN.get(k)) + " ไม้ · ชนะ " + str.tostring(shWn.get(k)) + " · " + str.tostring(shR.get(k), "+#.#;-#.#") + "R\n"
+    string shTx = not useShd ? "ปิดอยู่" : shTot == 0 ? "ยังไม่มีไม้เงาที่ปิดแล้ว" : "รวม " + str.tostring(shSum, "+#.#;-#.#") + "R/" + str.tostring(shTot) + shTop
+    table.cell(dash, 0, 14, "ไม้เงา (ถ้าเข้า)", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 14, shTx, text_color=shTot == 0 ? colTxt : shSum > 0 ? colBuy : colSell, text_size=size.tiny, text_halign=text.align_right, tooltip=shAll == "" ? "ไม้ที่ถูกข้ามแล้วจำลองว่าเข้าจริง · ยังไม่มีผล" : "ไม้ที่ถูกข้าม ถ้าเข้าจริง (R บวก = filter นี้ตัดไม้ดีทิ้ง · R ลบ = filter นี้ช่วยกันขาดทุน):\n" + shAll)
+    array<string> ph = array.from("A", "M", "D", "X")
+    int    wd  = dayofweek(time + 6 * 3600000, "America/New_York")
+    string wqT = wd >= 2 and wd <= 5 ? "สัปดาห์ Q" + str.tostring(wd - 1) + " " + ph.get(wd - 2) : wd == 6 ? "ศุกร์" : "อาทิตย์"
+    string mnT = mQ == 0 ? "Q1 สะสม" : sMH and sML ? "กวาด Q1 ทั้ง 2 ฝั่ง" : sML ? "กวาด Low Q1 → หา BUY" + (na(sTO) ? "" : close <= sTO ? " (ใต้ TO ✓)" : " (รอใต้ TO)") : sMH ? "กวาด High Q1 → หา SELL" + (na(sTO) ? "" : close >= sTO ? " (เหนือ TO ✓)" : " (รอเหนือ TO)") : "ยังไม่กวาด Q1"
+    table.cell(dash, 0, 15, "Quarter (AMDX)", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 15, wqT + " · วัน Q" + str.tostring(dQ + 1) + " " + ph.get(dQ) + " · 90m Q" + str.tostring(mQ + 1) + " " + ph.get(mQ) + " · " + mnT, text_color=sML and not sMH ? colBuy : sMH and not sML ? colSell : colTxt, text_size=size.tiny, text_halign=text.align_right, tooltip="Quarterly Theory (Daye) · เวลา New York\nวัน: Q1 Asia 18-00 (A) · Q2 London 00-06 (M) · Q3 NY AM 06-12 (D) · Q4 NY PM 12-18 (X)\nสัปดาห์: Q1 จันทร์ · Q2 อังคาร (True Week Open) · Q3 พุธ · Q4 พฤหัส\nTrue Open 90m " + f_px(sTO) + " · True Day Open " + f_px(dOpen) + "\nQ1 เซสชัน H " + f_px(sQ1H) + " · L " + f_px(sQ1L))
+    f_row(12, "ช่วงวิเคราะห์", rTx, rngN == 0 ? colSell : pastEnd ? colKey : chart.fg_color)
     f_row(11, "วันนี้ (NY)", str.tostring(dS.get(0), "#") + " ไม้ · " + str.tostring(dS.get(1), "+#.#;-#.#") + "R" + (inKz ? " · ในKZ" : "") + (gw == "" ? " · พร้อม" : " · " + gw), gw == "" ? chart.fg_color : colTxt)
 
 // ═════ ตารางแผนตั้งไม้ ═════
@@ -1542,11 +2109,42 @@ if showPlan and barstate.islast
         if str.startswith(s0, "✅")
             any := true
     string gw0 = f_gate(bias != 0 ? bias : 1, na)
-    string hd  = any ? "แผนตั้งไม้ · มีไม้ให้ตั้งตอนนี้ ✅" : bias == 0 and useBias ? "แผนตั้งไม้ · ยังไม่ตั้ง: Bias " + btfT + "/" + htfT + " ไม่ตรงกัน → รอ" : gw0 != "" ? "แผนตั้งไม้ · ยังไม่ตั้ง: " + gw0 : "แผนตั้งไม้ · ยังไม่มีไม้ให้ตั้ง → รอเงื่อนไขด้านล่าง"
+    string hd  = pastEnd ? "แผนตั้งไม้ · จบช่วงวิเคราะห์แล้ว (" + str.format_time(rngT1, "dd/MM HH:mm") + ") · ไม่หาไม้ใหม่ · ผลอยู่ใน Dashboard" : any ? "แผนตั้งไม้ · มีไม้ให้ตั้งตอนนี้ ✅" : bias == 0 and useBias ? "แผนตั้งไม้ · ยังไม่ตั้ง: Bias " + b4T + "/" + b1T + " ไม่ตรงกัน → รอ" : gw0 != "" ? "แผนตั้งไม้ · ยังไม่ตั้ง: " + gw0 : "แผนตั้งไม้ · ยังไม่มีไม้ให้ตั้ง → รอเงื่อนไขด้านล่าง"
     table.cell(ptab, 0, 0, hd, text_color=any ? colKey : chart.fg_color, text_size=size.small, text_halign=text.align_left)
     int nRow = math.min(plS.size(), 7)
     if nRow > 0
         for i = 0 to nRow - 1
             table.cell(ptab, 0, i + 1, plS.get(i), text_color=plC.get(i), text_size=size.tiny, text_halign=text.align_left)
     else
-        table.cell(ptab, 0, 1, "ไม่มีแผน · รอราคาเข้าใกล้ KEY ของ TF ใหญ่", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(ptab, 0, 1, pastEnd ? "ไม่มีไม้ค้าง · เปลี่ยน 'ถึง' เป็นแท่งล่าสุดเพื่อดูแผนปัจจุบัน" : "ไม่มีแผน · รอราคาเข้าใกล้ KEY ของ TF ใหญ่", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+
+// ═════ แรเงาช่วงวิเคราะห์ ═════
+bgcolor(showRng and rngMode != R_N and rngMode != R_D and canRun ? color.new(colKey, 95) : na, title="ช่วงวิเคราะห์")
+bgcolor(showQbg ? (dQ == 0 ? color.new(color.gray, 94) : dQ == 1 ? color.new(colSell, 95) : dQ == 2 ? color.new(colBuy, 95) : color.new(color.blue, 95)) : na, title="Quarter ของวัน")
+
+// ═════ แถบ Quarter ใต้กราฟ (Daye Quarterly Theory: บน 90 นาที · ล่าง Quarter ของวัน) ═════
+var array<box> qB = array.new<box>()
+if showQS and barstate.islast
+    while qB.size() > 0
+        box.delete(qB.pop())
+    int   nbq = math.min(bar_index, qsDays * int(86400 / chSec))
+    float qlo = low
+    float qhi = high
+    for j = 0 to nbq
+        qlo := math.min(qlo, low[j])
+        qhi := math.max(qhi, high[j])
+    float qrg = math.max(qhi - qlo, atr)
+    float qh  = qrg * 0.035
+    float qy0 = qlo - qrg * 0.03
+    int   tCyc = time - qMin * 60000          // ต้นวันของ Quarterly (18:00 NY)
+    array<color>  qc = array.from(color.new(color.gray, 70), color.new(colSell, 75), color.new(colBuy, 75), color.new(color.blue, 75))
+    array<string> qn = array.from("Q1 A · Asia", "Q2 M · London", "Q3 D · NY AM", "Q4 X · NY PM")
+    for k = -(qsDays * 4) to 3
+        int  t0  = tCyc + k * 21600000
+        int  qi  = ((k % 4) + 4) % 4
+        bool cur = k == dQ
+        qB.push(box.new(t0, qy0 - qh, t0 + 21600000, qy0 - 2 * qh, xloc=xloc.bar_time, border_color=cur ? chart.fg_color : color.new(chart.fg_color, 55), border_width=cur ? 2 : 1, bgcolor=qc.get(qi), text=qn.get(qi), text_size=size.tiny, text_color=colTxt))
+        for m = 0 to 3
+            int  t1 = t0 + m * 5400000
+            bool c2 = cur and m == mQ
+            qB.push(box.new(t1, qy0, t1 + 5400000, qy0 - qh, xloc=xloc.bar_time, border_color=c2 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c2 ? 2 : 1, bgcolor=qc.get(m)))

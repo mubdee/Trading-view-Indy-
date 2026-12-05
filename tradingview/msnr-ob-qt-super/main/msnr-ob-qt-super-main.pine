@@ -1,5 +1,6 @@
 // ════════════════════════════════════════════════════════════════
-// MSNR × SMC + OB WEEK — MAIN · แยกจาก MSNR × SMC + OB DAY DEV (6) 2026-11-28 (Pine Script v6)
+// MSNR × SMC + OB WEEK — MAIN · แยกจาก MSNR × SMC + OB DAY (6) 2026-11-28 (Pine Script v6)
+// 2026-11-30: CRT W/D/H4(NY 1·5·9)/H1/M30 กำหนดทิศ · Storyline swing ใช้ไส้ + Rejection (BOS เปิดได้) · H4 รอยืนยัน · CISD ยึดขา swing + ยืดไปทางขวา · แถว CRT ใน Dashboard
 // v3 (2026-11-29): อัปเดตเทคนิคเดียวกับ OpenMarket v3 · เส้น MSNR TF ใหญ่เริ่มที่แท่งจริง · ลบ Sweep/SMT/MSS เก่ากว่า 8 ชม.
 //   · Sweep ต้องลึก 0.05–2 ATR · OB นับเฉพาะ Fresh · FVG ยังไม่ถูกเติม · SMT ต้องอยู่ที่ swing ที่ถูก Sweep
 //   · CE 50% เมื่อจุดเข้าอยู่ฝั่ง Premium · จาง: ADR หมด / Storyline H1+H4 ไม่ตรง / สวน TDO
@@ -48,7 +49,7 @@
 // ════════════════════════════════════════════════════════════════
 //@version=6
 // ════════════════════════════════════════════════════════════════
-// MSNR&OB&QT Super .MD — MAIN · ไฟล์สำรองสำหรับแก้: tradingview/msnr-ob-qt-super/msnr-ob-qt-super-dev.pine — Pine v6 แปลงจาก openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts (2026-11-30)
+// MSNR&OB&QT Super .MD DEV — Pine v6 แปลงจาก openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts (2026-11-30)
 //   Storyline เป็นคะแนน · CISD แทน MSS (MSS = +1) · Entry MSNR ทุกเลเวล (A/V จาก H1/H4) · CISD วาดเฉพาะที่ใช้ + ลบเมื่อใช้แล้ว · ไม่วาดเส้นจุดเข้า (ค่าเริ่ม) · OB M30
 indicator("MSNR&OB&QT Super .MD", shorttitle="MSNR OB QT", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500, max_bars_back=500, calc_bars_count=1500)
 
@@ -132,6 +133,14 @@ int    cdKeep   = input.int(12, "จำนวนเส้น CISD ที่แ�
 
 string G3 = "Entry (MSNR)"
 string storyMd   = input.string("ให้คะแนน (+1)", "ทิศ Storyline (POI ตรงทิศ H4)", options=["บังคับ (Gate)", "ให้คะแนน (+1)", "ปิด (Off)"], group=G3, tooltip="บังคับ = แตะ POI สวนทิศ Storyline ไม่เปิดโซน | ให้คะแนน = เปิดทุกทิศ ตรงทิศ +1 | ปิด = ไม่สนทิศ")
+bool   styWick   = input.bool(true, "Storyline: swing ใช้ไส้ (ปิด = ใช้ราคาปิดแบบเดิม)", group=G3)
+bool   styBos    = input.bool(false, "Storyline: BOS ปิดทะลุ swing = เปลี่ยนทิศ", group=G3, tooltip="ปิด (ค่าเริ่ม) = เปลี่ยนทิศด้วย CRT / Rejection เท่านั้น")
+bool   crtOn     = input.bool(true, "CRT กำหนดทิศ (กวาด High/Low แท่งก่อน แล้วปิดกลับเข้ากรอบ)", group=G3, tooltip="แท่ง 2 ต้องกวาดฝั่งเดียว (อีกฝั่งไม่แตะ) แล้วปิดกลับเข้ากรอบแท่ง 1\nทิศของแต่ละ TF = CRT ที่ยังไม่จบ (ยังไม่ถึงอีกฝั่ง · ยังไม่ล้ม) · ไม่มี → Rejection\nล้ม = ปิดเลยไส้ที่กวาด")
+bool   crtW      = input.bool(true, "ทิศหลักจาก CRT:  W", inline="crb", group=G3)
+bool   crtDy     = input.bool(true, "D", inline="crb", group=G3)
+bool   crtH4     = input.bool(true, "H4", inline="crb", group=G3, tooltip="ใช้ TF ใหญ่สุดที่มี CRT ที่ยังไม่จบ · ไม่มีเลย → ใช้ทิศ HTF 2")
+bool   crtKey    = input.bool(true, "CRT H4 เฉพาะแท่ง 2 ที่เปิด 01:00 / 05:00 / 09:00 NY", group=G3)
+bool   crtLines  = input.bool(true, "วาดกรอบ CRT ของทิศหลัก (High · 50% · Low)", group=G3)
 bool   needStory = storyMd == "บังคับ (Gate)"
 bool   storyPt   = storyMd == "ให้คะแนน (+1)"
 bool   enDraw    = input.bool(false, "วาดเส้นจุดเข้า + SL/TP บนกราฟ (ปิด = ดูใน Dashboard)", group=G3)
@@ -183,6 +192,7 @@ color colOCL = input.color(#ab47bc, "OCL", group=G5)
 color colSw  = input.color(#9598a1, "Sweep", group=G5)
 color colSMT = input.color(#7e57c2, "SMT", group=G5)
 color colCD  = input.color(#29b6f6, "CISD (qCISD / tCISD)", group=G5)
+color colCRT = input.color(#ff9800, "CRT", group=G5)
 
 // ───────── Types ─────────
 type Lvl
@@ -231,7 +241,7 @@ bool  asiaOn  = chSec <= 3600                                 // Asia H/L: ก�
 bool  pdhOn   = chSec < 86400                                 // PDH/PDL: กราฟเล็กกว่า D
 bool  qtDayOk = chSec <= 3600 and 21600 % chSec == 0          // QT วัน: แท่งต้องตรงขอบ 6 ชม.
 bool  qt90Ok  = chSec <= 1800 and 5400 % chSec == 0           // QT 90m: แท่งต้องตรงขอบ 90 นาที
-bool  qtUOk   = chSec <= 300                                  // QT Micro 22.5m
+bool  qtUOk   = false                                        // QT Micro 22.5m: ตัดออกจากตัว TradingView (ลด token)
 // ระยะห่างขั้นต่ำของป้าย (กันป้ายทับกัน) · อิงกรอบราคาล่าสุด
 float rg300  = ta.highest(high, 300) - ta.lowest(low, 300)
 float labSep = math.max(atr * 0.6, nz(rg300) * labPct / 100)
@@ -1043,7 +1053,11 @@ f_htfAll(int L, int R, float gk, float tA, float mA, int cap, bool gapOn, bool f
     [oS, oST, oSB, oD, oDT, oDB, oT1] = ob_detect(0, obMh, obDw)
     [wH, wHT, wWH, wL, wLT, wWL, wT]  = f_hSw(hL, hAge)
     [gLo, gHi, gTm]                   = f_gSw(gL)
-    // Storyline: ปิดทะลุ swing = BOS · ไส้แตะ swing แล้วปิดแท่งกลับทิศ = Rejection
+    // Storyline: ไส้แตะ swing แล้วปิดแท่งกลับทิศ = Rejection · ปิดทะลุ swing = BOS (เปิดในตั้งค่า) · swing ใช้ไส้ (ค่าเริ่ม) หรือราคาปิด
+    float hw  = ta.pivothigh(high, L, R)
+    float lw0 = ta.pivotlow(low, L, R)
+    float sh  = styWick ? hw : h
+    float sl  = styWick ? lw0 : l
     var float rH  = na
     var float rL  = na
     var bool  rHf = false
@@ -1051,23 +1065,25 @@ f_htfAll(int L, int R, float gk, float tA, float mA, int cap, bool gapOn, bool f
     var int   st  = 0
     if not na(rH)
         if close > rH
-            st := 1
+            if styBos
+                st := 1
             rH := na
         else if rHf and high >= rH and close < open
             st  := -1
             rHf := false
     if not na(rL)
         if close < rL
-            st := -1
+            if styBos
+                st := -1
             rL := na
         else if rLf and low <= rL and close > open
             st  := 1
             rLf := false
-    if not na(h)
-        rH  := h
+    if not na(sh)
+        rH  := sh
         rHf := true
-    if not na(l)
-        rL  := l
+    if not na(sl)
+        rL  := sl
         rLf := true
     // เลเวล MSNR: ปิดทะลุ → Flip (A → RBS · V → SBR) หรือลบ · ไส้แตะ = ไม่ Fresh
     var array<float>  P = array.new<float>()
@@ -1156,14 +1172,83 @@ f_htfAll(int L, int R, float gk, float tA, float mA, int cap, bool gapOn, bool f
 [h2S, h2A, h2P, h2K, h2B, h2G, h2T, h2F, o2T, o2B, o2S, o2t, o2M, w4H, w4HT, w4WH, w4L, w4LT, w4WL, w4T, g2L, g2H, g2T] = request.security(syminfo.tickerid, tf2E, f_htfAll(pvLH, pvRH, gapA, tolA, mrgHA, 40, useGapH, useFlip, obMaxHAH, obDrawH == "Wick", obMaxH, obRemove == "Wick fully through", hswLen, hswAge, smtLenH), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
 float mtH = math.max(nz(h1On ? h1A : h2A) * mrgHA, syminfo.mintick)
 
-// Storyline มาจาก TF นั้นโดยตรง (ข้อมูลครบเท่ากันทุก TF กราฟ)
-int story1 = h1On ? nz(h1S) : 0
-int story2 = h2On ? nz(h2S) : 0
+// ── CRT (Candle Range Theory): แท่ง 2 กวาดฝั่งเดียวของแท่ง 1 แล้วปิดกลับเข้ากรอบ
+// ขอแค่ OHLC ของแท่ง TF ใหญ่ที่ปิดแล้ว 2 แท่งล่าสุด (โค้ดเล็ก) แล้วคำนวณสถานะบนกราฟ
+f_crtRun(float h1, float l1, float h2, float l2, float c1, int t1, int t2, bool keyT) =>
+    var int   d   = 0
+    var float cH  = na
+    var float cL  = na
+    var float cX  = na
+    var int   cT  = na
+    var int   st  = 0
+    var int   lt  = na
+    var float mxH = na
+    var float mnL = na
+    var int   ts  = na
+    if not na(t1) and t1 != lt and not na(h2)
+        lt := t1
+        if d != 0
+            if d == 1 ? c1 < cX : c1 > cX
+                d  := 0
+                st := -1
+        int  hNy = hour(t1, "America/New_York")
+        bool kOk = not keyT or not crtKey or hNy == 1 or hNy == 5 or hNy == 9
+        bool bu  = l1 < l2 and h1 <= h2 and c1 > l2 and c1 < h2
+        bool be  = h1 > h2 and l1 >= l2 and c1 < h2 and c1 > l2
+        if kOk and (bu or be)
+            d   := bu ? 1 : -1
+            cH  := h2
+            cL  := l2
+            cX  := bu ? l1 : h1
+            cT  := t2
+            st  := 0
+            mxH := na
+            mnL := na
+            ts  := time
+    if d != 0 and not na(ts) and time >= ts
+        mxH := na(mxH) ? high : math.max(mxH, high)
+        mnL := na(mnL) ? low : math.min(mnL, low)
+        float md = (cH + cL) / 2
+        if d == 1
+            st := mxH >= cH ? 2 : (st < 1 and mxH >= md) ? 1 : st
+        else
+            st := mnL <= cL ? 2 : (st < 1 and mnL <= md) ? 1 : st
+    [d, cH, cL, cX, cT, st]
+
+[wH1, wL1, wH2, wL2, wC1, wT1, wT2] = request.security(syminfo.tickerid, "W", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[dH1, dL1, dH2, dL2, dC1, dT1, dT2] = request.security(syminfo.tickerid, "D", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[fH1, fL1, fH2, fL2, fC1, fT1, fT2] = request.security(syminfo.tickerid, "240", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[crWd, crWh, crWl, crWx, crWt, crWs] = f_crtRun(wH1, wL1, wH2, wL2, wC1, wT1, wT2, false)
+[crDd, crDh, crDl, crDx, crDt, crDs] = f_crtRun(dH1, dL1, dH2, dL2, dC1, dT1, dT2, false)
+[cr4d, cr4h, cr4l, cr4x, cr4t, cr4s] = f_crtRun(fH1, fL1, fH2, fL2, fC1, fT1, fT2, true)
+// CRT ที่ยังไม่จบ (ยังไม่ถึงอีกฝั่ง · ยังไม่ล้ม)
+f_crLive(int d, int st) => crtOn and nz(d) != 0 and st != 2
+int cr4L = f_crLive(cr4d, cr4s) ? cr4d : 0
+
+// Storyline ของแต่ละ TF: CRT ที่ยังไม่จบ → ไม่มี → Rejection (มาจาก TF นั้นโดยตรง)
+int story1 = h1On ? (tf1E == "240" and cr4L != 0 ? cr4L : nz(h1S)) : 0
+int story2 = h2On ? (tf2E == "240" and cr4L != 0 ? cr4L : nz(h2S)) : 0
 // Storyline ล็อกที่ HTF 2 ที่ตั้งไว้ (เช่น H4) ถ้าใหญ่กว่ากราฟ → ทุก TF กราฟเล็กได้ Storyline เดียวกัน · กราฟ ≥ HTF 2 ใช้ TF ถัดไป
 int    stSel = timeframe.in_seconds(tf2) > chSec ? (timeframe.in_seconds(tf1E) == timeframe.in_seconds(tf2) ? 1 : 2) : 1
-int    styM  = stSel == 1 ? story1 : story2
-int    styG  = styM != 0 ? styM : stSel == 1 ? story2 : story1
-string styTf = styM != 0 ? (stSel == 1 ? tf1T : tf2T) : (stSel == 1 ? tf2T : tf1T)
+// ทิศหลัก: CRT ที่ยังไม่จบของ TF ใหญ่สุด (W → D → H4) · ไม่มี → ทิศ HTF 2 (ไม่ใช้ H1 แทน)
+int    styG   = 0
+string styTf  = stSel == 1 ? tf1T : tf2T
+string styCrS = ""
+if crtOn
+    if crtW and f_crLive(crWd, crWs)
+        styG   := crWd
+        styTf  := "W"
+        styCrS := "W"
+    else if crtDy and chSec < 86400 and f_crLive(crDd, crDs)
+        styG   := crDd
+        styTf  := "D"
+        styCrS := "D"
+    else if crtH4 and chSec < 14400 and f_crLive(cr4d, cr4s)
+        styG   := cr4d
+        styTf  := "H4"
+        styCrS := "H4"
+if styG == 0
+    styG := stSel == 1 ? story1 : story2
 
 
 bool   obAOk  = obOn and obUseA and timeframe.in_seconds(obTfA) > timeframe.in_seconds(timeframe.period)
@@ -1382,8 +1467,6 @@ string QT_REQ = "บังคับ (ต้องตรง AMDX)"
 string qtMode  = input.string(QT_SC, "AMDX: ทิศจุดเข้าตรงทิศที่แบบรอบ QT คาด", options=[QT_OFF, QT_SC, QT_REQ], group=QTG, tooltip="ใช้ผลเดียวกับแถว QT ใน Dashboard: ทิศที่ D คาด (สวน M) หรือทิศ Inversion ถ้าผิดคาด\nดู QT 90m ก่อน ถ้ายังไม่มีทิศ → ใช้ QT วัน\nตรง = ✓AMDX (+1) · สวน / ไม่มีทิศ = ✗AMDX")
 bool   qtNoA   = input.bool(true, "ไม่ตั้ง Limit ใหม่ช่วง Q1 ของวัน (Asia 18:00-00:00 NY = Accumulation)", group=QTG, tooltip="เวลาไทย ≈ 06:00-12:00 (ฤดูหนาว US) / 05:00-11:00 (ฤดูร้อน US)")
 bool   qtLines = input.bool(true, "เส้น True Open 90m · True Day Open · High/Low Q1 เซสชัน", group=QTG)
-bool   qtLineU = input.bool(true, "เส้น TO Micro (Open ต้น Q2 ของรอบ 22.5 นาที · ใช้ TF ≤ M5)", group=QTG, tooltip="ระดับ 'หา SELL เหนือ / BUY ใต้ TO' ของแถว QT Micro")
-bool   qtShowU = input.bool(true, "แถบ Quarter: แถว Micro 22.5 นาที (ใช้ TF ≤ M5 · เฉพาะ 90 นาทีปัจจุบัน)", group=QTG, tooltip="แถวบนสุดของแถบ (ติดราคา) · 4 ช่อง Q1-Q4 ของรอบ Micro ใน 90 นาทีปัจจุบัน")
 bool   qtShow  = input.bool(true, "แถบ Quarter ใต้กราฟ (บน 90 นาที · ล่าง วัน)", group=QTG, tooltip="สี: Q1 เทา (A) · Q2 แดง (M) · Q3 เขียว (D) · Q4 ฟ้า (X) · กรอบเข้ม = ช่วงปัจจุบัน")
 int    qtDays  = input.int(2, "แถบ Quarter: ย้อนหลัง (วัน)", minval=1, maxval=5, group=QTG)
 string QTP_AUTO = "อัตโนมัติ (ฝั่งตรงข้าม Dashboard)"
@@ -1803,28 +1886,16 @@ f_qtText(QtC c, float sideLim, int bias, string bTf, float rP, string rT, float 
 
 var QtC qcD = f_qtNew()      // วัน: Q1 Asia · Q2 London · Q3 NY AM · Q4 NY PM
 var QtC qcS = f_qtNew()      // 90 นาที ในเซสชัน
-var QtC qcU = f_qtNew()      // Micro 22.5 นาที ใน 90 นาที
 int  qtB90 = math.floor(qtMin / 90)
 int  qtUQ  = math.floor((qtMin % 90) * 2 / 45)
-// True Open ของรอบ Micro (Open ต้น Q2 · 22.5 นาที) → เส้น TO Micro
-var float quTO  = na
-var int   quTOT = na
-if qtB90 != qtB90[1]
-    quTO  := na
-    quTOT := na
-else if qtUQ == 1 and qtUQ[1] == 0
-    quTO  := open
-    quTOT := time
 qcD.qcUpd(qtDQ == 0 and qtDQ[1] != 0, qtDQ, qtMin % 360 < 90)
 // กราฟเล็กกว่า M15 ที่ประวัติไม่ครบรอบก่อน: กรอบ Q4 ของรอบก่อน (ใช้ตัดสิน Q1) เอาจาก M15 → ได้แบบรอบวันเดียวกับ TF อื่น
 if chSec < 900 and (na(qcD.pH) or qcD.pPart) and not na(q15H) and not na(q15L)
     qcD.pH := q15H
     qcD.pL := q15L
 qcS.qcUpd(qtDQ != qtDQ[1], qtMQ, qtMin % 90 < 23)
-qcU.qcUpd(qtB90 != qtB90[1], qtUQ, ((qtMin % 90) * 2) % 45 < 12)
 float qtLimD = f_qtSide(qcD, qtSideD * qtAtrH1)
 float qtLimS = f_qtSide(qcS, qtSideS * qtAtrH1)
-float qtLimU = f_qtSide(qcU, qtSideS * 0.5 * qtAtrH1)
 
 // ════════════════════════════════════════════════════════════════
 // ███ MODULE ⛓ CHAIN: Quarter บรรจบกัน (Quarter Sequence · LethalityTrader ต่อยอดจาก QT ของ Daye) ███
@@ -2028,7 +2099,7 @@ f_cdQ(float x, bool lo) =>
             // แบบสาย QT: ต้องมี SSMT ตรงทิศใน Quarter (วัน / 90m / Micro)
             if ok and cdQSs
                 int sd = lo ? 1 : -1
-                ok := (qt90Ok and f_ssmt(qcS) == sd) or (qtUOk and f_ssmt(qcU) == sd) or (qtDayOk and f_ssmt(qcD) == sd)
+                ok := (qt90Ok and f_ssmt(qcS) == sd) or (qtDayOk and f_ssmt(qcD) == sd)
     ok
 
 // FVG ของแท่ง TF ใหญ่ (จากแท่งที่สร้างบนกราฟ · 25 แท่งล่าสุด) ที่ยังไม่ถูกปิดทะลุ และไส้ x แตะ
@@ -2163,6 +2234,38 @@ if barstate.isconfirmed and cdL.size() > 0
             cdLv.remove(i)
             cdDr.remove(i)
 
+// CISD ยึดขา: swing (pivot ตาม Swing length) ล่าสุดก่อนจุดสุดของขา → เลเวล = Open แท่งแรกที่ปิดสวนทางนับจาก swing
+f_leg(bool dn) =>
+    float lv = na
+    int   tt = na
+    float xx = na
+    int   bb = na
+    int   pk = -1
+    int   lim = math.min(bar_index - sLen - 1, 120)
+    if lim >= sLen
+        for k = sLen to lim
+            float v = dn ? high[k] : low[k]
+            bool ok = true
+            for j = 1 to sLen
+                float a = dn ? high[k - j] : low[k - j]
+                float b = dn ? high[k + j] : low[k + j]
+                if (dn ? a > v : a < v) or (dn ? b > v : b < v)
+                    ok := false
+                    break
+            if ok
+                pk := k
+                break
+    if pk >= 0
+        for k = pk to 0
+            xx := na(xx) ? (dn ? low[k] : high[k]) : dn ? math.min(xx, low[k]) : math.max(xx, high[k])
+        for k = pk to 0
+            if dn ? close[k] < open[k] : close[k] > open[k]
+                lv := open[k]
+                tt := time[pk]
+                bb := bar_index - pk
+                break
+    [lv, tt, xx, bb]
+
 if (cisdOn or trigCd) and barstate.isconfirmed and inCalc
     // ยืนยัน (ใช้ระดับจากแท่งก่อนหน้า)
     if not na(cdBuR)
@@ -2207,11 +2310,12 @@ if (cisdOn or trigCd) and barstate.isconfirmed and inCalc
         cdDnL := math.min(cdDnL, low)
         cdUpN := 0
         if cdDnN >= cdMin
-            cdBuR  := cdDnO
-            cdBuRT := cdDnT
-            if na(cdBuX)
-                cdBuB := cdDnI
-            cdBuX  := na(cdBuX) ? cdDnL : math.min(cdBuX, cdDnL)
+            [lgLv, lgT, lgX, lgB] = f_leg(true)
+            bool lgOk = not na(lgLv) and lgLv > lgX
+            cdBuR  := lgOk ? lgLv : cdDnO
+            cdBuRT := lgOk ? lgT : cdDnT
+            cdBuB  := lgOk ? lgB : na(cdBuX) ? cdDnI : cdBuB
+            cdBuX  := lgOk ? lgX : na(cdBuX) ? cdDnL : math.min(cdBuX, cdDnL)
     else if close > open
         if cdUpN == 0
             cdUpO := open
@@ -2222,11 +2326,18 @@ if (cisdOn or trigCd) and barstate.isconfirmed and inCalc
         cdUpH := math.max(cdUpH, high)
         cdDnN := 0
         if cdUpN >= cdMin
-            cdBeR  := cdUpO
-            cdBeRT := cdUpT
-            if na(cdBeX)
-                cdBeB := cdUpI
-            cdBeX  := na(cdBeX) ? cdUpH : math.max(cdBeX, cdUpH)
+            [lgLv, lgT, lgX, lgB] = f_leg(false)
+            bool lgOk = not na(lgLv) and lgLv < lgX
+            cdBeR  := lgOk ? lgLv : cdUpO
+            cdBeRT := lgOk ? lgT : cdUpT
+            cdBeB  := lgOk ? lgB : na(cdBeX) ? cdUpI : cdBeB
+            cdBeX  := lgOk ? lgX : na(cdBeX) ? cdUpH : math.max(cdBeX, cdUpH)
+
+// เส้น CISD ที่ยังไม่ถูกใช้ ยืดไปทางขวาถึงแท่งล่าสุด
+if barstate.islast and cdL.size() > 0
+    for i = 0 to cdL.size() - 1
+        line.set_x2(cdL.get(i), time)
+        label.set_x(cdLb.get(i), time)
 
 // PSP: แท่งเดียวกัน (±1 แท่งรอบจุด Sweep) ทองกับเงินปิดคนละสี
 f_psp(int off) =>
@@ -2644,7 +2755,7 @@ if barstate.isconfirmed and inCalc
         int    qdDir = qdDirG
         int    qsUse = qt90Ok ? qsDir : 0
         int    qtDir = qsUse != 0 ? qsUse : qtDayOk ? qdDir : 0
-        bool   ssOk  = (qt90Ok and f_ssmt(qcS) == dir) or (qtUOk and f_ssmt(qcU) == dir) or (qtDayOk and f_ssmt(qcD) == dir)
+        bool   ssOk  = (qt90Ok and f_ssmt(qcS) == dir) or (qtDayOk and f_ssmt(qcD) == dir)
         bool   smtOk = smtHit or ssOk
         bool   psp   = pspOn and useSMT and f_psp(bar_index - swBar)
         bool   amdx  = amdOn and not na(ep) and qtDir == dir
@@ -3028,7 +3139,35 @@ f_smD(bool on, string tf, int a, bool lu, bool ld) =>
 string dPos = dashPos == "บนขวา" ? position.top_right : dashPos == "ล่างซ้าย" ? position.bottom_left : dashPos == "บนซ้าย" ? position.top_left : position.bottom_right
 var array<line>  hvLn = array.new<line>()
 var array<label> hvLb = array.new<label>()
-var table dash = table.new(dPos, 2, 14, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
+f_crTxt(string acc, string nm, int sec, int d, int st) =>
+    string r = acc
+    if sec > chSec and f_crLive(d, st)
+        string one = nm + " " + (d == 1 ? "▲" : "▼") + (st == 1 ? " 50%✓" : "")
+        r := r == "" ? one : r + " · " + one
+    r
+
+// กรอบ CRT ของทิศหลัก (High · 50% · Low) · CRT ที่จบแล้วไม่วาด
+var array<line>  crLn = array.new<line>()
+var array<label> crLb = array.new<label>()
+if barstate.islast
+    for x in crLn
+        line.delete(x)
+    for x in crLb
+        label.delete(x)
+    crLn.clear()
+    crLb.clear()
+    if crtOn and crtLines and styCrS != ""
+        float bH = styCrS == "W" ? crWh : styCrS == "D" ? crDh : cr4h
+        float bL = styCrS == "W" ? crWl : styCrS == "D" ? crDl : cr4l
+        int   bT = styCrS == "W" ? crWt : styCrS == "D" ? crDt : cr4t
+        if not na(bH) and not na(bL) and not na(bT)
+            int xR = time + 8 * timeframe.in_seconds(timeframe.period) * 1000
+            for k = 0 to 2
+                float y = k == 0 ? bH : k == 1 ? (bH + bL) / 2 : bL
+                crLn.push(line.new(bT, y, xR, y, xloc=xloc.bar_time, color=colCRT, width=lw, style=k == 1 ? line.style_dotted : line.style_dashed))
+                crLb.push(label.new(xR, y, styCrS + (k == 0 ? "-CRT H" : k == 1 ? "-CRT 50%" : "-CRT L"), xloc=xloc.bar_time, style=label.style_label_left, color=cNone, textcolor=colCRT, size=txtSz))
+
+var table dash = table.new(dPos, 2, 15, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
 
 if barstate.islast
     array<float> vp = array.new<float>()
@@ -3128,7 +3267,7 @@ if barstate.islast
         color  dim  = color.new(fg, 40)
         int    sty  = styG
         string sSrc = styTf
-        string sTxt = sty == 1 ? "▲ Bullish (" + sSrc + ")" : sty == -1 ? "▼ Bearish (" + sSrc + ")" : "— No trend"
+        string sTxt = (sty == 1 ? "▲ Bullish (" : sty == -1 ? "▼ Bearish (" : "— No trend (") + sSrc + (styCrS != "" ? "-CRT" : "") + ")" + (h1On and h2On ? (story2 == 0 ? " · " + tf2T + " รอยืนยัน" : story1 != 0 and story1 != story2 ? " · " + tf1T + "/" + tf2T + " ไม่ตรง" : "") : "")
         color  sCol = sty == 1 ? colS : sty == -1 ? colR : dim
         string arw  = dir == 1 ? "▲ " : "▼ "
         string stTxt = ss == 0 ? (skip != "" ? skip : inSess ? (obOn and obPoi != "ปิด" ? "รอราคาแตะเลเวล HTF / OB" : "รอราคาแตะเลเวล HTF") : "นอก Session") : ss == 1 ? arw + "ในโซน " + zTxt + " · รอ Sweep" : ss == 2 or ss == 3 ? arw + "Sweep ✓ · รอ MSS " + (dir == 1 ? "> " : "< ") + str.tostring(mLvl, format.mintick) : arw + "MSS ✓ · กำลังมาร์กจุดเข้า"
@@ -3187,18 +3326,14 @@ if barstate.islast
         string qS  = qsTxG
         int    qSd = qsDirG
         string qSb = qsDbG
-        [qU, qUd, qUb] = f_qtText(qcU, qtLimU, sty, sSrc, nR, tR, nS, tS)
         // ช่วงปัจจุบัน: TF ที่คำนวณได้ใช้เวลาแท่ง · TF ที่คำนวณไม่ได้ใช้เวลาจริง (แท่งใหญ่คร่อมหลายช่วง)
         int    qmN = (hour(timenow, "America/New_York") * 60 + minute(timenow, "America/New_York") + 360) % 1440
         int    qD0 = qtDayOk ? qtDQ : math.floor(qmN / 360)
         int    qM0 = qt90Ok ? qtMQ : math.floor((qmN % 360) / 90)
-        int    qU0 = qtUOk ? qtUQ : math.floor((qmN % 90) * 2 / 45)
         table.cell(dash, 0, 8, "QT วัน · " + qnm.get(qD0), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
         table.cell(dash, 1, 8, qtDayOk ? qD : "ใช้ TF ≤ H1", text_color=qtDayOk and qDd == 1 ? colS : qtDayOk and qDd == -1 ? colR : qtDayOk ? fg : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qtDayOk ? qDb : "")
         table.cell(dash, 0, 9, "QT 90m · Q" + str.tostring(qM0 + 1), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
         table.cell(dash, 1, 9, qt90Ok ? qS : "ใช้ TF ≤ M30", text_color=qt90Ok and qSd == 1 ? colS : qt90Ok and qSd == -1 ? colR : qt90Ok ? fg : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qt90Ok ? qSb : "")
-        table.cell(dash, 0, 10, "QT Micro · Q" + str.tostring(qU0 + 1), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
-        table.cell(dash, 1, 10, qtUOk ? qU : "ใช้ TF ≤ M5", text_color=qtUOk and qUd == 1 ? colS : qtUOk and qUd == -1 ? colR : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qtUOk ? qUb : "")
         // CISD ล่าสุด (▲ / ▼ ที่เกิดหลังสุด)
         bool   cdUp = cdU.bar >= cdD.bar
         CisdEv cdN  = cdUp ? cdU : cdD
@@ -3270,6 +3405,14 @@ if barstate.islast
         string wmT = "สัปดาห์ " + (wq0 >= 0 ? "Q" + str.tostring(wq0 + 1) + " " : "— ") + f_wkNm(wq0) + " · เดือน " + (mq0 >= 0 ? "Q" + str.tostring(mq0 + 1) + " (สัปดาห์ที่ " + str.tostring(mq0 + 1) + ")" : "— (นอก Quarter)") + (ew != "" ? " · ⚠ " + ew + " ไม่ตั้งไม้" : "")
         table.cell(dash, 0, 13, "QT สัปดาห์ · เดือน", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
         table.cell(dash, 1, 13, wmT, text_color=ew != "" ? colR : fg, text_size=size.tiny, text_halign=text.align_right)
+        // CRT ที่ยังไม่จบ (TF ที่ใหญ่กว่ากราฟ)
+        string crTx = ""
+        if crtOn
+            crTx := f_crTxt(crTx, "W", 604800, crWd, crWs)
+            crTx := f_crTxt(crTx, "D", 86400, crDd, crDs)
+            crTx := f_crTxt(crTx, "H4", 14400, cr4d, cr4s)
+        table.cell(dash, 0, 14, "CRT", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 14, not crtOn ? "ปิด" : crTx == "" ? "— ไม่มี CRT ที่ยังไม่จบ" : crTx, text_color=styCrS != "" ? (styG == 1 ? colS : colR) : dim, text_size=size.tiny, text_halign=text.align_right)
 
 // ════════════════════════════════════════════════════════════════
 // ███ QT: เส้น True Open / Q1 + แถบ Quarter ใต้กราฟ (วาดตอนแท่งสุดท้าย) ███
@@ -3299,8 +3442,6 @@ if barstate.islast
             if qtMQ > 0
                 f_qtLine(qsH, qsHT, "Q1 H" + (qsMH ? " ✓กวาด" : ""), color.new(colR, 30), line.style_dotted)
                 f_qtLine(qsL, qsLT, "Q1 L" + (qsML ? " ✓กวาด" : ""), color.new(colS, 30), line.style_dotted)
-        if qtUOk and qtLineU and qtUQ >= 1
-            f_qtLine(quTO, quTOT, "TO Micro", color.new(chart.fg_color, 55), line.style_dotted)
 
 // แถบ Quarter: เฉพาะ TF ที่ตรงขอบช่วง (≤ H1) · ข้อความเต็มเมื่อช่วงกว้างพอ · วางฝั่งตรงข้าม Dashboard (ไม่ถูกบัง)
 if qtShow and qtDayOk and barstate.islast
@@ -3316,7 +3457,7 @@ if qtShow and qtDayOk and barstate.islast
     float qh   = qrg * 0.035
     bool  top  = qtPos == "บน" or (qtPos == QTP_AUTO and str.startswith(dashPos, "ล่าง"))
     // แถว Micro (ถ้ามี) ติดราคา → แถว 90m → แถววันอยู่ด้านนอก
-    bool  uRow = qtShowU and qtUOk
+    bool  uRow = false
     float yUa  = top ? qhi + qrg * 0.06 : qlo - qrg * 0.03
     float yUb  = top ? yUa + qh * 0.7 : yUa - qh * 0.7
     float y9a  = uRow ? yUb : yUa
@@ -3339,13 +3480,6 @@ if qtShow and qtDayOk and barstate.islast
                 int  t1 = t0 + m * 5400000
                 bool c2 = cur and m == qtMQ
                 qtB.push(box.new(t1, math.max(y9a, y9b), t1 + 5400000, math.min(y9a, y9b), xloc=xloc.bar_time, border_color=c2 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c2 ? 2 : 1, bgcolor=qc.get(m)))
-    // แถว Micro: 4 ช่อง 22.5 นาทีของ 90 นาทีปัจจุบัน
-    if uRow
-        int tU0 = tCyc + qtB90 * 5400000
-        for u = 0 to 3
-            int  t2 = tU0 + u * 1350000
-            bool c3 = u == qtUQ
-            qtB.push(box.new(t2, math.max(yUa, yUb), t2 + 1350000, math.min(yUa, yUb), xloc=xloc.bar_time, border_color=c3 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c3 ? 2 : 1, bgcolor=qc.get(u)))
 else if barstate.islast and qtB.size() > 0
     while qtB.size() > 0
         box.delete(qtB.pop())
