@@ -1,0 +1,137 @@
+// ═══ MODULE: psp ═══
+// PSP เทียบสัญลักษณ์คู่ บน H4 · H1 · M30 · M15 · M5 (เลือก TF ได้ · ปิด = ไม่ดึงข้อมูล) · เส้นไส้ชนไส้
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 617–746)
+// ต้องมีก่อน: core · ssmt (ssSym ssInv)
+// ส่งออก: psD psP1 psX1 psP2 psX2 (ต่อ TF) · psNew · f_at()
+// ภาระ: request.security ≈ 3 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+// ═══════════════════════════ PSP (สแกน H4 → M5) ═══════════════════════════
+// PSP: แท่งที่ทำจุดสุดใหม่ของ N แท่ง ปิดคนละสีกับสัญลักษณ์ที่เทียบ (XAG) → เส้นจากปลายไส้จุดสุดเดิม → ปลายไส้แท่ง PSP
+//      เก็บเฉพาะชุดล่าสุดของแต่ละ TF · เส้นที่ทับกันรวมเป็นเส้นเดียว · รายชื่อ TF อยู่ใน Dashboard
+G6 = "⑥ PSP (H4 → M5)"
+psOn  = input.bool(true, "PSP", inline = "p0", group = G6)
+psCol = input.color(#FF9800, "", inline = "p0", group = G6)
+psLen = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", 3, 50, group = G6)
+psMrg = input.float(0.15, "รวมเส้นถ้าห่างไม่เกิน (x ATR)", 0, 2, 0.05, group = G6)
+ps0 = input.bool(false, "H4", inline = "pt", group = G6)
+ps1 = input.bool(true, "H1", inline = "pt", group = G6)
+ps2 = input.bool(false, "M30", inline = "pt", group = G6)
+ps3 = input.bool(true, "M15", inline = "pt", group = G6)
+ps4 = input.bool(true, "M5", inline = "pt", group = G6)
+
+f_ev() =>
+    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 800)
+    float lw = ta.lowest(low, psLen)[1]
+    float hi = ta.highest(high, psLen)[1]
+    int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
+    int   hiT = time[1 - ta.highestbars(high, psLen)[1]]
+    bool kU = ssInv ? xc < xo : xc > xo
+    bool kD = ssInv ? xc > xo : xc < xo
+    bool dv = not na(xc) and ((close > open and kD) or (close < open and kU))
+    int   pd = na
+    float p1 = na
+    int   x1 = na
+    float p2 = na
+    if dv and low < lw
+        pd := 1
+        p1 := lw
+        x1 := lwT
+        p2 := low
+    else if dv and high > hi
+        pd := -1
+        p1 := hi
+        x1 := hiT
+        p2 := high
+    [pd, p1, x1, p2, barstate.isconfirmed ? time : na]
+
+var array<int>    psD  = array.new<int>(5, 0)
+var array<float>  psP1 = array.new<float>(5, na)
+var array<int>    psX1 = array.new<int>(5, na)
+var array<float>  psP2 = array.new<float>(5, na)
+var array<int>    psX2 = array.new<int>(5, na)
+var array<int>    evL  = array.new<int>(5, 0)
+var array<string> TFN = array.from("H4", "H1", "M30", "M15", "M5")
+
+// หาแท่งบนกราฟที่ทำปลายไส้นั้นจริง (TF กราฟเล็กกว่า) หรือแท่งกราฟที่ครอบเวลานั้น (TF กราฟใหญ่กว่า)
+f_at(int t, int dur, float p, bool lo) =>
+    int r = t
+    int hit = na
+    float tk2 = syminfo.mintick * 2
+    for i = 0 to 499
+        if na(time[i])
+            break
+        if time[i] <= t
+            r := na(hit) ? time[i] : hit
+            break
+        if time[i] < t + dur and (lo ? low[i] <= p + tk2 : high[i] >= p - tk2)
+            hit := time[i]
+        r := na(hit) ? r : hit
+    r
+
+f_put(int i, int pd, float p1, int x1, float p2, int et, int dur) =>
+    bool nw = false
+    if psOn and not na(et) and et != evL.get(i)
+        evL.set(i, et)
+        if not na(pd)
+            psD.set(i, pd)
+            psP1.set(i, p1)
+            psX1.set(i, f_at(x1, dur, p1, pd > 0))
+            psP2.set(i, p2)
+            psX2.set(i, f_at(et, dur, p2, pd > 0))
+            nw := true
+    nw
+
+f_tf(int i, string tf) =>
+    int px0 = psX2.get(i)
+    int dur = int(timeframe.in_seconds(tf) * 1000)
+    if timeframe.in_seconds() > timeframe.in_seconds(tf)
+        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev(), calc_bars_count = 800)
+        if a5.size() > 0
+            for j = 0 to a5.size() - 1
+                f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), dur)
+    else
+        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 800)
+        f_put(i, b1, b2, b3, b4, b5, dur)
+    psX2.get(i) != px0
+
+// ปิด TF ไหน = ไม่ดึงข้อมูล TF นั้นเลย
+bool hq0 = false
+bool hq1 = false
+bool hq2 = false
+bool hq3 = false
+bool hq4 = false
+if psOn and ps0
+    hq0 := f_tf(0, "240")
+if psOn and ps1
+    hq1 := f_tf(1, "60")
+if psOn and ps2
+    hq2 := f_tf(2, "30")
+if psOn and ps3
+    hq3 := f_tf(3, "15")
+if psOn and ps4
+    hq4 := f_tf(4, "5")
+bool psNew = hq0 or hq1 or hq2 or hq3 or hq4
+
+// วาดใหม่เฉพาะแท่งสุดท้าย · ใช้แท่งไส้เดียวกัน → เส้นเดียว (เริ่มจากจุดที่ไกลสุด)
+var array<line> psL = array.new<line>()
+float atrH = ta.atr(14)
+if barstate.islast and (barstate.isconfirmed or barstate.islastconfirmedhistory or psNew)
+    while psL.size() > 0
+        psL.pop().delete()
+    int   hxDt  = int(timeframe.in_seconds() * 1000)
+    float hxTol = psMrg * nz(atrH)
+    array<int> hxPu = array.new<int>(5, 0)
+    for i = 0 to 4
+        if psOn and not na(psX2.get(i)) and hxPu.get(i) == 0
+            hxPu.set(i, 1)
+            int   a1 = psX1.get(i)
+            float b1 = psP1.get(i)
+            if i < 4
+                for j = i + 1 to 4
+                    if hxPu.get(j) == 0 and not na(psX2.get(j)) and psD.get(j) == psD.get(i) and math.abs(psP2.get(j) - psP2.get(i)) <= hxTol and math.abs(psX2.get(j) - psX2.get(i)) <= hxDt * 3
+                        hxPu.set(j, 1)
+                        if psX1.get(j) < a1
+                            a1 := psX1.get(j)
+                            b1 := psP1.get(j)
+            psL.push(line.new(a1, b1, psX2.get(i), psP2.get(i), xloc = xloc.bar_time, color = psCol, width = 1))

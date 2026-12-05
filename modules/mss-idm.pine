@@ -1,0 +1,123 @@
+// ═══ MODULE: mss-idm ═══
+// MSS / IDM บน TF กราฟ (จาก HTF CE0.5)
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 429–544)
+// ต้องมีก่อน: inputs/helpers/types ในไฟล์ต้นทางบรรทัด 8–171
+// ส่งออก: ดูในไฟล์
+// ภาระ: request.security ≈ 0 จุด
+// สถานะ: 🧩 ดิบ — คัดลอกจากอินดี้ต้นทาง ต้องเอา inputs/helpers ที่ระบุมาด้วย
+
+// ═══════════════════════ MSS / IDM (TF กราฟ) ═══════════════════════
+float ph  = ta.pivothigh(high, pivLen, pivLen)
+float pl  = ta.pivotlow(low, pivLen, pivLen)
+float iph = ta.pivothigh(high, idmLen, idmLen)
+float ipl = ta.pivotlow(low, idmLen, idmLen)
+int   ipT = time[idmLen]
+
+var float shP = na
+var int   shT = na
+var bool  shU = true
+var float slP = na
+var int   slT = na
+var bool  slU = true
+if not na(ph)
+    shP := ph
+    shT := time[pivLen]
+    shU := false
+if not na(pl)
+    slP := pl
+    slT := time[pivLen]
+    slU := false
+
+bool fvgB = low > high[2] or low[1] > high[3]
+bool fvgS = high < low[2] or high[1] < low[3]
+
+// MSS ต้องยืนยัน: หลังแท่งทะลุ แท่งถัดไป (ภายใน mssBars แท่ง) ต้องวิ่งต่อ
+// ปิดกลับไปอีกฝั่งของระดับ MSS ก่อน = แค่ sweep → ยกเลิก
+bool   strictC = mssConf == "ปิดเลย High/Low แท่งทะลุ"
+var bool  bPend = false
+var float bPLvl = na
+var int   bPFrom = na
+var float bPEx  = na
+var int   bPBar = na
+var bool  bPFvg = false
+var bool  sPend = false
+var float sPLvl = na
+var int   sPFrom = na
+var float sPEx  = na
+var int   sPBar = na
+var bool  sPFvg = false
+
+bool  bMss  = false
+float bMssL = na
+int   bMssT = na
+if not shU and not na(shP) and close > shP
+    shU := true
+    if mssBars == 0
+        if not needFvg or fvgB
+            bMss  := true
+            bMssL := shP
+            bMssT := shT
+    else
+        bPend  := true
+        bPLvl  := shP
+        bPFrom := shT
+        bPEx   := high
+        bPBar  := bar_index
+        bPFvg  := fvgB
+else if bPend and bar_index > bPBar
+    bPFvg := bPFvg or fvgB
+    if close < bPLvl
+        bPend := false
+    else if strictC ? close > bPEx : close > bPLvl
+        bPend := false
+        if not needFvg or bPFvg
+            bMss  := true
+            bMssL := bPLvl
+            bMssT := bPFrom
+    else if bar_index - bPBar >= mssBars
+        bPend := false
+
+bool  sMss  = false
+float sMssL = na
+int   sMssT = na
+if not slU and not na(slP) and close < slP
+    slU := true
+    if mssBars == 0
+        if not needFvg or fvgS
+            sMss  := true
+            sMssL := slP
+            sMssT := slT
+    else
+        sPend  := true
+        sPLvl  := slP
+        sPFrom := slT
+        sPEx   := low
+        sPBar  := bar_index
+        sPFvg  := fvgS
+else if sPend and bar_index > sPBar
+    sPFvg := sPFvg or fvgS
+    if close > sPLvl
+        sPend := false
+    else if strictC ? close < sPEx : close < sPLvl
+        sPend := false
+        if not needFvg or sPFvg
+            sMss  := true
+            sMssL := sPLvl
+            sMssT := sPFrom
+    else if bar_index - sPBar >= mssBars
+        sPend := false
+
+var int   lbTime = na
+var float lbLvl  = na
+var int   lbFrom = na
+var int   lsTime = na
+var float lsLvl  = na
+var int   lsFrom = na
+if bMss
+    lbTime := time
+    lbLvl  := bMssL
+    lbFrom := bMssT
+if sMss
+    lsTime := time
+    lsLvl  := sMssL
+    lsFrom := sMssT

@@ -1,0 +1,123 @@
+// ═══ MODULE: msnr ═══
+// MSNR: A · V · SBR · RBS จาก TF ที่เลือก · Fresh/แตะแล้ว · แสดงใกล้ราคาบน/ล่าง N · f_msNear(ราคา)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 747–862)
+// ต้องมีก่อน: core · qt-engine (lvTol)
+// ส่งออก: mlP mlK mlT mlF (ระดับทั้งหมด) · f_msNear(p)
+// ภาระ: request.security ≈ 1 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+// ═══════════════════════════ MSNR (Malaysian SnR) ═══════════════════════════
+// A = จุดสูงของเนื้อเทียน (Resistance) · V = จุดต่ำของเนื้อเทียน (Support) · ใช้ราคาปิดของ TF นั้นตัดสิน
+// A ถูกปิดทะลุขึ้น = RBS (Resistance → Support) · V ถูกปิดทะลุลง = SBR (Support → Resistance) · RBS/SBR ถูกปิดทะลุอีก = ลบ
+// Fresh = ยังไม่มีไส้มาแตะหลังเกิด (เส้นทึบ) · แตะแล้ว = เส้นประ · แสดงเฉพาะที่ใกล้ราคา บน N / ล่าง N
+G7 = "⑨ MSNR (A · V · SBR · RBS)"
+msOn  = input.bool(true, "MSNR", inline = "m0", group = G7)
+msTf  = input.timeframe("60", "TF", inline = "m0", group = G7)
+msLen = input.int(3, "Swing (แท่งซ้าย/ขวา ของ TF นั้น)", 1, 10, group = G7)
+msN   = input.int(3, "แสดงเหนือ / ใต้ราคา (เส้น)", 1, 10, group = G7)
+msRes = input.color(#e91e63, "Resistance (A · SBR)", inline = "mc", group = G7)
+msSup = input.color(#00897b, "Support (V · RBS)", inline = "mc", group = G7)
+f_msE() =>
+    float pa = ta.pivothigh(math.max(open, close), msLen, msLen)
+    float pv = ta.pivotlow(math.min(open, close), msLen, msLen)
+    int j = msLen + 1
+    [pa[1], time[j], time_close[j], close[j] >= open[j], pv[1], close[1], high[1], low[1], time[1]]
+string msTfx = timeframe.in_seconds(msTf) < chS ? timeframe.period : msTf
+int    msS   = timeframe.in_seconds(msTfx)
+string msNm  = msS >= 86400 ? "D" : msS >= 3600 ? "H" + str.tostring(msS / 3600) : "M" + str.tostring(msS / 60)
+[mA, mT, mTc, mBull, mV, mC, mH, mL, mBt] = if msOn
+    request.security(tk, msTfx, f_msE(), lookahead = barmerge.lookahead_on, calc_bars_count = 800)
+else
+    [float(na), int(na), int(na), false, float(na), float(na), float(na), float(na), int(na)]
+// เวลาแท่งบนกราฟที่เป็นจุดของระดับ: ราคาปิด = แท่งสุดท้ายของแท่ง TF นั้น · ราคาเปิด = แท่งแรก
+int msXc = na(mTc) ? mT : mTc - chS * 1000
+// k: 1 = A · -1 = V · 2 = SBR · -2 = RBS (บวก = Resistance · ลบ = Support)
+var array<float> mlP = array.new<float>()
+var array<int>   mlK = array.new<int>()
+var array<int>   mlT = array.new<int>()
+var array<bool>  mlF = array.new<bool>()
+if msOn and not na(mBt) and mBt != nz(mBt[1])
+    if mlP.size() > 0
+        for i = mlP.size() - 1 to 0
+            float p = mlP.get(i)
+            int   k = mlK.get(i)
+            bool  rm = false
+            if k == 1 and mC > p
+                mlK.set(i, -2)
+                mlF.set(i, true)
+            else if k == -1 and mC < p
+                mlK.set(i, 2)
+                mlF.set(i, true)
+            else if (k == -2 and mC < p) or (k == 2 and mC > p)
+                rm := true
+            else if mlF.get(i) and (k > 0 ? mH >= p : mL <= p)
+                mlF.set(i, false)
+            if rm
+                mlP.remove(i)
+                mlK.remove(i)
+                mlT.remove(i)
+                mlF.remove(i)
+    if not na(mA)
+        mlP.push(mA)
+        mlK.push(1)
+        mlT.push(mBull ? msXc : mT)
+        mlF.push(true)
+    if not na(mV)
+        mlP.push(mV)
+        mlK.push(-1)
+        mlT.push(mBull ? mT : msXc)
+        mlF.push(true)
+    while mlP.size() > 80
+        mlP.shift()
+        mlK.shift()
+        mlT.shift()
+        mlF.shift()
+float msAtr = ta.atr(14)
+// ระดับ MSNR ที่ใกล้ราคา p (≤ 0.3 ATR) → ข้อความ เช่น "RBS H1 3741.20"
+f_msNear(float p) =>
+    string r = ""
+    float  bd = 0.3 * nz(msAtr)
+    if msOn and not na(p) and mlP.size() > 0
+        for i = 0 to mlP.size() - 1
+            float d = math.abs(mlP.get(i) - p)
+            if d <= bd
+                bd := d
+                int k = mlK.get(i)
+                r := (k == 1 ? "A " : k == -1 ? "V " : k == 2 ? "SBR " : "RBS ") + msNm + " " + str.tostring(mlP.get(i), format.mintick)
+    r
+var array<line>  msLn = array.new<line>()
+var array<label> msLb = array.new<label>()
+if barstate.islast
+    while msLn.size() > 0
+        msLn.pop().delete()
+    while msLb.size() > 0
+        msLb.pop().delete()
+    if msOn and mlP.size() > 0
+        array<float> dU = array.new<float>()
+        array<float> dL = array.new<float>()
+        for i = 0 to mlP.size() - 1
+            float d = mlP.get(i) - close
+            (d >= 0 ? dU : dL).push(math.abs(d))
+        dU.sort()
+        dL.sort()
+        float cU = dU.size() > 0 ? dU.get(math.min(msN, dU.size()) - 1) : -1.0
+        float cL = dL.size() > 0 ? dL.get(math.min(msN, dL.size()) - 1) : -1.0
+        int xr = time + int(chS * 1000 * 6)
+        for i = 0 to mlP.size() - 1
+            float p = mlP.get(i)
+            float d = p - close
+            if d >= 0 ? math.abs(d) <= cU : math.abs(d) <= cL
+                int   k = mlK.get(i)
+                color c = k > 0 ? msRes : msSup
+                string tx = (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : "RBS") + " " + msNm
+                msLn.push(line.new(mlT.get(i), p, xr, p, xloc = xloc.bar_time, color = color.new(c, mlF.get(i) ? 20 : 50), width = 1, style = mlF.get(i) ? line.style_solid : line.style_dashed))
+                int hit = -1
+                if msLb.size() > 0
+                    for j = 0 to msLb.size() - 1
+                        if math.abs(msLb.get(j).get_y() - p) < lvTol
+                            hit := j
+                            break
+                if hit >= 0
+                    msLb.get(hit).set_text(msLb.get(hit).get_text() + " · " + tx)
+                else
+                    msLb.push(label.new(xr, p, tx, xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = c, size = size.tiny))

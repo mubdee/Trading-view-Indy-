@@ -1,0 +1,160 @@
+// ═══ MODULE: ob ═══
+// OB PRO 3 แท่ง (Supply/Demand) TF กราฟ + TF 2 · กรอง Sweep/Engulf/Displacement/ความสูง ATR · แสดงใกล้ราคาบน/ล่าง N
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 957–1109)
+// ต้องมีก่อน: core (tk chS)
+// ส่งออก: obZones (array<ObZone>: isSup mitigated top bot tf)
+// ภาระ: request.security ≈ 1 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+// ════════════════════════════════════════════════════════════════
+// ███ OB PRO (TF กราฟ) — จาก MSNR&OB&QT Super · Supply & Demand / Orderblocks 3 แท่ง ███
+// แสดงเฉพาะโซนใกล้ราคา: เหนือราคา N โซน / ใต้ราคา N โซน (ค่าเริ่ม 5 / 5) · OB TF 2 เปิด/ปิดได้
+// ════════════════════════════════════════════════════════════════
+OBG1 = "⑦ OB (TF กราฟ)"
+obOn      = input.bool(true, "เปิดโซน OB", group = OBG1)
+obUpN     = input.int(5, "แสดงโซนเหนือราคา", 0, 30, inline = "obn", group = OBG1)
+obDnN     = input.int(5, "ใต้ราคา", 0, 30, inline = "obn", group = OBG1)
+obCreate  = input.string("Wick to Wick", "Imbalance (การเกิดโซน)", options = ["Wick to Wick", "Wick to Open"], group = OBG1)
+obDraw    = input.string("Wick", "วาดโซนจาก", options = ["Wick", "Open"], group = OBG1)
+ob2On     = input.bool(true, "OB TF 2", inline = "ob2", group = OBG1)
+ob2Tf     = input.timeframe("15", "", inline = "ob2", group = OBG1)
+obShowLbl = input.bool(true, "ป้ายในโซน (เช่น 5M Demand OB)", group = OBG1)
+obExt     = input.int(15, "ยื่นโซนไปทางขวา (แท่ง)", 0, 200, group = OBG1)
+obReqOpp  = input.bool(false, "แท่ง OB ต้องเป็นสีตรงข้าม (แบบ JP7FX)", group = OBG1)
+obPrevOn  = input.bool(true, "แท่งก่อนหน้าห้ามทำไส้เกินแท่ง OB", inline = "obp", group = OBG1)
+obPrevN   = input.int(2, "แท่ง", 1, 10, inline = "obp", group = OBG1)
+obSweep   = input.bool(true, "แท่ง OB ต้องกวาดไส้แท่งก่อนหน้า", group = OBG1)
+obEngulf  = input.bool(true, "แท่งถัดไปต้องปิดกลืนแท่ง OB", group = OBG1)
+obDispA   = input.float(0.0, "Displacement: เนื้อแท่ง 2 ≥ (x ATR) · 0 = ปิด", 0.0, step = 0.1, group = OBG1)
+obMaxHA   = input.float(3.0, "ความสูงโซนไม่เกิน (x ATR) · 0 = ปิด", 0.0, step = 0.5, group = OBG1)
+obRemove  = input.string("Wick fully through", "ลบโซนเมื่อ", options = ["Wick fully through", "Close beyond"], group = OBG1)
+obFilter  = input.string("All Active", "แสดงโซน", options = ["All Active", "Fresh Only"], group = OBG1)
+obCSupF   = input.color(color.new(color.red, 88),   "Supply Fresh / Mitigated", inline = "obcs", group = OBG1)
+obCSupM   = input.color(color.new(color.gray, 88),  "", inline = "obcs", group = OBG1)
+obCDemF   = input.color(color.new(color.green, 88), "Demand Fresh / Mitigated", inline = "obcd", group = OBG1)
+obCDemM   = input.color(color.new(color.gray, 88),  "", inline = "obcd", group = OBG1)
+
+// แท่ง OB = [o+2], แท่ง 2 = [o+1], แท่ง 3 = [o] (แท่งยืนยัน)
+ob_detect(int o, float mh, bool dw) =>
+    float a    = ta.atr(14)
+    bool  wickMode = obCreate == "Wick to Wick"
+    float bTop = math.max(open[o + 2], close[o + 2])
+    float bBot = math.min(open[o + 2], close[o + 2])
+    bool  pSup = true
+    bool  pDem = true
+    if obPrevOn
+        for k = 1 to obPrevN
+            if high[o + 2 + k] > high[o + 2]
+                pSup := false
+            if low[o + 2 + k] < low[o + 2]
+                pDem := false
+    bool  dispOk = obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]
+    bool  c1S  = obReqOpp ? close[o + 2] > open[o + 2] : true
+    float c3T  = wickMode ? high[o] : math.max(open[o], close[o])
+    float sTop = math.max(high[o + 2], high[o + 1])
+    float sBot = dw ? low[o + 2] : bBot
+    bool  qS   = (not obSweep or high[o + 2] > high[o + 3]) and (not obEngulf or close[o + 1] < low[o + 2]) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
+    bool  sup  = c1S and close[o + 1] < open[o + 1] and c3T < low[o + 2] and pSup and dispOk and qS
+    bool  c1D  = obReqOpp ? close[o + 2] < open[o + 2] : true
+    float c3B  = wickMode ? low[o] : math.min(open[o], close[o])
+    float dBot = math.min(low[o + 2], low[o + 1])
+    float dTop = dw ? high[o + 2] : bTop
+    bool  qD   = (not obSweep or low[o + 2] < low[o + 3]) and (not obEngulf or close[o + 1] > high[o + 2]) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
+    bool  dem  = c1D and close[o + 1] > open[o + 1] and c3B > high[o + 2] and pDem and dispOk and qD
+    [sup, sTop, sBot, dem, dTop, dBot, time[o + 2]]
+
+[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = ob_detect(0, obMaxHA, obDraw == "Wick")
+
+f_tfs(int s) =>
+    s % 86400 == 0 ? str.tostring(s / 86400) + "D" : s % 3600 == 0 ? str.tostring(s / 3600) + "H" : str.tostring(s / 60) + "M"
+string obTxt = f_tfs(chS)
+string ob2Tx = f_tfs(timeframe.in_seconds(ob2Tf))
+f_ob2() =>
+    [a, b, c, d, e, f, g] = ob_detect(0, obMaxHA, obDraw == "Wick")
+    [a[1], b[1], c[1], d[1], e[1], f[1], g[1], time[1]]
+[o2S, o2ST, o2SB, o2D, o2DT, o2DB, o2T1, o2t] = if obOn and ob2On
+    request.security(tk, ob2Tf, f_ob2(), lookahead = barmerge.lookahead_on, calc_bars_count = 600)
+else
+    [false, float(na), float(na), false, float(na), float(na), int(na), int(na)]
+int obExtMs = int(chS * 1000 * obExt)
+
+type ObZone
+    box   bx
+    bool  isSup
+    bool  mitigated
+    float top
+    float bot
+    int   createdBar
+    string tf
+
+var array<ObZone> obZones = array.new<ObZone>()
+
+ob_color(ObZone z) =>
+    z.isSup ? (z.mitigated ? obCSupM : obCSupF) : (z.mitigated ? obCDemM : obCDemF)
+
+ob_create(bool isSup, float top, float bot, int t1, string tx) =>
+    if obZones.size() > 0
+        for i = obZones.size() - 1 to 0
+            ObZone o = obZones.get(i)
+            if o.isSup == isSup and o.tf == tx and bot <= o.top and top >= o.bot
+                o.bx.delete()
+                obZones.remove(i)
+    ObZone z = ObZone.new(na, isSup, false, top, bot, bar_index, tx)
+    z.bx := box.new(left = t1, top = top, right = time + obExtMs, bottom = bot, xloc = xloc.bar_time, border_color = tx == obTxt ? color(na) : color.new(isSup ? color.red : color.green, 50), border_width = 1, border_style = line.style_dotted, bgcolor = ob_color(z), text = obShowLbl ? tx + (isSup ? " Supply OB" : " Demand OB") : "", text_color = isSup ? color.red : color.green, text_size = size.tiny, text_halign = text.align_right, text_valign = text.align_center)
+    obZones.push(z)
+    if obZones.size() > 80
+        obZones.shift().bx.delete()
+
+if obOn and barstate.isconfirmed
+    if obcS
+        ob_create(true, obcSTop, obcSBot, obcT1, obTxt)
+    if obcD
+        ob_create(false, obcDTop, obcDBot, obcT1, obTxt)
+if obOn and ob2On and ta.change(o2t) != 0
+    if o2S
+        ob_create(true, o2ST, o2SB, o2T1, ob2Tx)
+    if o2D
+        ob_create(false, o2DT, o2DB, o2T1, ob2Tx)
+
+if obZones.size() > 0
+    for i = obZones.size() - 1 to 0
+        ObZone z = obZones.get(i)
+        bool rm = false
+        if bar_index > z.createdBar
+            if z.isSup
+                rm := obRemove == "Wick fully through" ? high > z.top : close > z.top
+                if not rm and not z.mitigated and high >= z.bot
+                    z.mitigated := true
+            else
+                rm := obRemove == "Wick fully through" ? low < z.bot : close < z.bot
+                if not rm and not z.mitigated and low <= z.top
+                    z.mitigated := true
+        if rm
+            z.bx.delete()
+            obZones.remove(i)
+        else if barstate.islast
+            z.bx.set_right(time + obExtMs)
+
+// แสดงเฉพาะโซนใกล้ราคา แยกต่อ TF: เหนือราคา (รวมโซนที่ราคาอยู่ข้างใน) obUpN · ใต้ราคา obDnN
+ob_up(ObZone z) => z.bot >= close or (z.top >= close and z.bot <= close and z.isSup)
+ob_d(ObZone z) => ob_up(z) ? math.max(z.bot - close, 0.0) : math.max(close - z.top, 0.0)
+ob_vis(string tx, bool on) =>
+    array<float> dU = array.new<float>()
+    array<float> dL = array.new<float>()
+    for z in obZones
+        if z.tf == tx and not (obFilter == "Fresh Only" and z.mitigated)
+            (ob_up(z) ? dU : dL).push(ob_d(z))
+    dU.sort()
+    dL.sort()
+    for z in obZones
+        if z.tf == tx
+            array<float> arr = ob_up(z) ? dU : dL
+            int nN = ob_up(z) ? obUpN : obDnN
+            bool vis = on and not (obFilter == "Fresh Only" and z.mitigated) and nN > 0 and arr.size() > 0 and ob_d(z) <= arr.get(math.min(nN, arr.size()) - 1)
+            z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
+            z.bx.set_text_color(vis ? (z.isSup ? color.red : color.green) : color(na))
+            z.bx.set_border_color(vis and tx != obTxt ? color.new(z.isSup ? color.red : color.green, 50) : color(na))
+if barstate.islast and obZones.size() > 0
+    ob_vis(obTxt, obOn)
+    if ob2Tx != obTxt
+        ob_vis(ob2Tx, obOn and ob2On)

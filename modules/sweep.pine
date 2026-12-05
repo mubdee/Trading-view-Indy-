@@ -1,0 +1,218 @@
+// ═══ MODULE: sweep ═══
+// Sweep หลาย TF (M15 · M30 · H1 · H4) ไม่ Repaint · +SW เมื่อ TF เล็กปิดเนื้อทะลุ · รวมเส้นระดับเดียวกัน
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 1110–1320)
+// ต้องมีก่อน: core (tk chS)
+// ส่งออก: bu0..bu4 / be0..be4 (เกิด Sweep แท่งนี้) · swP swD
+// ภาระ: request.security ≈ 4 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+// ════════════════════════════════════════════════════════════════
+// ███ Sweep (TF กราฟ ปิดไว้ · M15 · M30 · H1 · H4) — จาก sweep-mss v6 · แสดงเฉพาะ Sweep ███
+// Sweep = ไส้เลย swing 0.05–2 ATR แล้วปิดกลับ (ยืนยันเมื่อแท่ง TF นั้นปิด → ไม่ repaint)
+// TF ใหญ่กวาดด้วยไส้ แต่แท่ง TF กราฟปิดเนื้อทะลุระดับ → ป้าย "+SW <TF>"
+// Sweep ระดับเดียวกันหลาย TF → เส้นเดียว ป้ายรวม เช่น "SW H4 · M15"
+// ════════════════════════════════════════════════════════════════
+string SG0 = "⑧ Sweep · TF ที่ตรวจจับ (เปิด/ปิดแยกกัน)"
+bool   u0  = input.bool(false, "TF กราฟ", group = SG0)
+bool   u1  = input.bool(false, "TF 1", inline = "a", group = SG0)
+string tf1 = input.timeframe("15", "", inline = "a", group = SG0)
+bool   u2  = input.bool(true, "TF 2", inline = "b", group = SG0)
+string tf2 = input.timeframe("30", "", inline = "b", group = SG0)
+bool   u3  = input.bool(true, "TF 3", inline = "c", group = SG0)
+string tf3 = input.timeframe("60", "", inline = "c", group = SG0)
+bool   u4  = input.bool(true, "TF 4", inline = "d", group = SG0)
+string tf4 = input.timeframe("240", "", inline = "d", group = SG0)
+string SG1 = "⑧ Sweep · กติกา / แสดงผล"
+int    pivLen = input.int(2, "Swing length", minval = 1, group = SG1)
+int    liqAge = input.int(20, "กวาดเฉพาะ swing ที่เกิดภายใน (แท่งของ TF นั้น)", minval = 5, group = SG1)
+int    gap    = input.int(2, "แท่ง Sweep ห่างจากแท่ง swing อย่างน้อย (แท่ง)", minval = 1, group = SG1)
+bool   swOn   = input.bool(true, "เปิด Sweep", group = SG1)
+color  swBull = input.color(#2962FF, "สีเส้น Sweep Low", inline = "sc", group = SG1)
+color  swBear = input.color(#E91E63, "Sweep High", inline = "sc", group = SG1)
+color  swBody = input.color(color.black, "สีเส้น +SW (TF เล็กปิดเนื้อทะลุ)", group = SG1)
+int    swW    = input.int(1, "ความหนาเส้น", 1, 4, inline = "sw", group = SG1)
+string swSt   = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "sw", group = SG1)
+float  mrgK   = input.float(0.3, "รวมเป็นเส้นเดียวถ้าห่างไม่เกิน (x ATR)", minval = 0, step = 0.1, group = SG1)
+bool   swTfL  = input.bool(false, "แสดงชื่อ TF ในป้าย (SW H4 · M15)", group = SG1)
+int    swMax  = input.int(400, "จำนวน Sweep ย้อนหลังสูงสุด", 10, 450, group = SG1)
+
+f_tfStr(string t) =>
+    int x = timeframe.in_seconds(t)
+    x < 3600 ? "M" + str.tostring(x / 60) : x < 86400 ? "H" + str.tostring(x / 3600) : "D" + str.tostring(x / 86400)
+
+// รันบนแท่ง TF ใหญ่ → [เวลาปิดแท่ง, Sweep Low (ราคา, เวลา swing), Sweep High (ราคา, เวลา swing)]
+// แบบ MSNR&OB&QT Super: จำ swing ล่าสุดฝั่งละ 1 จุด · ไส้ทะลุแล้วปิดกลับ = Sweep · ทะลุแล้ว swing นั้นถูกใช้ (ไม่นับซ้ำ)
+f_sw(int len, int age, int gp) =>
+    float a = ta.atr(14)
+    var float hP = na
+    var int   hT = na
+    var int   hB = na
+    var float lP = na
+    var int   lT = na
+    var int   lB = na
+    float uP = na
+    int   uT = na
+    float dP = na
+    int   dT = na
+    float ph = ta.pivothigh(high, len, len)
+    float pl = ta.pivotlow(low, len, len)
+    if not na(hP) and high > hP
+        if close < hP and bar_index - hB <= age and bar_index - hB >= gp and high - hP <= 2.0 * a
+            dP := hP
+            dT := hT
+        hP := na
+    if not na(lP) and low < lP
+        if close > lP and bar_index - lB <= age and bar_index - lB >= gp and lP - low <= 2.0 * a
+            uP := lP
+            uT := lT
+        lP := na
+    if not na(ph)
+        hP := ph
+        hT := time[len]
+        hB := bar_index - len
+    if not na(pl)
+        lP := pl
+        lT := time[len]
+        lB := bar_index - len
+    [time, uP, uT, dP, dT]
+
+f_swC() =>
+    [t, a, b, c, d] = f_sw(pivLen, liqAge, gap)
+    [t[1], a[1], b[1], c[1], d[1]]
+
+bool o1 = swOn and u1 and timeframe.in_seconds(tf1) > chS
+[x1t, x1u, x1uT, x1d, x1dT] = if o1
+    request.security(tk, tf1, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 600)
+else
+    [int(na), float(na), int(na), float(na), int(na)]
+bool o2 = swOn and u2 and timeframe.in_seconds(tf2) > chS
+[x2t, x2u, x2uT, x2d, x2dT] = if o2
+    request.security(tk, tf2, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 600)
+else
+    [int(na), float(na), int(na), float(na), int(na)]
+bool o3 = swOn and u3 and timeframe.in_seconds(tf3) > chS
+[x3t, x3u, x3uT, x3d, x3dT] = if o3
+    request.security(tk, tf3, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 600)
+else
+    [int(na), float(na), int(na), float(na), int(na)]
+bool o4 = swOn and u4 and timeframe.in_seconds(tf4) > chS
+[x4t, x4u, x4uT, x4d, x4dT] = if o4
+    request.security(tk, tf4, f_swC(), lookahead = barmerge.lookahead_on, calc_bars_count = 600)
+else
+    [int(na), float(na), int(na), float(na), int(na)]
+
+// จับคู่เวลาแท่ง TF ใหญ่ → แท่งจริงบนกราฟที่ทำ High / Low (เส้นตรงไส้เทียน)
+f_trk(string tf) =>
+    var array<int> K  = array.new<int>()
+    var array<int> HT = array.new<int>()
+    var array<int> LT = array.new<int>()
+    var array<float> HC = array.new<float>()
+    var array<float> LC = array.new<float>()
+    var float hc = na
+    var float lc = na
+    var float rh = na
+    var float rl = na
+    var int   th = na
+    var int   tl = na
+    int ot = time(tf)
+    if ot != ot[1] and not na(ot[1])
+        K.push(ot[1]), HT.push(th), LT.push(tl), HC.push(hc), LC.push(lc)
+        if K.size() > 500
+            K.shift(), HT.shift(), LT.shift(), HC.shift(), LC.shift()
+        rh := na
+        rl := na
+        hc := na
+        lc := na
+    hc := na(hc) ? close : math.max(hc, close)
+    lc := na(lc) ? close : math.min(lc, close)
+    if na(rh) or high > rh
+        rh := high
+        th := time
+    if na(rl) or low < rl
+        rl := low
+        tl := time
+    [K, HT, LT, HC, LC]
+// ปิดสุดของแท่ง TF เล็ก (กราฟ) ภายในแท่ง TF ใหญ่ที่เวลา t
+f_cl(array<int> K, array<float> V, int t) =>
+    float r = na
+    if K.size() > 0 and not na(t)
+        for i = K.size() - 1 to 0
+            if K.get(i) == t
+                r := V.get(i)
+                break
+            if K.get(i) < t
+                break
+    r
+f_at(array<int> K, array<int> V, int t) =>
+    int r = t
+    if K.size() > 0 and not na(t)
+        for i = K.size() - 1 to 0
+            if K.get(i) == t
+                r := V.get(i)
+                break
+            if K.get(i) < t
+                break
+    r
+[k1, h1, l1, hc1, lc1] = f_trk(tf1)
+[k2, h2, l2, hc2, lc2] = f_trk(tf2)
+[k3, h3, l3, hc3, lc3] = f_trk(tf3)
+[k4, h4, l4, hc4, lc4] = f_trk(tf4)
+[c0t, c0u, c0uT, c0d, c0dT] = f_sw(pivLen, liqAge, gap)
+
+var array<float> swP = array.new<float>()
+var array<int>   swD = array.new<int>()
+var array<line>  swL = array.new<line>()
+var array<label> swB = array.new<label>()
+float atrC = ta.atr(14)
+string lsw = swSt == "Dashed" ? line.style_dashed : swSt == "Dotted" ? line.style_dotted : line.style_solid
+
+// วาด Sweep · ถ้ามีเส้นทิศเดียวกันระดับใกล้กันอยู่แล้ว → ต่อชื่อ TF ในป้ายเดิม (เส้นเดียว)
+f_dsw(bool on, bool nw, float p, int x1, int x2, int dr, string tn, bool pl, int win) =>
+    bool ev = on and nw and not na(p)
+    if ev
+        int hit = -1
+        int n = swP.size()
+        if n > 0
+            for i = n - 1 to math.max(0, n - 60)
+                if swD.get(i) == dr and math.abs(swP.get(i) - p) <= mrgK * atrC and math.abs(swL.get(i).get_x2() - x2) <= win
+                    hit := i
+                    break
+        if hit >= 0
+            label b = swB.get(hit)
+            if pl and not str.contains(b.get_text(), "+SW " + tn)
+                b.set_text(b.get_text() + " · +SW " + tn)
+                b.set_textcolor(swBody)
+                swL.get(hit).set_color(swBody)
+            else if swTfL and not pl and not str.contains(b.get_text(), tn)
+                b.set_text(b.get_text() + " · " + tn)
+        else
+            color c = pl ? swBody : dr > 0 ? swBull : swBear
+            swL.push(line.new(x1, p, x2, p, xloc = xloc.bar_time, color = c, width = swW, style = lsw))
+            swB.push(label.new(int((x1 + x2) / 2), p, pl ? "+SW " + tn : swTfL ? "SW " + tn : "SW", xloc = xloc.bar_time, style = dr > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = c, size = size.tiny))
+            swP.push(p)
+            swD.push(dr)
+            if swP.size() > swMax
+                swP.shift()
+                swD.shift()
+                swL.shift().delete()
+                swB.shift().delete()
+    ev
+
+// TF ใหญ่ก่อน → ป้ายขึ้นต้นด้วย TF ใหญ่
+bool n4 = ta.change(x4t) != 0
+bool n3 = ta.change(x3t) != 0
+bool n2 = ta.change(x2t) != 0
+bool n1 = ta.change(x1t) != 0
+bool bu4 = o4 and n4 and not na(x4u) and f_dsw(o4, n4, x4u, f_at(k4, l4, x4uT), f_at(k4, l4, x4t), 1, f_tfStr(tf4), f_cl(k4, lc4, x4t) < x4u, timeframe.in_seconds(tf4) * 1000)
+bool be4 = o4 and n4 and not na(x4d) and f_dsw(o4, n4, x4d, f_at(k4, h4, x4dT), f_at(k4, h4, x4t), -1, f_tfStr(tf4), f_cl(k4, hc4, x4t) > x4d, timeframe.in_seconds(tf4) * 1000)
+bool bu3 = o3 and n3 and not na(x3u) and f_dsw(o3, n3, x3u, f_at(k3, l3, x3uT), f_at(k3, l3, x3t), 1, f_tfStr(tf3), f_cl(k3, lc3, x3t) < x3u, timeframe.in_seconds(tf3) * 1000)
+bool be3 = o3 and n3 and not na(x3d) and f_dsw(o3, n3, x3d, f_at(k3, h3, x3dT), f_at(k3, h3, x3t), -1, f_tfStr(tf3), f_cl(k3, hc3, x3t) > x3d, timeframe.in_seconds(tf3) * 1000)
+bool bu2 = o2 and n2 and not na(x2u) and f_dsw(o2, n2, x2u, f_at(k2, l2, x2uT), f_at(k2, l2, x2t), 1, f_tfStr(tf2), f_cl(k2, lc2, x2t) < x2u, timeframe.in_seconds(tf2) * 1000)
+bool be2 = o2 and n2 and not na(x2d) and f_dsw(o2, n2, x2d, f_at(k2, h2, x2dT), f_at(k2, h2, x2t), -1, f_tfStr(tf2), f_cl(k2, hc2, x2t) > x2d, timeframe.in_seconds(tf2) * 1000)
+bool bu1 = o1 and n1 and not na(x1u) and f_dsw(o1, n1, x1u, f_at(k1, l1, x1uT), f_at(k1, l1, x1t), 1, f_tfStr(tf1), f_cl(k1, lc1, x1t) < x1u, timeframe.in_seconds(tf1) * 1000)
+bool be1 = o1 and n1 and not na(x1d) and f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), f_at(k1, h1, x1t), -1, f_tfStr(tf1), f_cl(k1, hc1, x1t) > x1d, timeframe.in_seconds(tf1) * 1000)
+bool c0  = swOn and u0 and barstate.isconfirmed
+bool bu0 = f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe.period), false, chS * 1000)
+bool be0 = f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false, chS * 1000)
+alertcondition(bu0 or bu1 or bu2 or bu3 or bu4, "Sweep Low (TF ใหญ่)", "Sweep Low | {{ticker}}")
+alertcondition(be0 or be1 or be2 or be3 or be4, "Sweep High (TF ใหญ่)", "Sweep High | {{ticker}}")

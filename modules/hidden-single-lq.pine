@@ -1,0 +1,237 @@
+// ═══ MODULE: hidden-single-lq ═══
+// Hidden LQ / Single LQ / CE 0.5 ของแท่ง Sweep TF ใหญ่ + เซ็ตอัพ
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 94–190, 608–739)
+// ต้องมีก่อน: inputs ในไฟล์ต้นทางบรรทัด 8–93 · ส่วน MSS/IDM (mss-idm)
+// ส่งออก: ดูส่วนเซ็ตอัพ
+// ภาระ: request.security ≈ 1 จุด
+// สถานะ: 🧩 ดิบ — คัดลอกจากอินดี้ต้นทาง ต้องเอา inputs/helpers ที่ระบุมาด้วย
+
+// ═══════════════════════ HELPERS ═══════════════════════
+f_tfStr(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s < 3600 ? "M" + str.tostring(s / 60) : s < 86400 ? "H" + str.tostring(s / 3600) : s < 604800 ? "D" + str.tostring(s / 86400) : tf
+
+f_kStr(int k) =>
+    k == 0 ? f_tfStr(timeframe.period) : k == 1 ? f_tfStr(kTF1) : f_tfStr(kTF2)
+
+f_fade(array<line> ls, array<label> lbs) =>
+    for l in ls
+        if keepDone
+            line.set_color(l, cFade)
+        else
+            line.delete(l)
+    for lb in lbs
+        if keepDone
+            label.set_textcolor(lb, cFade)
+        else
+            label.delete(lb)
+    array.clear(ls)
+    array.clear(lbs)
+
+// ═══════════════════════ TYPES ═══════════════════════
+// เซ็ตอัพ 1 ชุด = แท่ง Sweep บน HTF 1 แท่ง (ใช้ร่วมกันทั้ง 3 เซ็ตอัพ)
+type Ev
+    bool         bull
+    int          sBar
+    int          sT
+    float        ext
+    float        ce
+    float        liq
+    float        tgt
+    bool         single
+    bool         live   = true
+    bool         m1     = false
+    int          m1Bar
+    float        leg1
+    float        idm
+    bool         idmS   = false
+    int          lq1    = 0
+    bool         a1     = false
+    bool         z3     = false
+    int          z3Bar
+    float        low3
+    bool         m3     = false
+    int          m3Bar
+    float        leg3
+    int          lq3    = 0
+    bool         a3     = false
+    bool         ceDone = false
+    string       st1    = "—"
+    string       st2    = "—"
+    string       st3    = "—"
+    array<line>  ls
+    array<label> lbs
+
+// ออเดอร์ Limit (A = Key Level · B = CE 0.5)
+type Ord
+    Ev     ev
+    int    src
+    string tag
+    bool   bull
+    float  entry
+    float  sl
+    float  tp
+    int    born
+    int    fillBar
+    float  risk
+    float  rrv
+    bool   filled = false
+    bool   be     = false
+    line   ln
+    label  lb
+    box    bxTP
+    box    bxSL
+
+var array<Ord> ords = array.new<Ord>()
+
+// ═══════════════════════ HTF : แท่ง Sweep + CE 0.5 (กลางไส้) + แท่งถัดไป ═══════════════════════
+f_sweep(int n) =>
+    float pLo = ta.lowest(low, n)[1]
+    float pHi = ta.highest(high, n)[1]
+    bool  bSw = low < pLo and close > pLo
+    bool  sSw = high > pHi and close < pHi
+    float bCE = (math.min(open[1], close[1]) + low[1]) / 2
+    float sCE = (math.max(open[1], close[1]) + high[1]) / 2
+    // [1] = แท่ง Sweep · [0] = แท่งถัดไป (liQ) · เป้า = high/low ของกรอบฝั่งตรงข้าม
+    [bSw[1], bCE, low[1], low, sSw[1], sCE, high[1], high, time[1], time, pHi[1], pLo[1]]
+
+// ใช้เฉพาะแท่งที่ปิดแล้ว (ไม่ repaint)
+f_sweepC(int n) =>
+    [a, b, c, d, e, f, g, h, i, j, k, l] = f_sweep(n)
+    [a[1], b[1], c[1], d[1], e[1], f[1], g[1], h[1], i[1], j[1], k[1], l[1]]
+
+[hB, hBCE, hBExt, hBLiq, hS, hSCE, hSExt, hSLiq, hSwT, hNxT, hBTgt, hSTgt] = request.security(syminfo.tickerid, htf, f_sweepC(swLook), lookahead = barmerge.lookahead_on)
+bool newH = ta.change(hNxT) != 0
+
+
+// ═══════════════════════ เซ็ตอัพ ═══════════════════════
+f_kill(Ev ev, string why) =>
+    f_fade(ev.ls, ev.lbs)
+    ev.live := false
+    if use1 and not ev.a1
+        ev.st1 := why
+    if use2 and ev.single and not ev.ceDone
+        ev.st2 := why
+    if use3 and ev.single and not ev.a3
+        ev.st3 := why
+
+f_newEv(bool bull, int sT, int nT, float ext, float ce, float liq, float tgt, bool mssBefore, float mL, int mFrom) =>
+    Ev ev = Ev.new(bull = bull, sBar = bar_index, sT = sT, ext = ext, ce = ce, liq = liq, tgt = tgt, single = bull ? liq > ce : liq < ce, leg1 = bull ? high : low, ls = array.new<line>(), lbs = array.new<label>())
+    color  col = bull ? cBull : cBear
+    string tfs = f_tfStr(htf)
+    ev.ls.push(line.new(sT, ext, time, ext, xloc = xloc.bar_time, color = cKey, style = line.style_dotted))
+    ev.lbs.push(label.new(sT, ext, "Sweep " + tfs, xloc = xloc.bar_time, style = bull ? label.style_label_up : label.style_label_down, color = cNone, textcolor = cKey, size = size.tiny))
+    ev.ls.push(line.new(sT, ce, time, ce, xloc = xloc.bar_time, color = cCE, width = 2))
+    ev.lbs.push(label.new(sT, ce, "CE 0.5", xloc = xloc.bar_time, style = label.style_label_right, color = cNone, textcolor = cCE, size = size.tiny))
+    ev.ls.push(line.new(nT, liq, time, liq, xloc = xloc.bar_time, color = cHid, style = line.style_dashed))
+    ev.lbs.push(label.new(nT, liq, (ev.single ? "hidden / single liQ " : "hidden liQ ") + tfs, xloc = xloc.bar_time, style = label.style_label_left, color = cNone, textcolor = cHid, size = size.tiny))
+    if tpMode == "Liquidity ฝั่งตรงข้าม (HTF)"
+        ev.ls.push(line.new(sT, tgt, time, tgt, xloc = xloc.bar_time, color = color.new(cTP, 40), style = line.style_dotted))
+        ev.lbs.push(label.new(sT, tgt, "เป้า Liquidity " + tfs, xloc = xloc.bar_time, style = bull ? label.style_label_down : label.style_label_up, color = cNone, textcolor = color.new(cTP, 20), size = size.tiny))
+    if mssBefore
+        ev.m1    := true
+        ev.m1Bar := bar_index
+        ev.ls.push(line.new(mFrom, mL, time, mL, xloc = xloc.bar_time, color = col, style = line.style_dotted))
+        ev.lbs.push(label.new(mFrom, mL, "MSS", xloc = xloc.bar_time, style = bull ? label.style_label_down : label.style_label_up, color = cNone, textcolor = col, size = size.tiny))
+    ev.st1 := not use1 ? "ปิด" : ev.m1 ? "รอ Key Level" : "รอ MSS"
+    ev.st2 := not use2 ? "ปิด" : not ev.single ? "ไม่ใช่ Single" : mss2 and not ev.m1 ? "รอ MSS" : "—"
+    ev.st3 := not use3 ? "ปิด" : ev.single ? "รอราคาถึง CE" : "ไม่ใช่ Single"
+    ev
+
+f_ev(Ev ev, bool mssNow, float mssL, int mssFrom, float ipv) =>
+    bool  bull = ev.bull
+    int   d    = bull ? 1 : -1
+    color col  = bull ? cBull : cBear
+    for l in ev.ls
+        line.set_x2(l, time)
+    if bull ? close < ev.ext : close > ev.ext
+        f_kill(ev, "Invalid")
+    else if bar_index - ev.sBar > evExp
+        f_kill(ev, "หมดอายุ")
+    else
+        // ── MSS บน TF กราฟหลังแท่ง Sweep (ใช้ร่วม: Hidden + Single) ──
+        if not ev.m1 and mssNow
+            ev.m1    := true
+            ev.m1Bar := bar_index
+            ev.ls.push(line.new(mssFrom, mssL, time, mssL, xloc = xloc.bar_time, color = col, style = line.style_dotted))
+            ev.lbs.push(label.new(mssFrom, mssL, "MSS", xloc = xloc.bar_time, style = bull ? label.style_label_down : label.style_label_up, color = cNone, textcolor = col, size = size.tiny))
+        // ── 2) Single Liquidity: MSS → Limit ที่ CE 0.5 (ต้องมี MSNR ซ้อน) ──
+        if use2 and ev.single and not ev.ceDone
+            [cOk, cTy] = f_ceMsnr(d, ev.ce)
+            if mss2 and not ev.m1
+                ev.st2 := "รอ MSS"
+            else if cOk or not ceNeed
+                string r = f_place(ev, 2, "CE" + (cOk ? " + " + cTy : ""), ev.ce, ev.ext, na)
+                ev.ceDone := true
+                ev.st2    := r == "" ? "Limit CE" : "CE: " + r
+            else
+                ev.st2 := "CE ไม่มี MSNR ซ้อน"
+        // ── 1) Hidden Liquidity: MSS → Key Level ระหว่างปลายไส้ sweep กับ hidden liQ ──
+        if use1
+            ev.leg1 := bull ? math.max(ev.leg1, high) : math.min(ev.leg1, low)
+            if ev.m1
+                if not na(ipv) and bar_index - idmLen > ev.m1Bar
+                    ev.lq1 := ev.lq1 + 1
+                    if na(ev.idm) and (bull ? ipv > ev.liq : ipv < ev.liq)
+                        ev.idm := ipv
+                        ev.ls.push(line.new(ipT, ipv, time, ipv, xloc = xloc.bar_time, color = cIdm, style = line.style_dotted))
+                        ev.lbs.push(label.new(ipT, ipv, "IDM", xloc = xloc.bar_time, style = bull ? label.style_label_up : label.style_label_down, color = cNone, textcolor = cIdm, size = size.tiny))
+                if not na(ev.idm) and not ev.idmS and (bull ? low < ev.idm : high > ev.idm)
+                    ev.idmS := true
+            if not ev.a1
+                if not ev.m1
+                    ev.st1 := "รอ MSS"
+                else
+                    [kp, kt] = f_findKey(d, math.min(ev.ext, ev.liq), math.max(ev.ext, ev.liq))
+                    if na(kp)
+                        ev.st1 := "รอ Key Level"
+                    else
+                        ev.a1  := true
+                        ev.st1 := f_pair(ev, 1, kp, kt, ev.ext, ev.leg1)
+        // ── 3) single liQ + ยืนยัน: ถึงโซน CE → MSS บน TF กราฟ → Key Level ในขา MSS ──
+        if use3 and ev.single and not ev.a3
+            if not ev.z3
+                ev.st3 := "รอราคาถึง CE"
+                if bull ? low <= ev.ce : high >= ev.ce
+                    ev.z3    := true
+                    ev.z3Bar := bar_index
+                    ev.low3  := bull ? low : high
+                    ev.st3   := "รอ MSS " + f_tfStr(timeframe.period)
+            else if not ev.m3
+                ev.low3 := bull ? math.min(ev.low3, low) : math.max(ev.low3, high)
+                if mssNow and bar_index > ev.z3Bar
+                    ev.m3    := true
+                    ev.m3Bar := bar_index
+                    ev.leg3  := bull ? high : low
+                    ev.ls.push(line.new(mssFrom, mssL, time, mssL, xloc = xloc.bar_time, color = col, style = line.style_dotted))
+                    ev.lbs.push(label.new(mssFrom, mssL, "MSS (3)", xloc = xloc.bar_time, style = bull ? label.style_label_down : label.style_label_up, color = cNone, textcolor = col, size = size.tiny))
+            if ev.m3
+                ev.leg3 := bull ? math.max(ev.leg3, high) : math.min(ev.leg3, low)
+                if not na(ipv) and bar_index - idmLen > ev.m3Bar
+                    ev.lq3 := ev.lq3 + 1
+                [kp, kt] = f_findKey(d, math.min(ev.low3, ev.leg3), math.max(ev.low3, ev.leg3))
+                if na(kp)
+                    ev.st3 := "รอ Key Level"
+                else
+                    ev.a3  := true
+                    float sl3 = bull ? math.max(ev.ext, ev.low3) : math.min(ev.ext, ev.low3)
+                    ev.st3 := f_pair(ev, 3, kp, kt, sl3, ev.leg3)
+    ev
+
+var Ev evB = na
+var Ev evS = na
+
+if htfOK and newH
+    if hB and hBLiq > hBExt
+        if not na(evB) and evB.live
+            f_kill(evB, "ถูกแทนที่")
+        evB := f_newEv(true, hSwT, hNxT, hBExt, hBCE, hBLiq, hBTgt, not na(lbTime) and lbTime >= hSwT, lbLvl, lbFrom)
+    if hS and hSLiq < hSExt
+        if not na(evS) and evS.live
+            f_kill(evS, "ถูกแทนที่")
+        evS := f_newEv(false, hSwT, hNxT, hSExt, hSCE, hSLiq, hSTgt, not na(lsTime) and lsTime >= hSwT, lsLvl, lsFrom)
+
+if not na(evB) and evB.live
+    f_ev(evB, bMss, bMssL, bMssT, ipl)
+if not na(evS) and evS.live
+    f_ev(evS, sMss, sMssL, sMssT, iph)

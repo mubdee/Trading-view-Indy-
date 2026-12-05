@@ -1,0 +1,281 @@
+// ═══ MODULE: ka-cisd-key-trend ═══
+// จาก KA PRO: SMT คู่เทียบ · CISD · Trendline MSNR · KEY/.LVL Liquidity ของ TF ใหญ่
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 433–476, 506–524, 633–841)
+// ต้องมีก่อน: Inputs/Common ในไฟล์ต้นทางบรรทัด 82–306
+// ส่งออก: ดูในไฟล์
+// ภาระ: request.security ≈ 2 จุด
+// สถานะ: 🧩 ดิบ — คัดลอกจากอินดี้ต้นทาง ต้องเอา inputs/helpers ที่ระบุมาด้วย
+
+// ───────── SMT: คู่เทียบ (เงิน · DXY) TF เดียวกับชาร์ต ─────────
+[svH, svL] = request.security(smtSym, timeframe.period, [high, low], ignore_invalid_symbol=true)
+[dxH, dxL] = request.security(smtSym2, timeframe.period, [high, low], ignore_invalid_symbol=true)
+// hiSide = true: High ช่วงกวาด (W แท่งล่าสุด) ต่ำกว่า High ก่อนหน้า (W..LB) = ไม่ยืนยัน · false: Low ช่วงกวาดสูงกว่า Low ก่อนหน้า
+// เงิน: Sell → hiSide · DXY (กลับทิศ): Sell → Low side
+f_smtX(bool dxy, bool hiSide, int W, int LB) =>
+    bool ok = false
+    if LB > W + 2
+        float rec = na
+        float prv = na
+        for j = 0 to LB
+            float v = dxy ? (hiSide ? dxH[j] : dxL[j]) : (hiSide ? svH[j] : svL[j])
+            if not na(v)
+                if j < W
+                    rec := na(rec) ? v : hiSide ? math.max(rec, v) : math.min(rec, v)
+                else
+                    prv := na(prv) ? v : hiSide ? math.max(prv, v) : math.min(prv, v)
+        ok := not na(rec) and not na(prv) and (hiSide ? rec < prv : rec > prv)
+    ok
+
+// Reversal: M15 + M5 กลับทิศไปทาง d แล้ว (ทั้ง 2 TF trend = d)
+f_rev(int d, string tg) =>
+    int nk = str.split(tg, "·").size() + (str.contains(tg, "SMT") ? 1 : 0) + (str.contains(tg, "sLiQ") ? 1 : 0)
+    revMode == RV_TF ? mT2 == d and mT3 == d : revMode == RV_MK ? mT3 == d and nk >= revMin : false
+
+// จำนวน TF (จาก 5) ที่โครงสร้างตรงกับทิศ d
+f_al(int d) =>
+    (mT0 == d ? 1 : 0) + (mT1 == d ? 1 : 0) + (mT2 == d ? 1 : 0) + (mT3 == d ? 1 : 0) + (useM1F and mT4 == d ? 1 : 0)
+
+// จำนวน TF ที่มีข้อมูลย้อนไปถึงแท่งนี้ (แท่งเก่ามาก M1/M5 อาจไม่มีข้อมูล → ไม่นับ)
+f_av() =>
+    (na(mT0) ? 0 : 1) + (na(mT1) ? 0 : 1) + (na(mT2) ? 0 : 1) + (na(mT3) ? 0 : 1) + (not useM1F or na(mT4) ? 0 : 1)
+
+// เหตุผลที่ไม่ผ่าน filter MTF (ว่าง = ผ่าน)
+f_mtfWhy(int d) =>
+    int n  = f_al(d)
+    int av = f_av()
+    useMtf and mtfMin > 0 and n < math.min(mtfMin, av) ? "โครงสร้าง MTF " + str.tostring(n) + "/" + str.tostring(av) : ""
+
+bool newH1 = timeframe.change(htf)
+bool newH4 = timeframe.change(btf)
+bool newD  = timeframe.change("D")
+bool newW  = timeframe.change("W")
+
+
+// ───────── CISD: open ของชุดแท่งที่วิ่งเข้าไปทำจุดสุด ─────────
+f_cisd(bool isS, int look) =>
+    int   kb = 0
+    float ex = isS ? high : low
+    for j = 1 to look
+        if isS ? high[j] > ex : low[j] < ex
+            ex := isS ? high[j] : low[j]
+            kb := j
+    int j2 = kb
+    // ข้ามแท่งสวนทางที่จุดสุด
+    while j2 < kb + 30 and (isS ? close[j2] <= open[j2] : close[j2] >= open[j2])
+        j2 += 1
+    float lvl = open[j2]
+    // ไล่กลับไปหาแท่งแรกของชุด delivery
+    while j2 < kb + 80 and (isS ? close[j2 + 1] > open[j2 + 1] : close[j2 + 1] < open[j2 + 1])
+        j2 += 1
+        lvl := open[j2]
+    [ex, lvl, kb]
+
+
+// ───────── Trendline (MSNR): 2 swing ราคาปิดล่าสุด · ขาลง = High ต่ำลง · ขาขึ้น = Low สูงขึ้น ─────────
+float tlBear  = na     // ค่าเส้นที่แท่งปัจจุบัน
+float tlBull  = na
+float tlBearS = na     // slope ต่อแท่ง
+float tlBullS = na
+float tlBearY = na     // จุดเริ่มเส้น
+float tlBullY = na
+int   tlBearB = na
+int   tlBullB = na
+int   tlBearT = na
+int   tlBullT = na
+if useTL and chP.size() >= 2
+    float a1 = chP.get(chP.size() - 2)
+    float a2 = chP.get(chP.size() - 1)
+    int   b1 = chB.get(chB.size() - 2)
+    int   b2 = chB.get(chB.size() - 1)
+    if a2 < a1 and b2 > b1
+        tlBearS := (a2 - a1) / (b2 - b1)
+        tlBear  := a2 + tlBearS * (bar_index - b2)
+        tlBearY := a1
+        tlBearB := b1
+        tlBearT := chT.get(chT.size() - 2)
+if useTL and clP.size() >= 2
+    float a1 = clP.get(clP.size() - 2)
+    float a2 = clP.get(clP.size() - 1)
+    int   b1 = clB.get(clB.size() - 2)
+    int   b2 = clB.get(clB.size() - 1)
+    if a2 > a1 and b2 > b1
+        tlBullS := (a2 - a1) / (b2 - b1)
+        tlBull  := a2 + tlBullS * (bar_index - b2)
+        tlBullY := a1
+        tlBullB := b1
+        tlBullT := clT.get(clT.size() - 2)
+
+// ───────── KEY/.LVL: Liquidity ของ TF ใหญ่ (เก็บย้อนหลังได้ไกลกว่าช่วงหา Setup) ─────────
+type KL
+    float  p
+    int    t
+    string tag
+    float  ce   = na     // CE 0.5 ของไส้แท่ง swing (ถ้ามี)
+    int    hitB = na     // แท่งแรกที่ไส้เลยเลเวล
+
+var array<KL> kHi = array.new<KL>()   // BSL (เหนือราคา)
+var array<KL> kLo = array.new<KL>()   // SSL (ใต้ราคา)
+
+f_kAdd(array<KL> a, float p, int t, string tag, float ce, float mt, bool above) =>
+    // เพิ่มเฉพาะเลเวลที่ราคายังไม่ไปถึง (ยังมี Liquidity)
+    if not na(p) and (above ? p > high : p < low)
+        bool merged = false
+        for k in a
+            if math.abs(k.p - p) <= mt and na(k.hitB)
+                if not str.contains(k.tag, tag)
+                    k.tag := k.tag + "·" + tag
+                if na(k.ce)
+                    k.ce := ce
+                merged := true
+                break
+        if not merged
+            a.push(KL.new(p, t, tag, ce))
+            if a.size() > 40
+                a.shift()
+
+// เวลาแท่ง TF ชาร์ตที่ทำราคานั้นจริง (ให้เส้นเริ่มที่ไส้แท่งเทียนเป๊ะ ไม่ใช่ต้นแท่ง H1/H4)
+f_exactT(float p, int t0, bool hi) =>
+    int r = t0
+    if not na(p) and not na(t0)
+        for j = 1 to 300
+            if na(time[j]) or time[j] < t0
+                break
+            if math.abs((hi ? high[j] : low[j]) - p) <= syminfo.mintick
+                r := time[j]
+    r
+
+if newH1
+    int tH1 = f_exactT(p1H, p1T, true)
+    int tL1 = f_exactT(p1L, p1T, false)
+    f_kAdd(kHi, p1H, tH1, htfT, c1H, mrg, true)
+    f_kAdd(kLo, p1L, tL1, htfT, c1L, mrg, false)
+    if useCE and not na(p1H)
+        f_kAdd(kHi, c1H, tH1, htfT + " CE", c1H, mrg, true)
+    if useCE and not na(p1L)
+        f_kAdd(kLo, c1L, tL1, htfT + " CE", c1L, mrg, false)
+if useM15K and timeframe.in_seconds("15") > timeframe.in_seconds() and timeframe.change("15")
+    f_kAdd(kHi, q1H, f_exactT(q1H, q1T, true), "M15", na, mrg, true)
+    f_kAdd(kLo, q1L, f_exactT(q1L, q1T, false), "M15", na, mrg, false)
+if useM30K and timeframe.in_seconds("30") > timeframe.in_seconds() and timeframe.change("30")
+    f_kAdd(kHi, q3H, f_exactT(q3H, q3T, true), "M30", na, mrg, true)
+    f_kAdd(kLo, q3L, f_exactT(q3L, q3T, false), "M30", na, mrg, false)
+if newH4
+    int tH2 = f_exactT(p2H, p2T, true)
+    int tL2 = f_exactT(p2L, p2T, false)
+    f_kAdd(kHi, p2H, tH2, btfT, c2H, mrg, true)
+    f_kAdd(kLo, p2L, tL2, btfT, c2L, mrg, false)
+    if useCE and not na(p2H)
+        f_kAdd(kHi, c2H, tH2, btfT + " CE", c2H, mrg, true)
+    if useCE and not na(p2L)
+        f_kAdd(kLo, c2L, tL2, btfT + " CE", c2L, mrg, false)
+if useDW and newD
+    f_kAdd(kHi, dH, f_exactT(dH, dT, true), "PDH", na, mrg, true)
+    f_kAdd(kLo, dLo, f_exactT(dLo, dT, false), "PDL", na, mrg, false)
+if useDW and newW
+    f_kAdd(kHi, wH, wT, "PWH", na, mrg, true)
+    f_kAdd(kLo, wL, wT, "PWL", na, mrg, false)
+
+// Asia High / Low (Accumulation ของวัน → London/NY มักมากวาด)
+bool inAs = not na(time(timeframe.period, asiaS, "Asia/Bangkok"))
+var float asH  = na
+var float asL  = na
+var int   asHT = na
+var int   asLT = na
+if inAs and not inAs[1]
+    asH  := high
+    asL  := low
+    asHT := time
+    asLT := time
+else if inAs
+    if high > asH
+        asH  := high
+        asHT := time
+    if low < asL
+        asL  := low
+        asLT := time
+if useAs and not inAs and inAs[1]
+    f_kAdd(kHi, asH, asHT, "ASH", na, mrg, true)
+    f_kAdd(kLo, asL, asLT, "ASL", na, mrg, false)
+
+// Opening Range: 30 นาทีแรกของ London (02:00) และ NY AM (09:30) เวลา New York
+bool inLOR = not na(time(timeframe.period, "0200-0230", "America/New_York"))
+bool inNOR = not na(time(timeframe.period, "0930-1000", "America/New_York"))
+var float lorH = na
+var float lorL = na
+var int   lorHT = na
+var int   lorLT = na
+var float norH = na
+var float norL = na
+var int   norHT = na
+var int   norLT = na
+var float nyO  = na      // NY Open 09:30
+var int   nyOT = na
+if inLOR and not inLOR[1]
+    lorH  := high
+    lorL  := low
+    lorHT := time
+    lorLT := time
+else if inLOR
+    if high > lorH
+        lorH  := high
+        lorHT := time
+    if low < lorL
+        lorL  := low
+        lorLT := time
+if inNOR and not inNOR[1]
+    norH  := high
+    norL  := low
+    norHT := time
+    norLT := time
+    nyO   := open
+    nyOT  := time
+else if inNOR
+    if high > norH
+        norH  := high
+        norHT := time
+    if low < norL
+        norL  := low
+        norLT := time
+if useOR and not inLOR and inLOR[1]
+    f_kAdd(kHi, lorH, lorHT, "LOR", na, mrg, true)
+    f_kAdd(kLo, lorL, lorLT, "LOR", na, mrg, false)
+if useOR and not inNOR and inNOR[1]
+    f_kAdd(kHi, norH, norHT, "NYOR", na, mrg, true)
+    f_kAdd(kLo, norL, norLT, "NYOR", na, mrg, false)
+
+// Equal Highs / Lows: swing ใหม่สูง/ต่ำเท่ากับ swing เดิม (ห่าง ≤ eqA x ATR) และไม่มีแท่งไหนกวาดระหว่างนั้น
+if useEq and not na(spH) and swHP.size() > 1
+    int lastH = swHP.size() - 1
+    for i = lastH - 1 to math.max(0, lastH - 10)
+        float p0 = swHP.get(i)
+        int   bA = swHB.get(i)
+        if math.abs(p0 - spH) <= eqA * atr and bar_index - bA < 300
+            float pe = math.max(p0, spH)
+            float mx = high
+            for j = 0 to bar_index - bA - 1
+                mx := math.max(mx, high[j])
+            if mx <= pe
+                f_kAdd(kHi, pe, time[bar_index - bA], "EQH", na, mrg, true)
+            break
+if useEq and not na(spL) and swLP.size() > 1
+    int lastL = swLP.size() - 1
+    for i = lastL - 1 to math.max(0, lastL - 10)
+        float p0 = swLP.get(i)
+        int   bA = swLB.get(i)
+        if math.abs(p0 - spL) <= eqA * atr and bar_index - bA < 300
+            float pe = math.min(p0, spL)
+            float mn = low
+            for j = 0 to bar_index - bA - 1
+                mn := math.min(mn, low[j])
+            if mn >= pe
+                f_kAdd(kLo, pe, time[bar_index - bA], "EQL", na, mrg, false)
+            break
+
+// PO3: NY Midnight Open
+int nyDay = dayofmonth(time, "America/New_York")
+var float dOpen  = na
+var int   dOpenT = na
+if nyDay != nyDay[1]
+    dOpen  := open
+    dOpenT := time
+float pdMid = poMode == "Range TF ของ TS" or na(dOpen) ? cMid : dOpen

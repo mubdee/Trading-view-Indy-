@@ -1,0 +1,308 @@
+// ═══ MODULE: sfp-detect ═══
+// SFP: Liquidity levels · Sweep detection · สร้าง SFP รอ MSS (จาก SFP Pro X)
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 164–197, 485–518, 1635–1865)
+// ต้องมีก่อน: inputs บรรทัด 22–163 · FUNCTIONS บรรทัด 519–1463 ในไฟล์ต้นทาง
+// ส่งออก: ดูในไฟล์
+// ภาระ: request.security ≈ 0 จุด
+// สถานะ: 🧩 ดิบ — คัดลอกจากอินดี้ต้นทาง ต้องเอา inputs/helpers ที่ระบุมาด้วย
+
+// ═════════════════════════ HELPERS ═════════════════════════
+f_size(string s) =>
+    s == "tiny" ? size.tiny : s == "small" ? size.small : size.normal
+
+f_pos(string s) =>
+    s == "Top Right" ? position.top_right : s == "Bottom Right" ? position.bottom_right : s == "Top Left" ? position.top_left : position.bottom_left
+
+f_autoLTF() =>
+    s = timeframe.in_seconds()
+    s <= 60 ? timeframe.period : s <= 300 ? "1" : s <= 3600 ? "5" : s <= 14400 ? "15" : s <= 86400 ? "60" : "240"
+
+f_inSess(string s) =>
+    not na(time(timeframe.period, s, sessTz))
+
+ltf      = ltfMode == "Auto" ? f_autoLTF() : ltfMan
+conf     = confirmClose ? barstate.isconfirmed : true
+bt       = math.max(open, close)
+bb       = math.min(open, close)
+body     = bt - bb
+atrV     = ta.atr(14)
+rejBody  = rejMode == "Body"
+fullBody = breakMode == "Full Body"
+useConf  = entryMode == "Zone + Confluence"
+useMsnr  = str.contains(entryMode, "MSNR")
+useOB    = entryMode == "OB + FVG"
+useFVG   = entryMode == "MSNR + FVG" or entryMode == "OB + FVG" or (useConf and showFvgX)
+wickZone = entryMode == "Sweep Wick"
+
+// Sessions
+inAsia = f_inSess(asiaSess)
+inLon  = f_inSess(sessLon)
+inNy   = f_inSess(sessNy)
+sessOk = not useSess or inLon or inNy
+
+
+// ═════════════════════════ SWING ล่าสุด (สำหรับ MSS) ═════════════════════════
+iph = ta.pivothigh(high, intLeft, intRight)
+ipl = ta.pivotlow(low, intLeft, intRight)
+var float lastSH    = na
+var int   lastSHBar = na
+var float lastSL    = na
+var int   lastSLBar = na
+var array<float> ihP = array.new<float>()
+var array<int>   ihB = array.new<int>()
+var array<float> ilP = array.new<float>()
+var array<int>   ilB = array.new<int>()
+if not na(iph)
+    lastSH    := iph
+    lastSHBar := bar_index - intRight
+    ihP.push(iph)
+    ihB.push(bar_index - intRight)
+    if ihP.size() > 30
+        ihP.shift()
+        ihB.shift()
+if not na(ipl)
+    lastSL    := ipl
+    lastSLBar := bar_index - intRight
+    ilP.push(ipl)
+    ilB.push(bar_index - intRight)
+    if ilP.size() > 30
+        ilP.shift()
+        ilB.shift()
+
+fbN       = intLeft + intRight + 1
+fbLow     = ta.lowest(low, fbN)[1]
+fbLowBar  = bar_index - 1 + ta.lowestbars(low, fbN)[1]
+fbHigh    = ta.highest(high, fbN)[1]
+fbHighBar = bar_index - 1 + ta.highestbars(high, fbN)[1]
+
+
+// ═════════════════════════ 4) LIQUIDITY LEVELS ═════════════════════════
+ph = ta.pivothigh(high, pivLeft, pivRight)
+pl = ta.pivotlow(low, pivLeft, pivRight)
+
+if conf and not na(ph)
+    string tg = "Swing"
+    if useEq
+        for lv in highsLv
+            if math.abs(lv.price - ph) <= eqTol * atrV
+                tg := "EQH"
+                if lv.tag == "Swing"
+                    lv.tag := "EQH"
+    f_pushLv(highsLv, ph, bar_index - pivRight, tg)
+
+if conf and not na(pl)
+    string tg = "Swing"
+    if useEq
+        for lv in lowsLv
+            if math.abs(lv.price - pl) <= eqTol * atrV
+                tg := "EQL"
+                if lv.tag == "Swing"
+                    lv.tag := "EQL"
+    f_pushLv(lowsLv, pl, bar_index - pivRight, tg)
+
+if conf and usePD and newDay and not na(pdh)
+    f_pushLv(highsLv, pdh, bar_index, "PDH")
+    f_pushLv(lowsLv, pdl, bar_index, "PDL")
+
+if conf and usePW and newWk and not na(pwh)
+    f_pushLv(highsLv, pwh, bar_index, "PWH")
+    f_pushLv(lowsLv, pwl, bar_index, "PWL")
+
+if conf and useHtfLv and newHtf and not na(hH1)
+    f_pushLv(highsLv, hH1, bar_index, "HTF H")
+    f_pushLv(lowsLv, hL1, bar_index, "HTF L")
+
+var float asH  = na
+var float asL  = na
+var int   asHB = na
+var int   asLB = na
+if inAsia and not inAsia[1]
+    asH  := high
+    asL  := low
+    asHB := bar_index
+    asLB := bar_index
+else if inAsia
+    if high > asH
+        asH  := high
+        asHB := bar_index
+    if low < asL
+        asL  := low
+        asLB := bar_index
+if conf and useAsia and inAsia[1] and not inAsia and not na(asH)
+    f_pushLv(highsLv, asH, asHB, "Asia H")
+    f_pushLv(lowsLv, asL, asLB, "Asia L")
+
+// ═════════════════════════ 5) SWEEP DETECTION ═════════════════════════
+// อายุ liquidity: swing ต้องเกิดภายใน liqAge แท่ง (ระดับสำคัญยกเว้น ถ้าไม่ได้เลือก)
+f_fresh(Level lv) =>
+    isSwing = lv.tag == "Swing" or lv.tag == "EQH" or lv.tag == "EQL"
+    liqAge == 0 or (not isSwing and not liqAgeKey) or bar_index - lv.bar <= liqAge
+
+// ระยะห่างแท่ง: แท่ง sweep ต้องห่างจากแท่ง swing อย่างน้อย sweepGap แท่ง (แท่งติดกันกวาด = ไม่นับ)
+// PDH/PDL · PWH/PWL · HTF ไม่เช็ค (lv.bar เป็นแท่งที่บันทึกระดับ ไม่ใช่แท่งที่ทำ high/low จริง)
+f_gapOk(Level lv) =>
+    hasBar = lv.tag == "Swing" or lv.tag == "EQH" or lv.tag == "EQL" or lv.tag == "Asia H" or lv.tag == "Asia L"
+    sweepGap == 0 or not hasBar or bar_index - lv.bar - 1 >= sweepGap
+
+float  bearSwept    = na
+int    bearSweptBar = na
+string bearTag      = ""
+float  bullSwept    = na
+int    bullSweptBar = na
+string bullTag      = ""
+minDist = sweepMin * atrV
+maxDist = sweepMax * atrV
+
+if conf and highsLv.size() > 0
+    for i = highsLv.size() - 1 to 0
+        lv = highsLv.get(i)
+        if close > lv.price
+            highsLv.remove(i)
+        else if high > lv.price and high - lv.price >= minDist
+            depthOk  = sweepMax == 0 or high - lv.price <= maxDist
+            rejected = rejBody ? bt < lv.price : close < lv.price
+            keyOk    = (liqMode == "All" or lv.tag != "Swing") and f_fresh(lv) and f_gapOk(lv)
+            if depthOk and rejected and keyOk and (na(bearSwept) or lv.price > bearSwept)
+                bearSwept    := lv.price
+                bearSweptBar := lv.bar
+                bearTag      := lv.tag
+            highsLv.remove(i)
+
+if conf and lowsLv.size() > 0
+    for i = lowsLv.size() - 1 to 0
+        lv = lowsLv.get(i)
+        if close < lv.price
+            lowsLv.remove(i)
+        else if low < lv.price and lv.price - low >= minDist
+            depthOk  = sweepMax == 0 or lv.price - low <= maxDist
+            rejected = rejBody ? bb > lv.price : close > lv.price
+            keyOk    = (liqMode == "All" or lv.tag != "Swing") and f_fresh(lv) and f_gapOk(lv)
+            if depthOk and rejected and keyOk and (na(bullSwept) or lv.price < bullSwept)
+                bullSwept    := lv.price
+                bullSweptBar := lv.bar
+                bullTag      := lv.tag
+            lowsLv.remove(i)
+
+// ═════════════════════════ 6) CREATE SFP (รอ MSS) ═════════════════════════
+bool bullRawSig = false
+bool bearRawSig = false
+
+// มี SFP รอ MSS อยู่แล้ว: sweep ใหม่ที่ไม่เลยไส้เดิม (lower high / higher low) ไม่ทับของเดิม
+// → MSS ยังวัดจากจุดเริ่มขาของ sweep ตัวแรก
+if showBearS and not na(bearSwept) and (na(pBear) or high > pBear.ext)
+    cSweep += 1
+    lastType  := "Bearish SFP"
+    lastTag   := bearTag
+    lastPrice := bearSwept
+    if not bearAllowed
+        cFilt += 1
+        lastValid := "✖ สวน HTF Bias"
+    else if not sessOk
+        cFilt += 1
+        lastValid := "✖ นอก Session"
+    else
+        pct = useVol ? f_beyondPct(bearSwept, true) : na
+        lastPct := pct
+        if useVol and (na(pct) or pct > volThr)
+            cFilt += 1
+            lastValid := "✖ Volume สูงเกิน"
+        else
+            bearRawSig := true
+            if not na(pBear)
+                f_delSig(pBear)
+                pBear := na
+            [mP, mB] = f_mssFromLiq(false, bearSwept, bearSweptBar, bearTag)
+            [oP, oB] = f_legOrigin(false, high)
+            useLiq  = mssMode == "Swing ที่ถูก Sweep" and not na(mP)
+            trig    = useLiq ? mP : na(oP) ? fbLow : oP
+            trigBar = useLiq ? mB : na(oP) ? fbLowBar : oB
+            lastTrig := trig
+            s = Sig.new(bull = false, lvl = bearSwept, lvlBar = bearSweptBar, tag = bearTag, bar = bar_index, ext = high, edge = bt, trig = trig, trigBar = trigBar, expire = bar_index + confBars, pct = pct)
+            if f_broke(s) and reqFvg
+                // แท่ง sweep ปิดทะลุ MSS เลย → รอแท่งถัดไปเช็ค FVG
+                s.mssBar := bar_index
+                s.fvgRef := low[1]
+                if showPending
+                    f_draw(s, true)
+                pBear := s
+                lastValid := "⏳ MSS · รอ FVG"
+            else if f_broke(s)
+                r = f_activate(s, actBear)
+                if r == 0
+                    bearConfSig := true
+                    cMss += 1
+                    lastValid := "✔ MSS Confirmed" + (s.armed ? "" : " · รอ Fib")
+                    lastEntry := s.entry
+                    lastConf  := s.m1N
+                else
+                    cSlBig += r == 1 ? 1 : 0
+                    cNoTp  += r == 2 or r == 3 ? 1 : 0
+                    cNoKL  += r == 4 ? 1 : 0
+                    lastValid := f_rejTxt(r, s)
+            else if f_reach(s)
+                cExp += 1
+                lastValid := "✖ ปิดด้วยไส้ · ไม่ใช่ MSS"
+            else
+                if showPending
+                    f_draw(s, true)
+                pBear := s
+                lastValid := "⏳ รอ MSS"
+
+if showBullS and not na(bullSwept) and (na(pBull) or low < pBull.ext)
+    cSweep += 1
+    lastType  := "Bullish SFP"
+    lastTag   := bullTag
+    lastPrice := bullSwept
+    if not bullAllowed
+        cFilt += 1
+        lastValid := "✖ สวน HTF Bias"
+    else if not sessOk
+        cFilt += 1
+        lastValid := "✖ นอก Session"
+    else
+        pct = useVol ? f_beyondPct(bullSwept, false) : na
+        lastPct := pct
+        if useVol and (na(pct) or pct > volThr)
+            cFilt += 1
+            lastValid := "✖ Volume สูงเกิน"
+        else
+            bullRawSig := true
+            if not na(pBull)
+                f_delSig(pBull)
+                pBull := na
+            [mP, mB] = f_mssFromLiq(true, bullSwept, bullSweptBar, bullTag)
+            [oP, oB] = f_legOrigin(true, low)
+            useLiq  = mssMode == "Swing ที่ถูก Sweep" and not na(mP)
+            trig    = useLiq ? mP : na(oP) ? fbHigh : oP
+            trigBar = useLiq ? mB : na(oP) ? fbHighBar : oB
+            lastTrig := trig
+            s = Sig.new(bull = true, lvl = bullSwept, lvlBar = bullSweptBar, tag = bullTag, bar = bar_index, ext = low, edge = bb, trig = trig, trigBar = trigBar, expire = bar_index + confBars, pct = pct)
+            if f_broke(s) and reqFvg
+                // แท่ง sweep ปิดทะลุ MSS เลย → รอแท่งถัดไปเช็ค FVG
+                s.mssBar := bar_index
+                s.fvgRef := high[1]
+                if showPending
+                    f_draw(s, true)
+                pBull := s
+                lastValid := "⏳ MSS · รอ FVG"
+            else if f_broke(s)
+                r = f_activate(s, actBull)
+                if r == 0
+                    bullConfSig := true
+                    cMss += 1
+                    lastValid := "✔ MSS Confirmed" + (s.armed ? "" : " · รอ Fib")
+                    lastEntry := s.entry
+                    lastConf  := s.m1N
+                else
+                    cSlBig += r == 1 ? 1 : 0
+                    cNoTp  += r == 2 or r == 3 ? 1 : 0
+                    cNoKL  += r == 4 ? 1 : 0
+                    lastValid := f_rejTxt(r, s)
+            else if f_reach(s)
+                cExp += 1
+                lastValid := "✖ ปิดด้วยไส้ · ไม่ใช่ MSS"
+            else
+                if showPending
+                    f_draw(s, true)
+                pBull := s
+                lastValid := "⏳ รอ MSS"

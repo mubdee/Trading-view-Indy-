@@ -1,0 +1,185 @@
+// ═══ MODULE: msnr-mtf-full ═══
+// MSNR หลาย TF แบบเต็ม (A · V · QM · RBS/SBR · OCL) จาก HTF CE0.5
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 251–428)
+// ต้องมีก่อน: inputs/helpers/types ในไฟล์ต้นทางบรรทัด 8–171
+// ส่งออก: ดูในไฟล์
+// ภาระ: request.security ≈ 2 จุด
+// สถานะ: 🧩 ดิบ — คัดลอกจากอินดี้ต้นทาง ต้องเอา inputs/helpers ที่ระบุมาด้วย
+
+// ═══════════════════════ ระดับ MSNR หลาย TF ═══════════════════════
+// V / A = body ของ swing low / high · RBS / SBR = body ของ swing ที่ถูกปิดทะลุ · QML = ไหล่ซ้ายของ Quasimodo (TF กราฟ)
+// k: 0 = TF กราฟ · 1 = TF 1 · 2 = TF 2 · ระดับที่ราคาแตะแล้ว = ถูกใช้ ไม่นับอีก
+var array<float>  lvP  = array.new<float>()
+var array<int>    lvD  = array.new<int>()
+var array<string> lvTy = array.new<string>()
+var array<int>    lvK  = array.new<int>()
+var array<int>    lvC  = array.new<int>()
+
+f_addLv(float p, int d, string ty, int k) =>
+    lvP.push(p)
+    lvD.push(d)
+    lvTy.push(ty)
+    lvK.push(k)
+    lvC.push(bar_index)
+    if lvP.size() > 200
+        lvP.shift()
+        lvD.shift()
+        lvTy.shift()
+        lvK.shift()
+        lvC.shift()
+
+var array<float> uhP = array.new<float>()
+var array<float> uhV = array.new<float>()
+var array<int>   uhK = array.new<int>()
+var array<float> ulP = array.new<float>()
+var array<float> ulV = array.new<float>()
+var array<int>   ulK = array.new<int>()
+
+f_onPivot(int k, float ph, float bt, float pl, float bb) =>
+    if not na(ph)
+        f_addLv(bt, -1, "A", k)
+        uhP.push(ph)
+        uhV.push(bt)
+        uhK.push(k)
+        if uhP.size() > 90
+            uhP.shift()
+            uhV.shift()
+            uhK.shift()
+    if not na(pl)
+        f_addLv(bb, 1, "V", k)
+        ulP.push(pl)
+        ulV.push(bb)
+        ulK.push(k)
+        if ulP.size() > 90
+            ulP.shift()
+            ulV.shift()
+            ulK.shift()
+
+f_pv(int len) =>
+    float ph = ta.pivothigh(high, len, len)
+    float pl = ta.pivotlow(low, len, len)
+    [ph, math.max(open[len], close[len]), pl, math.min(open[len], close[len]), time]
+
+f_pvC(int len) =>
+    [a, b, c, d, t] = f_pv(len)
+    [a[1], b[1], c[1], d[1], t[1]]
+
+[p0h, p0t, p0l, p0b, p0T] = f_pvC(msnrLen)
+[p1h, p1t, p1l, p1b, p1T] = request.security(syminfo.tickerid, kTF1, f_pvC(msnrLen), lookahead = barmerge.lookahead_on)
+[p2h, p2t, p2l, p2b, p2T] = request.security(syminfo.tickerid, kTF2, f_pvC(msnrLen), lookahead = barmerge.lookahead_on)
+bool n1 = ta.change(p1T) != 0
+bool n2 = ta.change(p2T) != 0
+
+f_onPivot(0, p0h, p0t, p0l, p0b)
+if kOk1 and n1
+    f_onPivot(1, p1h, p1t, p1l, p1b)
+if kOk2 and n2
+    f_onPivot(2, p2h, p2t, p2l, p2b)
+
+// swing ที่ถูกปิดทะลุ → SBR / RBS
+if uhP.size() > 0
+    for i = uhP.size() - 1 to 0
+        if close > uhP.get(i)
+            f_addLv(uhV.get(i), 1, "RBS", uhK.get(i))
+            uhP.remove(i)
+            uhV.remove(i)
+            uhK.remove(i)
+if ulP.size() > 0
+    for i = ulP.size() - 1 to 0
+        if close < ulP.get(i)
+            f_addLv(ulV.get(i), -1, "SBR", ulK.get(i))
+            ulP.remove(i)
+            ulV.remove(i)
+            ulK.remove(i)
+
+// QML (TF กราฟ)
+var float qH  = na
+var int   qHB = na
+var float qL  = na
+var int   qLB = na
+var float qmS = na
+var float qmSTrig = na
+var float qmB = na
+var float qmBTrig = na
+if not na(p0h)
+    if not na(qH) and p0h > qH and qLB > qHB
+        qmS     := qH
+        qmSTrig := qL
+    qH  := p0h
+    qHB := bar_index
+if not na(p0l)
+    if not na(qL) and p0l < qL and qHB > qLB
+        qmB     := qL
+        qmBTrig := qH
+    qL  := p0l
+    qLB := bar_index
+if not na(qmS) and close < qmSTrig
+    f_addLv(qmS, -1, "QM", 0)
+    qmS := na
+if not na(qmB) and close > qmBTrig
+    f_addLv(qmB, 1, "QM", 0)
+    qmB := na
+
+// มีระดับ MSNR บน TF k อยู่ใกล้ราคา p หรือไม่
+f_hasLv(float p, int d, int k, float tol) =>
+    bool f = false
+    if lvP.size() > 0
+        for i = 0 to lvP.size() - 1
+            if lvK.get(i) == k and lvD.get(i) == d and math.abs(lvP.get(i) - p) <= tol
+                f := true
+                break
+    f
+
+// ระดับนี้ซ้อนทุก TF ที่เปิด (+ โซน HTF ถ้าเปิด) หรือไม่ → [ผ่าน, ข้อความ]
+f_stack(float p, int d) =>
+    float  tol = kTol * atrV
+    bool   ok  = true
+    string tx  = ""
+    if kOk1
+        if f_hasLv(p, d, 1, tol)
+            tx += "+" + f_tfStr(kTF1)
+        else
+            ok := false
+    if kOk2
+        if f_hasLv(p, d, 2, tol)
+            tx += "+" + f_tfStr(kTF2)
+        else
+            ok := false
+    if kZone
+        [zf, zty] = f_zoneHas(p, d)
+        if zf
+            tx += " · " + zty + " " + f_tfStr(htf)
+        else
+            ok := false
+    [ok, tx]
+
+// Key Level ในช่วงราคา [lo, hi] = ระดับ MSNR บน TF กราฟที่ยังไม่ถูกใช้ + ซ้อนตาม TF ที่เปิด
+f_findKey(int d, float lo, float hi) =>
+    float  best = na
+    string bt   = ""
+    float  lo2  = d == 1 ? lo : math.max(lo, close)
+    float  hi2  = d == 1 ? math.min(hi, close) : hi
+    if lvP.size() > 0
+        for i = 0 to lvP.size() - 1
+            float p = lvP.get(i)
+            if lvK.get(i) == 0 and lvD.get(i) == d and p >= lo2 and p <= hi2 and p != close
+                [ok, tx] = f_stack(p, d)
+                if ok
+                    bool deep = kPick == "โซนสุดท้าย (ลึกสุด)"
+                    if na(best) or (deep ? (d == 1 ? p < best : p > best) : (d == 1 ? p > best : p < best))
+                        best := p
+                        bt   := lvTy.get(i) + " " + f_tfStr(timeframe.period) + tx
+    [best, bt]
+
+// CE ต้องมีระดับ MSNR (TF ไหนก็ได้) ซ้อนอยู่ใกล้ ๆ → [มี, ชนิด]
+f_ceMsnr(int d, float ce) =>
+    float  tol  = ceTol * atrV
+    float  bd   = na
+    string ty   = ""
+    if lvP.size() > 0
+        for i = 0 to lvP.size() - 1
+            float dist = math.abs(lvP.get(i) - ce)
+            if lvD.get(i) == d and dist <= tol and (na(bd) or dist < bd)
+                bd := dist
+                ty := lvTy.get(i) + " " + f_kStr(lvK.get(i))
+    [not na(bd), ty]

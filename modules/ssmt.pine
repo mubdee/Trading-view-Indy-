@@ -1,0 +1,192 @@
+// ═══ MODULE: ssmt ═══
+// SSMT 3 ชั้น (วัน · 6 ชม. · 90 น.) เทียบสัญลักษณ์คู่ · เส้นไส้ชนไส้ · คัดตาม Bias / Session / ช่วง M · รวมเส้นทับ
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 35–43, 266–440)
+// ต้องมีก่อน: core · qt-engine (dB dT dRS sB sT sRS dMD sMD uMD ใช้กรอง Bias/ช่วง M)
+// ส่งออก: ssD (ทิศใช้ได้) ssDd ssD6 ssD9 · ssTxt · ssConf · xH xL
+// ภาระ: request.security ≈ 1 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+G4 = "④ SSMT (Quarter วัน)"
+ssOn  = input.bool(true, "SSMT", group = G4)
+ssSym = input.symbol("OANDA:XAGUSD", "เทียบกับ", group = G4)
+ssInv = input.bool(false, "สวนทาง (เช่น DXY)", group = G4)
+ss6   = input.bool(true, "SSMT 6 ชม.", inline = "s6", group = G4)
+ss9   = input.bool(true, "SSMT 90 น.", inline = "s6", group = G4)
+ssBiasF = input.bool(true, "เส้น: เฉพาะทิศเดียวกับ Bias QT (วัน → 6 ชม.)", group = G4)
+ss9Ses  = input.bool(true, "เส้น 90 น.: เฉพาะ Session 6 ชม. ปัจจุบัน", group = G4)
+ssMOnly = input.bool(false, "เส้น: เฉพาะช่วง Manipulation (ปิด = ช่วงอื่นแสดงจาง)", group = G4)
+
+// ═══════════════════════════ SSMT (Quarter วัน) ═══════════════════════════
+// เทียบ High/Low ของ Quarter วันก่อนหน้า: ทองทำ HH แต่ XAG ไม่ทำ (หรือกลับกัน) = Bear SSMT · LL แบบเดียวกัน = Bull SSMT
+// ตัดสินตลอดทั้ง Quarter: ถ้าอีกตัวทะลุตามทีหลัง → ยกเลิก (ลบเส้น) · จบ Quarter ยังไม่ถูกยกเลิก = ยืนยัน ✓
+[xH, xL] = if ssOn
+    request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true, calc_bars_count = 2000)
+else
+    [float(na), float(na)]
+// SSMT 1 ชั้น: เก็บข้อมูล Quarter ปัจจุบัน + Quarter ก่อน (ยืนยันแล้ว) · วาดรวมทีเดียวที่แท่งสุดท้าย (คัด/รวมเส้น)
+// คืนค่า [ทิศกำลังเกิด, ยืนยันแท่งนี้, ทิศยืนยันล่าสุด, อายุ (Quarter), Bear ปัจจุบัน x1 y1 x2 y2, Bull ปัจจุบัน ..., Bear ก่อน ..., Bull ก่อน ..., session ของ Q ก่อน, Q ก่อนเป็นช่วง M]
+f_ss(int L, bool on, bool inM, int sid) =>
+    [q, cid] = f_q(L)
+    bool nw = q != q[1] or cid != cid[1]
+    var float smH  = na
+    var float smL  = na
+    var float skH  = na
+    var float skL  = na
+    var float spmH = na
+    var float spmL = na
+    var float spkH = na
+    var float spkL = na
+    var int   smHt = na
+    var int   smLt = na
+    var int   spHt = na
+    var int   spLt = na
+    var bool  sBe  = false
+    var bool  sBu  = false
+    var bool  pBe  = false
+    var bool  pBu  = false
+    var int   pbx1 = na
+    var float pby1 = na
+    var int   pbx2 = na
+    var float pby2 = na
+    var int   pux1 = na
+    var float puy1 = na
+    var int   pux2 = na
+    var float puy2 = na
+    var int   pS   = na
+    var bool  pM   = false
+    var int   lastD = 0
+    var int   qn    = 0
+    var int   cqn   = na
+    int conf = 0
+    if nw
+        qn += 1
+        pBe := sBe
+        pBu := sBu
+        if sBe
+            pbx1 := nz(spHt, smHt)
+            pby1 := spmH
+            pbx2 := smHt
+            pby2 := smH
+        if sBu
+            pux1 := nz(spLt, smLt)
+            puy1 := spmL
+            pux2 := smLt
+            puy2 := smL
+        pS := sid[1]
+        pM := inM[1]
+        if sBe or sBu
+            conf  := sBe ? -1 : 1
+            lastD := conf
+            cqn   := qn
+        sBe := false
+        sBu := false
+        spmH := smH
+        spmL := smL
+        spHt := smHt
+        spLt := smLt
+        spkH := skH
+        spkL := skL
+        smH  := high
+        smL  := low
+        smHt := time
+        smLt := time
+        skH  := xH
+        skL  := xL
+    else
+        smHt := high > smH ? time : smHt
+        smLt := low < smL ? time : smLt
+        smH := math.max(smH, high)
+        smL := math.min(smL, low)
+        skH := na(skH) ? xH : math.max(skH, nz(xH, skH))
+        skL := na(skL) ? xL : math.min(skL, nz(xL, skL))
+    if on and not nw and not na(spmH) and not na(spkH) and not na(skH)
+        bool kU = ssInv ? skL < spkL : skH > spkH
+        bool kD = ssInv ? skH > spkH : skL < spkL
+        sBe := (smH > spmH) != kU
+        sBu := (smL < spmL) != kD
+    [sBe ? -1 : sBu ? 1 : 0, conf, lastD, na(cqn) ? 99 : qn - cqn, sBe, spHt, spmH, smHt, smH, sBu, spLt, spmL, smLt, smL, pBe, pbx1, pby1, pbx2, pby2, pBu, pux1, puy1, pux2, puy2, pS, pM]
+
+// ช่วง Manipulation ของแต่ละชั้น (AMDX = Q2 · XAMD = Q3) · ใช้ได้เมื่อ TF กราฟเล็กกว่า Quarter ของชั้นนั้น
+bool mD = cQD == (dMD == 2 ? 2 : 1)
+bool m6 = cQS == (sMD == 2 ? 2 : 1)
+bool m9 = cQU == (uMD == 2 ? 2 : 1)
+[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(2, ssOn and chS < 21600, mD, cIS)
+[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(3, ssOn and ss6 and chS < 5400, m6, cIS)
+[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(4, ssOn and ss9 and chS < 1350, m9, cIS)
+bool ssConf = ssCD != 0
+// ทิศ SSMT ที่ยังใช้ได้ (Dashboard ไม่ถูกตัวกรองเส้น): กำลังเกิด หรือยืนยันแล้ว (วัน: ภายใน 3 Quarter · 6 ชม./90 น.: Quarter ถัดไป)
+f_sv(int lv, int last, int age, int mx) => lv != 0 ? lv : age <= mx ? last : 0
+int ssDd = f_sv(ssLD, ssLastD, ssAgeD, 3)
+int ssD6 = f_sv(ssL6, ssLast6, ssAge6, 1)
+int ssD9 = f_sv(ssL9, ssLast9, ssAge9, 1)
+f_st(string n, int lv, int d) => n + " " + (d == 0 ? "—" : f_ar(d) + (lv != 0 ? "…" : "✓"))
+string ssTxt = f_st("วัน", ssLD, ssDd) + " · " + f_st("6ชม.", ssL6, ssD6) + " · " + f_st("90น.", ssL9, ssD9)
+int    ssD   = ssDd != 0 ? ssDd : ssD6
+
+// ── วาดเส้น SSMT (แท่งสุดท้าย): เฉพาะ Q ปัจจุบัน + Q ก่อน · ตัวกรอง Bias / Session / ช่วง M · เส้นทับกันรวมเป็นเส้นเดียว
+int ssBias = dT != 0 and dRS == 0 ? (dB > 0 ? 1 : -1) : sT != 0 and sRS == 0 ? (sB > 0 ? 1 : -1) : 0
+f_cd(array<int> X1, array<float> Y1, array<int> X2, array<float> Y2, array<int> D, array<string> T, array<bool> M, bool ok, int x1, float y1, int x2, float y2, int d, string tg, bool m) =>
+    if ok and not na(x1) and not na(x2) and not na(y1) and not na(y2) and (not ssBiasF or ssBias == 0 or d == ssBias) and (not ssMOnly or m)
+        X1.push(x1)
+        Y1.push(y1)
+        X2.push(x2)
+        Y2.push(y2)
+        D.push(d)
+        T.push(tg)
+        M.push(m)
+var array<line>  ssLn = array.new<line>()
+var array<label> ssLb = array.new<label>()
+if barstate.islast
+    while ssLn.size() > 0
+        ssLn.pop().delete()
+    while ssLb.size() > 0
+        ssLb.pop().delete()
+    array<int>    X1 = array.new<int>()
+    array<float>  Y1 = array.new<float>()
+    array<int>    X2 = array.new<int>()
+    array<float>  Y2 = array.new<float>()
+    array<int>    D  = array.new<int>()
+    array<string> T  = array.new<string>()
+    array<bool>   M  = array.new<bool>()
+    bool oD = ssOn and chS < 21600
+    bool o6 = ssOn and ss6 and chS < 5400
+    bool o9 = ssOn and ss9 and chS < 1350
+    f_cd(X1, Y1, X2, Y2, D, T, M, oD and aBe, aBx1, aBy1, aBx2, aBy2, -1, "D", mD)
+    f_cd(X1, Y1, X2, Y2, D, T, M, oD and aBu, aUx1, aUy1, aUx2, aUy2, 1, "D", mD)
+    f_cd(X1, Y1, X2, Y2, D, T, M, oD and aPBe, aPbx1, aPby1, aPbx2, aPby2, -1, "D", aPM)
+    f_cd(X1, Y1, X2, Y2, D, T, M, oD and aPBu, aPux1, aPuy1, aPux2, aPuy2, 1, "D", aPM)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and bBe, bBx1, bBy1, bBx2, bBy2, -1, "6h", m6)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and bBu, bUx1, bUy1, bUx2, bUy2, 1, "6h", m6)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and bPBe, bPbx1, bPby1, bPbx2, bPby2, -1, "6h", bPM)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and bPBu, bPux1, bPuy1, bPux2, bPuy2, 1, "6h", bPM)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and cBe9, cBx1, cBy1, cBx2, cBy2, -1, "90", m9)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and cBu9, cUx1, cUy1, cUx2, cUy2, 1, "90", m9)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and cPBe and (not ss9Ses or cPS == cIS), cPbx1, cPby1, cPbx2, cPby2, -1, "90", cPM)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and cPBu and (not ss9Ses or cPS == cIS), cPux1, cPuy1, cPux2, cPuy2, 1, "90", cPM)
+    int n = X1.size()
+    array<bool> used = array.new<bool>(n, false)
+    float tol = syminfo.mintick * 3
+    if n > 0
+        for i = 0 to n - 1
+            if not used.get(i)
+                used.set(i, true)
+                int   x1 = X1.get(i)
+                float y1 = Y1.get(i)
+                string tg = T.get(i)
+                bool  m  = M.get(i)
+                bool  hiD = tg == "D"
+                if i < n - 1
+                    for j = i + 1 to n - 1
+                        if not used.get(j) and D.get(j) == D.get(i) and X2.get(j) == X2.get(i) and math.abs(Y2.get(j) - Y2.get(i)) <= tol
+                            used.set(j, true)
+                            if not str.contains(tg, T.get(j))
+                                tg += "·" + T.get(j)
+                            m := m or M.get(j)
+                            hiD := hiD or T.get(j) == "D"
+                            if X1.get(j) < x1
+                                x1 := X1.get(j)
+                                y1 := Y1.get(j)
+                color c0 = D.get(i) < 0 ? cBe : cBu
+                color c  = m ? c0 : color.new(c0, 60)
+                ssLn.push(line.new(x1, y1, X2.get(i), Y2.get(i), xloc = xloc.bar_time, color = c, width = m and hiD ? 2 : 1, style = m ? line.style_solid : line.style_dotted))
+                ssLb.push(label.new(X2.get(i), Y2.get(i), "SSMT " + tg, xloc = xloc.bar_time, style = D.get(i) < 0 ? label.style_label_down : label.style_label_up, color = #00000000, textcolor = c, size = size.tiny))

@@ -1,0 +1,63 @@
+// ═══ MODULE: core ═══
+// ตัวช่วยพื้นฐาน: สี · ตำแหน่ง Dashboard · โหมดเรียลไทม์ · f_q (Quarter ตามเวลา NY) · Quarter ปัจจุบัน
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 46–90, 246–246, 254–260)
+// ต้องมีก่อน: —
+// ส่งออก: NY chS f_m f_ar f_dc f_p f_tm f_ph f_dn f_q tk RO cQW cQD cQS cQU cIW cID cIS cIU isFri nyMin intra cBu cBe cTO cQ1 showDash dashPos dashSz
+// ภาระ: request.security ≈ 0 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+G5 = "⑤ แสดงผล"
+showDash = input.bool(true, "Dashboard", group = G5)
+dashPos  = input.string("Bottom Right", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = G5)
+dashSz   = input.string("Tiny", "ขนาดตัวอักษร", options = ["Tiny", "Small", "Normal"], group = G5)
+cBu = input.color(#089981, "Bull", inline = "c", group = G5)
+cBe = input.color(#f23645, "Bear", inline = "c", group = G5)
+cTO = input.color(color.orange, "True Open", inline = "c", group = G5)
+cQ1 = input.color(color.gray, "Q1", inline = "c", group = G5)
+rtOn = input.bool(true, "เรียลไทม์ (QT ไม่รอแท่ง TF ใหญ่ปิด)", group = G5)
+int RO = rtOn ? 0 : 1
+
+// ═══════════════════════════ ตัวช่วย ═══════════════════════════
+string NY  = "America/New_York"
+int    chS = timeframe.in_seconds()
+f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
+f_ar(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "—"
+f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
+f_p(float v) => na(v) ? "—" : str.tostring(v, "#") + "%"
+f_tm(float m) => m >= 120 ? str.tostring(m / 60, "#.#") + " ชม." : str.tostring(m, "#.#") + " น."
+// ตัวอักษรช่วงตามโมเดล: AMDX = A M D X · XAMD = X A M D
+f_ph(int md, int q) => md == 2 ? (q == 0 ? "X" : q == 1 ? "A" : q == 2 ? "M" : "D") : (q == 0 ? "A" : q == 1 ? "M" : q == 2 ? "D" : "X")
+f_dn(int q) => q == 0 ? "Asia" : q == 1 ? "London" : q == 2 ? "NY AM" : "NY PM"
+
+// ═══════════════════════════ เวลา / QUARTER ═══════════════════════════
+// L: 1 สัปดาห์ · 2 วัน · 3 Session 6 ชม. · 4 90 นาที → [quarter 0..3, id ของรอบ]
+f_q(int L) =>
+    int t6  = time + 21600000
+    int nyM = (hour(time, NY) * 60 + minute(time, NY) + 360) % 1440
+    int dId = year(t6, NY) * 10000 + month(t6, NY) * 100 + dayofmonth(t6, NY)
+    int dw  = dayofweek(t6, NY)
+    int q   = 0
+    int cid = 0
+    if L == 1
+        q   := dw == dayofweek.monday ? 0 : dw == dayofweek.tuesday ? 1 : dw == dayofweek.wednesday ? 2 : 3
+    else if L == 2
+        q   := int(math.floor(nyM / 360))
+        cid := dId
+    else if L == 3
+        q   := int(math.floor((nyM % 360) / 90))
+        cid := dId * 10 + int(math.floor(nyM / 360))
+    else
+        q   := int(math.floor((nyM % 90) * 2 / 45))
+        cid := dId * 100 + int(math.floor(nyM / 90))
+    [q, cid]
+
+
+string tk = syminfo.tickerid
+
+[cQW, cIW] = f_q(1)
+[cQD, cID] = f_q(2)
+[cQS, cIS] = f_q(3)
+[cQU, cIU] = f_q(4)
+bool isFri = dayofweek(time + 21600000, NY) == dayofweek.friday
+int  nyMin = (hour(time, NY) * 60 + minute(time, NY) + 360) % 1440
+bool intra = chS < 21600
