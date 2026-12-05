@@ -11,7 +11,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V4 • Quarterly Theory", "QT FRACTAL V4", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 2000)
+indicator("QT FRACTAL PRO V4 • Quarterly Theory", "QT FRACTAL V4", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -247,8 +247,8 @@ string tk = syminfo.tickerid
 lkh = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on
 [wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 2000)
 [dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 2000)
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh, calc_bars_count = 3000)
-[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh, calc_bars_count = 3000)
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh, calc_bars_count = 2000)
+[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh, calc_bars_count = 2000)
 
 // Quarter ปัจจุบัน (ตามเวลาแท่งบนกราฟ)
 [cQW, cIW] = f_q(1)
@@ -746,7 +746,7 @@ string msTfx = timeframe.in_seconds(msTf) < chS ? timeframe.period : msTf
 int    msS   = timeframe.in_seconds(msTfx)
 string msNm  = msS >= 86400 ? "D" : msS >= 3600 ? "H" + str.tostring(msS / 3600) : "M" + str.tostring(msS / 60)
 [mA, mT, mV, mC, mH, mL, mBt] = if msOn
-    request.security(tk, msTfx, f_msE(), lookahead = barmerge.lookahead_on, calc_bars_count = 1500)
+    request.security(tk, msTfx, f_msE(), lookahead = barmerge.lookahead_on, calc_bars_count = 800)
 else
     [float(na), int(na), float(na), float(na), float(na), float(na), int(na)]
 // k: 1 = A · -1 = V · 2 = SBR · -2 = RBS (บวก = Resistance · ลบ = Support)
