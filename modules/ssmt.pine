@@ -1,6 +1,6 @@
 // ═══ MODULE: ssmt ═══
 // SSMT 3 ชั้น (วัน · 6 ชม. · 90 น.) · เลือกคู่เทียบอัตโนมัติ (ทอง↔เงิน · NQ↔ES) · แจ้ง "ขัดกัน" เมื่อเกิดสองทิศ · อ่านเฉพาะ TF ที่ขอบแท่งตรง Quarter · เส้นไส้ชนไส้ · คัดตาม Bias / Session / ช่วง M · รวมเส้นทับ
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 37–58, 365–544)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 38–59, 400–579)
 // ต้องมีก่อน: core · qt-engine (dB dT dRS sB sT sRS dMD sMD uMD ใช้กรอง Bias/ช่วง M)
 // ส่งออก: ssD (ทิศใช้ได้) ssDd ssD6 ssD9 · ssTxt · ssConf · ssSym ssInv · xH xL
 // ภาระ: request.security ≈ 1 จุด
@@ -38,9 +38,9 @@ else
     [float(na), float(na)]
 // SSMT 1 ชั้น: เก็บข้อมูล Quarter ปัจจุบัน + Quarter ก่อน (ยืนยันแล้ว) · วาดรวมทีเดียวที่แท่งสุดท้าย (คัด/รวมเส้น)
 // คืนค่า [ทิศกำลังเกิด, ยืนยันแท่งนี้, ทิศยืนยันล่าสุด, อายุ (Quarter), Bear ปัจจุบัน x1 y1 x2 y2, Bull ปัจจุบัน ..., Bear ก่อน ..., Bull ก่อน ..., session ของ Q ก่อน, Q ก่อนเป็นช่วง M]
-f_ss(int L, bool on, bool inM, int sid) =>
-    [q, cid] = f_q(L)
-    bool nw = q != q[1] or cid != cid[1]
+f_ss(int q, int cid, bool on, bool inM, int sid, int nb) =>
+    bool go = on and last_bar_index - bar_index <= nb   // ใช้แค่ไม่กี่ Quarter ล่าสุด → ข้ามแท่งเก่า
+    bool nw = go and (q != q[1] or cid != cid[1])
     var float smH  = na
     var float smL  = na
     var float skH  = na
@@ -105,14 +105,14 @@ f_ss(int L, bool on, bool inM, int sid) =>
         smLt := time
         skH  := xH
         skL  := xL
-    else
+    else if go
         smHt := high > smH ? time : smHt
         smLt := low < smL ? time : smLt
         smH := math.max(smH, high)
         smL := math.min(smL, low)
         skH := na(skH) ? xH : math.max(skH, nz(xH, skH))
         skL := na(skL) ? xL : math.min(skL, nz(xL, skL))
-    if on and not nw and not na(spmH) and not na(spkH) and not na(skH)
+    if go and not nw and not na(spmH) and not na(spkH) and not na(skH)
         bool kU = ssInv ? skL < spkL : skH > spkH
         bool kD = ssInv ? skH > spkH : skL < spkL
         sBe := (smH > spmH) != kU
@@ -127,9 +127,9 @@ bool m9 = cQU == (uMD == 2 ? 2 : 1)
 bool okD = chS < 21600 and 21600 % chS == 0
 bool ok6 = chS < 5400 and 5400 % chS == 0
 bool ok9 = chS <= 300
-[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(2, ssOn and okD, mD, cIS)
-[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(3, ssOn and ss6 and ok6, m6, cIS)
-[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(4, ssOn and ss9 and ok9, m9, cIS)
+[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(cQD, cID, ssOn and okD, mD, cIS, int(302400 / chS) + 2)
+[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(cQS, cIS, ssOn and ss6 and ok6, m6, cIS, int(43200 / chS) + 2)
+[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(cQU, cIU, ssOn and ss9 and ok9, m9, cIS, int(21600 / chS) + 2)
 bool ssConf = math.abs(ssCD) == 1
 // ทิศ SSMT ที่ยังใช้ได้ (Dashboard ไม่ถูกตัวกรองเส้น): กำลังเกิด หรือยืนยันแล้ว (วัน: ภายใน 3 Quarter · 6 ชม./90 น.: Quarter ถัดไป)
 f_sv(int lv, int last, int age, int mx) => lv != 0 ? lv : age <= mx ? last : 0
@@ -137,7 +137,7 @@ int ssDd = f_sv(ssLD, ssLastD, ssAgeD, 3)
 int ssD6 = f_sv(ssL6, ssLast6, ssAge6, 1)
 int ssD9 = f_sv(ssL9, ssLast9, ssAge9, 1)
 f_st(string n, int lv, int d) => n + " " + (d == 0 ? "—" : d == 2 ? "ขัดกัน" : f_ar(d) + (lv != 0 ? "…" : "✓"))
-string ssTxt = f_st("วัน", ssLD, ssDd) + " · " + f_st("6ชม.", ssL6, ssD6) + " · " + f_st("90น.", ssL9, ssD9)
+f_ssTxt() => f_st("วัน", ssLD, ssDd) + " · " + f_st("6ชม.", ssL6, ssD6) + " · " + f_st("90น.", ssL9, ssD9)
 int    ssD0  = ssDd != 0 ? ssDd : ssD6
 int    ssD   = ssD0 == 2 ? 0 : ssD0   // ขัดกัน = ไม่นับเป็นทั้งสอดคล้องและสวน
 

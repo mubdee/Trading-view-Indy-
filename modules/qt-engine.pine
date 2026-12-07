@@ -1,6 +1,6 @@
 // ═══ MODULE: qt-engine ═══
 // Quarterly Theory 4 ชั้น (สัปดาห์ · วัน · 6 ชม. · 90 น.) · AMDX/XAMD · Judas/Breakout · TO · TP สถิติปรับตาม ATR · SL ขั้นต่ำ · ขนาดกวาดขั้นต่ำ · ธงคุณภาพ (สองฝั่ง / Q1 กว้าง / Judas อ่อน) · สถิติถึง TP ก่อน SL · เทรนด์รายวัน · กล่อง Quarter · เส้น TDO/TWO/TSO/TO µ/SL/T25-75
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 19–23, 59–59, 28–36, 73–81, 120–333, 335–349, 361–364, 545–667)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 20–24, 60–60, 29–37, 74–82, 126–357, 360–363, 370–383, 396–399, 580–703)
 // ต้องมีก่อน: core
 // ส่งออก: w*/d*/s*/u* = [q, md, tO2, tOp, rH, rL, fs, typ, b, e25, tgt, e75, wr, n, pH, pL, res, sl] ของแต่ละชั้น (fs = ฝั่งที่กวาด + ธงคุณภาพ อ่านด้วย f_fg · n = สถิติรวม หลักละ 1000) · trD (เทรนด์วัน) · dT25 dT75 · lvTol (ใช้จัดป้าย)
 // ภาระ: request.security ≈ 5 จุด
@@ -41,17 +41,18 @@ f_tp(int b, float tOp, float e, float pH, float pL) =>
     float lq = b > 0 ? (pH > tOp ? pH : na) : b < 0 ? (pL < tOp ? pL : na) : na
     na(st) ? lq : na(lq) ? st : b > 0 ? math.min(st, lq) : math.max(st, lq)
 // percentile ของ bucket (k = 0 AMDX-Judas · 1 AMDX-Breakout · 2 XAMD-Judas · 3 XAMD-Breakout) · tyOnly = รวมตามประเภท
-f_pc(array<float> v, array<int> k, int kk, bool tyOnly, float pr) =>
+f_pc(array<float> v, array<int> k, int kk, bool tyOnly) =>
     array<float> t = array.new<float>()
     if v.size() > 0
-        for i = 0 to v.size() - 1
-            int ki = k.get(i)
+        for [i, ki] in k
             if tyOnly ? ki % 2 == kk % 2 : ki == kk
                 t.push(v.get(i))
-    t.size() > 0 ? t.percentile_nearest_rank(pr) : na
+    t.sort()
+    t
 
 f_level(int L) =>
-    [q, cid] = f_q(L)
+    [nyM, dId, dw] = f_nt(L == 1)
+    [q, cid] = f_qx(L, nyM, dId, dw)
     bool nc = na(cid[1]) or cid != cid[1] or (L == 1 and q < q[1])
     bool nq = not nc and q != q[1]
     var float r1H = na
@@ -115,10 +116,14 @@ f_level(int L) =>
                     nTp.set(k0, nTp.get(k0) + 1)
                 else if res == -1
                     nSl.set(k0, nSl.get(k0) + 1)
+            // คำนวณเฉพาะกลุ่มที่เปลี่ยน (กลุ่มนี้ + กลุ่มประเภทเดียวกันที่ข้อมูลยังน้อย)
             for kk = 0 to 3
                 bool ty = nN.get(kk) < 5
-                for j = 0 to 2
-                    pT.set(kk * 3 + j, f_pc(exV, exK, kk, ty, 25 * (j + 1)))
+                if kk == k0 or (ty and kk % 2 == k0 % 2)
+                    array<float> so = f_pc(exV, exK, kk, ty)
+                    int sz = so.size()
+                    for j = 0 to 2
+                        pT.set(kk * 3 + j, sz > 0 ? so.get(math.max(int(math.ceil(sz * 0.25 * (j + 1))) - 1, 0)) : na)
         vld := q == 0   // รอบต้องเริ่มที่ Q1 (เช่น จันทร์หยุด = สัปดาห์นี้ไม่มี setup)
         r1H := high
         r1L := low
@@ -206,35 +211,45 @@ f_level(int L) =>
     if typ != 0
         aH := na(aH) ? high : math.max(aH, high)
         aL := na(aL) ? low : math.min(aL, low)
-    int   dr  = typ == 0 ? 0 : typ == 1 ? fs : -fs
-    int   b   = dr == 0 or na(tOp) ? 0 : dr * ((dr > 0 ? close > tOp : close < tOp) ? 2 : 1)
-    int   k   = typ == 0 or md == 0 ? -1 : (md - 1) * 2 + typ - 1
-    int   k1  = math.max(k, 0)
-    float uv  = nrOn ? av : 1.0
-    float e25 = k < 0 ? na : pT.get(k1 * 3) * uv
-    float e50 = k < 0 ? na : pT.get(k1 * 3 + 1) * uv
-    float e75 = k < 0 ? na : pT.get(k1 * 3 + 2) * uv
-    float tgt = f_tp(b, tOp, e50, pcH, pcL)
-    // SL: Judas = ปลายไส้ Manipulation · Breakout = ครึ่งกรอบจาก TO (ไม่เกินอีกฝั่งของกรอบ)
-    float hr  = (rH - rL) * 0.5
-    float slA = dr == 0 ? na : typ == 1 ? mx : dr > 0 ? math.max(rL, tOp - hr) : math.min(rH, tOp + hr)
-    float slD = mnSL * nz(av)
-    float sl0 = dr == 0 or slD <= 0 ? slA : dr > 0 ? math.min(slA, tOp - slD) : math.max(slA, tOp + slD)
-    float sl  = na(sl0) or na(tOp) ? na : dr > 0 ? (sl0 < tOp ? sl0 : na) : (sl0 > tOp ? sl0 : na)
-    // ผล setup หลังยืนยัน: 1 ถึง TP · -1 ชน SL (เช็ก SL ก่อน = ระมัดระวัง)
-    // ไม้ในสถิติ = เข้าที่ TO หลังยืนยัน · แท่งเดียวแตะทั้ง TO และ TP โดยไม่รู้ลำดับ = ไม่นับ
-    if typ != 0 and res == 0 and not ent and not na(sl) and not na(tgt)
-        bool tch = dr > 0 ? low <= tOp : high >= tOp
-        bool opn = dr > 0 ? open <= tOp : open >= tOp
-        bool hT  = dr > 0 ? high >= tgt : low <= tgt
-        bool hS  = dr > 0 ? low < sl : high > sl
-        ent := tch and (opn or hS or not hT)
-    if typ != 0 and res == 0
-        if not na(sl) and (dr > 0 ? low < sl : high > sl)
-            res := -1
-        else if not na(tgt) and (dr > 0 ? high >= tgt : low <= tgt)
-            res := 1
-    float wr = k < 0 ? na : nN.get(k1) == 0 ? na : 100.0 * nW.get(k1) / nN.get(k1)
+    int   b   = 0
+    int   k   = -1
+    int   k1  = 0
+    float e25 = na
+    float tgt = na
+    float e75 = na
+    float sl  = na
+    float wr  = na
+    // ยังไม่ยืนยัน = ไม่มีเป้า / SL ให้คำนวณ
+    if typ != 0
+        int   dr  = typ == 0 ? 0 : typ == 1 ? fs : -fs
+        b   := dr == 0 or na(tOp) ? 0 : dr * ((dr > 0 ? close > tOp : close < tOp) ? 2 : 1)
+        k   := typ == 0 or md == 0 ? -1 : (md - 1) * 2 + typ - 1
+        k1  := math.max(k, 0)
+        float uv  = nrOn ? av : 1.0
+        e25 := k < 0 ? na : pT.get(k1 * 3) * uv
+        float e50 = k < 0 ? na : pT.get(k1 * 3 + 1) * uv
+        e75 := k < 0 ? na : pT.get(k1 * 3 + 2) * uv
+        tgt := f_tp(b, tOp, e50, pcH, pcL)
+        // SL: Judas = ปลายไส้ Manipulation · Breakout = ครึ่งกรอบจาก TO (ไม่เกินอีกฝั่งของกรอบ)
+        float hr  = (rH - rL) * 0.5
+        float slA = dr == 0 ? na : typ == 1 ? mx : dr > 0 ? math.max(rL, tOp - hr) : math.min(rH, tOp + hr)
+        float slD = mnSL * nz(av)
+        float sl0 = dr == 0 or slD <= 0 ? slA : dr > 0 ? math.min(slA, tOp - slD) : math.max(slA, tOp + slD)
+        sl  := na(sl0) or na(tOp) ? na : dr > 0 ? (sl0 < tOp ? sl0 : na) : (sl0 > tOp ? sl0 : na)
+        // ผล setup หลังยืนยัน: 1 ถึง TP · -1 ชน SL (เช็ก SL ก่อน = ระมัดระวัง)
+        // ไม้ในสถิติ = เข้าที่ TO หลังยืนยัน · แท่งเดียวแตะทั้ง TO และ TP โดยไม่รู้ลำดับ = ไม่นับ
+        if typ != 0 and res == 0 and not ent and not na(sl) and not na(tgt)
+            bool tch = dr > 0 ? low <= tOp : high >= tOp
+            bool opn = dr > 0 ? open <= tOp : open >= tOp
+            bool hT  = dr > 0 ? high >= tgt : low <= tgt
+            bool hS  = dr > 0 ? low < sl : high > sl
+            ent := tch and (opn or hS or not hT)
+        if typ != 0 and res == 0
+            if not na(sl) and (dr > 0 ? low < sl : high > sl)
+                res := -1
+            else if not na(tgt) and (dr > 0 ? high >= tgt : low <= tgt)
+                res := 1
+        wr := k < 0 ? na : nN.get(k1) == 0 ? na : 100.0 * nW.get(k1) / nN.get(k1)
     // รวมสถิติเป็นเลขเดียว (หลักละ 1000: ถึง TP · ชน SL · ไม้ทั้งหมด · รอบทั้งหมด) → จำนวนค่าที่ดึงข้าม TF เท่าเดิม
     int   nk = k < 0 ? 0 : nTp.get(k1) + nSl.get(k1) * 1000 + nE.get(k1) * 1000000 + nN.get(k1) * 1000000000
     // เครื่องหมาย = ฝั่งที่กวาดก่อน · ขนาด = 1 + ธงคุณภาพ (ดู f_fg)
@@ -244,13 +259,20 @@ f_level(int L) =>
 // เรียลไทม์: ค่าแท่ง TF ใหญ่ปัจจุบัน · ปิดเรียลไทม์: ค่าแท่งที่ปิดแล้ว ([1] + lookahead) → ไม่ Repaint
 f_ctx(int L) =>
     [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl] = f_level(L)
-    [q[RO], md[RO], o2[RO], tOp[RO], h[RO], l[RO], fs[RO], t[RO], b[RO], e25[RO], tp[RO], e75[RO], wr[RO], n[RO], pH[RO], pL[RO], rs[RO], sl[RO]]
+    if rtOn
+        [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl]
+    else
+        [q[1], md[1], o2[1], tOp[1], h[1], l[1], fs[1], t[1], b[1], e25[1], tp[1], e75[1], wr[1], n[1], pH[1], pL[1], rs[1], sl[1]]
 
-lkh = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on
-[wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 2000)
-[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 2000)
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh, calc_bars_count = 2000)
-[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh, calc_bars_count = 2000)
+lkW = not rtOn or chS < timeframe.in_seconds(tfW) ? barmerge.lookahead_on : barmerge.lookahead_off
+lkD = not rtOn or chS < timeframe.in_seconds(tfD) ? barmerge.lookahead_on : barmerge.lookahead_off
+lkS = not rtOn or chS < timeframe.in_seconds(tfS) ? barmerge.lookahead_on : barmerge.lookahead_off
+lkU = not rtOn or chS < timeframe.in_seconds(tfU) ? barmerge.lookahead_on : barmerge.lookahead_off
+
+[wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkW, calc_bars_count = 2000)
+[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkD, calc_bars_count = 1600)
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkS, calc_bars_count = 2000)
+[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkU, calc_bars_count = 2000)
 
 // เทรนด์รายวัน: แท่งวันที่ปิดแล้ว เหนือ EMA + EMA ชี้ขึ้น = 1 · ใต้ + ชี้ลง = -1 · นอกนั้น 0 (ออกข้าง)
 f_tr() =>
@@ -259,7 +281,7 @@ f_tr() =>
     d[1]
 int trD = 0
 if trOn
-    trD := nz(request.security(tk, "D", f_tr(), lookahead = barmerge.lookahead_on, calc_bars_count = 400))
+    trD := nz(request.security(tk, "D", f_tr(), lookahead = barmerge.lookahead_on, calc_bars_count = trLen * 6))
 
 // ═══════════════════════════ เป้าราคา ═══════════════════════════
 float dT25 = f_tg(dB, dTO, d25)
@@ -270,13 +292,14 @@ f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
 // ระดับกล่อง = สูงกว่า TF กราฟ 1 ระดับ
 int bxL  = chS <= 60 ? 4 : chS <= 300 ? 3 : chS <= 1800 ? 2 : 1
 int bxMD = bxL == 4 ? uMD : bxL == 3 ? sMD : bxL == 2 ? dMD : wMD
-[bxQ, bxC] = f_q(bxL)
+[bxQ, bxC] = f_qx(bxL, gM, gD, gW)
 f_bn(int L, int q) =>
     L == 1 ? (q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส-ศุกร์") : L == 2 ? f_dn(q) : L == 3 ? "90 น." : "22.5 น."
 var array<box> qBoxes = array.new<box>()
 var float qbH = na
 var float qbL = na
-if showDB
+int bxN = int((bxL == 4 ? 5400 : bxL == 3 ? 21600 : bxL == 2 ? 86400 : 604800) / chS) * (nDays + 2)
+if showDB and last_bar_index - bar_index <= bxN
     if bxQ != bxQ[1] or bxC != bxC[1] or (bxL == 1 and bxQ < nz(bxQ[1]))
         qbH := high
         qbL := low

@@ -1,0 +1,249 @@
+// ═══ MODULE: sequence ═══
+// ลำดับ 6 ขั้น ICT/QT ของวัน · 6 ชม. · 90 น.: บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน · คำนวณบน M5 ที่ปิดแล้ว (ทุก TF กราฟได้ค่าเดียวกัน)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 83–87, 1004–1240)
+// ต้องมีก่อน: core · qt-engine (d* s* u* trD mnSw mnSL) · ssmt (ssSym ssInv)
+// ส่งออก: sqD sq6 sq9 (Sq: d st ss lv zT zB sl rH rL fv) · cxD cx6 cx9 (บริบท) · lvD lv6 lv9 (ยังใช้ได้) · trgD trg6 trg9 (ครบลำดับ) · f_sqT f_sqN
+// ภาระ: request.security ≈ 2 จุด
+// สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+G11 = "⑪ ลำดับ 6 ขั้น (ICT / QT)"
+sqOn = input.bool(true, "เปิดลำดับ 6 ขั้น (ปิด = Dashboard และ ● แบบ V5)", group = G11)
+sqDr = input.bool(true, "วาดโซนเข้า (เฉพาะที่รอย่อ / อยู่ในโซน)", group = G11)
+sqDb = input.float(0.6, "MSS: แท่งปิดทะลุเนื้อ ≥ (x ATR) หรือมี FVG", 0, 3, 0.1, group = G11)
+
+// ═══════════════════════════ ลำดับ 6 ขั้น (ICT / QT) ═══════════════════════════
+// คำนวณบนแท่ง M5 ที่ปิดแล้วเสมอ → ทุก TF กราฟได้ค่าเดียวกัน · ไม่ Repaint (การแตะโซน / ล้ม / ถึงเป้า ดูสดจากแท่งปัจจุบัน)
+// 1 บริบท · 2 กวาดกรอบในช่วง M · 3 SSMT ที่การกวาดนั้น · 4 MSS (แท่งแรงปิดทะลุ swing ก่อนจุดสุด) · 5 ได้โซน FVG (ไม่มี = OB) · 6 ย่อเข้าโซน
+// st: 0 รอกวาด · 2 กวาดแล้วรอ MSS · 5 รอย่อ · 6 เข้าโซน · 7 ถึงอีกฝั่งของกรอบ · 8 ล้ม · 9 ไม่มีลำดับรอบนี้
+type Sq
+    int   d
+    int   st
+    bool  ss
+    float lv
+    float zT
+    float zB
+    float sl
+    float rH
+    float rL
+    bool  fv
+
+f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
+    float ph = ta.pivothigh(high, n, n)
+    float pl = ta.pivotlow(low, n, n)
+    float hh = ta.highest(high, n + 1)
+    float ll = ta.lowest(low, n + 1)
+    // ทุกค่าที่ใช้ตัดสิน = แท่งก่อนหน้า (ปิดแล้ว)
+    int   q  = nz(q0[1], -1)
+    int   c  = nz(c0[1], -1)
+    float o1 = open[1]
+    float h1 = high[1]
+    float l1 = low[1]
+    float k1 = close[1]
+    float yh = xh[1]
+    float yl = xl[1]
+    var float lpH = na
+    var float lpL = na
+    if not na(ph[1])
+        lpH := ph[1]
+    if not na(pl[1])
+        lpL := pl[1]
+    var bool  vd = false
+    var int   d  = 0
+    var int   st = 0
+    var int   mq = 1
+    var bool  ss = false
+    var float rH = na
+    var float rL = na
+    var float yH = na
+    var float yL = na
+    var float bH = na
+    var float bL = na
+    var float yBH = na
+    var float yBL = na
+    var float mH = na
+    var float mL = na
+    var float ex = na
+    var float lv = na
+    var float fT = na
+    var float fB = na
+    var float oT = na
+    var float oB = na
+    var float zT = na
+    var float zB = na
+    var bool  fv = false
+    var float aM = na
+    if c != c[1]
+        vd := q == 0
+        d  := 0
+        st := vd ? 0 : 9
+        mq := 1
+        ss := false
+        rH := h1
+        rL := l1
+        yH := yh
+        yL := yl
+        bH := na
+        bL := na
+        yBH := na
+        yBL := na
+        mH := na
+        mL := na
+        ex := na
+        lv := na
+        fT := na
+        fB := na
+        zT := na
+        zB := na
+    else if vd and q == 0
+        rH := math.max(rH, h1)
+        rL := math.min(rL, l1)
+        yH := na(yH) ? yh : math.max(yH, nz(yh, yH))
+        yL := na(yL) ? yl : math.min(yL, nz(yl, yL))
+    if vd and q == 1
+        bH := na(bH) ? h1 : math.max(bH, h1)
+        bL := na(bL) ? l1 : math.min(bL, l1)
+        yBH := na(yBH) ? yh : math.max(yBH, nz(yh, yBH))
+        yBL := na(yBL) ? yl : math.min(yBL, nz(yl, yBL))
+    // Q2 ไม่กวาด Q1 → XAMD: กรอบ = Q2 · ช่วง M = Q3
+    if vd and q == 2 and mq == 1 and d == 0
+        mq := 2
+        rH := bH
+        rL := bL
+        yH := yBH
+        yL := yBL
+        mH := na
+        mL := na
+    if vd and q > mq and d == 0 and q >= 2 and st == 0
+        st := 9
+    if vd and q == mq
+        mH := na(mH) ? yh : math.max(mH, nz(yh, mH))
+        mL := na(mL) ? yl : math.min(mL, nz(yl, mL))
+    float sm = (rH - rL) * mnSw / 100
+    if vd and q == mq and d == 0 and st == 0
+        if h1 > rH + sm
+            d := -1
+            st := 2
+        else if l1 < rL - sm
+            d := 1
+            st := 2
+    bool nx = false
+    if st == 2
+        nx := na(ex) or (d > 0 ? l1 < ex : h1 > ex)
+        if nx and q > mq
+            st := 8   // ทำจุดสุดใหม่หลังจบช่วง M โดยยังไม่มี MSS
+        else if nx
+            ex := d > 0 ? l1 : h1
+            // ระดับ MSS = swing ล่าสุดก่อนจุดสุด แต่ต้องไม่เลยครึ่งทางไปเป้า (ไม่งั้นยืนยันตอนใกล้ถึงเป้าแล้ว)
+            float hf = (ex + (d > 0 ? rH : rL)) / 2
+            lv := d > 0 ? (lpH > l1 and lpH <= hf ? lpH : math.min(hh[2], hf)) : (lpL < h1 and lpL >= hf ? lpL : math.max(ll[2], hf))
+            fT := na
+            fB := na
+            // OB = แท่งสีตรงข้ามล่าสุดก่อนกลับตัว
+            for i = 1 to 6
+                if d > 0 ? close[i] < open[i] : close[i] > open[i]
+                    oT := high[i]
+                    oB := low[i]
+                    break
+                if i == 6
+                    oT := h1
+                    oB := l1
+        else
+            // FVG ของขากลับตัว (3 แท่งปิดแล้ว) · ใช้อันล่าสุด · บางกว่า 0.1 ATR ไม่นับ (แคบเกินจะเข้าได้จริง)
+            if d > 0 and l1 - high[3] >= 0.1 * at[1]
+                fT := l1
+                fB := high[3]
+            else if d < 0 and low[3] - h1 >= 0.1 * at[1]
+                fT := low[3]
+                fB := h1
+        ss := d > 0 ? (ssInv ? mH <= yH : mL >= yL) : (ssInv ? mL >= yL : mH <= yH)
+        if st == 2 and not nx and (d > 0 ? k1 > lv : k1 < lv) and (not na(fT) or math.abs(k1 - o1) >= sqDb * at[1])
+            st := 5
+            fv := not na(fT)
+            zT := fv ? fT : oT
+            zB := fv ? fB : oB
+            aM := at[1]
+    else if st == 5 or st == 6
+        if d > 0 ? l1 < ex : h1 > ex
+            st := 8
+        else if d > 0 ? h1 >= rH : l1 <= rL
+            st := 7
+        else if fv and (d > 0 ? k1 < zB : k1 > zT)
+            fv := false   // ปิดทะลุ FVG → ใช้ OB แทน
+            zT := oT
+            zB := oB
+            st := 5
+        else if st == 5 and (d > 0 ? l1 <= zT : h1 >= zB)
+            st := 6
+    // สดจากแท่งปัจจุบัน
+    int sx = st
+    if st == 5 or st == 6
+        sx := (d > 0 ? low < ex : high > ex) ? 8 : (d > 0 ? high >= rH : low <= rL) ? 7 : (d > 0 ? low <= zT : high >= zB) ? 6 : st
+    bool ro = c0 != c   // ขึ้นรอบใหม่แล้ว
+    float sl = na(ex) or na(zT) ? ex : d > 0 ? math.min(ex, zT - mnSL * nz(aM)) : math.max(ex, zB + mnSL * nz(aM))
+    Sq.new(ro ? 0 : d, ro ? 0 : sx, ss and not ro, lv, zT, zB, sl, ro ? na : rH, ro ? na : rL, fv)
+
+f_sqA() =>
+    [xh, xl] = request.security(ssSym, timeframe.period, [high, low], ignore_invalid_symbol = true, calc_bars_count = 900)
+    Sq a = na
+    Sq b = na
+    Sq e = na
+    if last_bar_index - bar_index <= 420   // รอบวัน = 276 แท่ง M5 · ข้ามแท่งเก่า
+        float at = ta.atr(14)
+        [nyM, dId, dw] = f_nt(false)
+        [qa, ca] = f_qx(2, nyM, dId, dw)
+        [qb, cb] = f_qx(3, nyM, dId, dw)
+        [qe, ce] = f_qx(4, nyM, dId, dw)
+        a := f_seq(qa, ca, 4, xh, xl, at)
+        b := f_seq(qb, cb, 2, xh, xl, at)
+        e := f_seq(qe, ce, 1, xh, xl, at)
+    [a, b, e]
+var Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
+[sqD_, sq6_, sq9_] = if sqOn
+    request.security(tk, "5", f_sqA(), lookahead = lk5, calc_bars_count = 900)
+else
+    [sq0, sq0, sq0]
+Sq sqD = na(sqD_) ? sq0 : sqD_
+Sq sq6 = na(sq6_) ? sq0 : sq6_
+Sq sq9 = na(sq9_) ? sq0 : sq9_
+// ทิศ setup QT ที่ยืนยันแล้วและยังไม่จบ
+int cfW = wT != 0 and wRS == 0 ? (wB > 0 ? 1 : -1) : 0
+int cfD = dT != 0 and dRS == 0 ? (dB > 0 ? 1 : -1) : 0
+int cf6 = sT != 0 and sRS == 0 ? (sB > 0 ? 1 : -1) : 0
+int cf9 = uT != 0 and uRS == 0 ? (uB > 0 ? 1 : -1) : 0
+// ขั้น 1 บริบท: ไม่สวนเทรนด์วัน + ไม่สวนชั้นใหญ่ · ชั้นใหญ่ยังอยู่ Q1 = เกรดรอง
+bool cxD = sqD.d != 0 and trD != -sqD.d and cfW != -sqD.d
+bool cx6 = sq6.d != 0 and trD != -sq6.d and cfD != -sq6.d
+bool cx9 = sq9.d != 0 and trD != -sq9.d and cfD != -sq9.d and cf6 != -sq9.d
+// ลำดับยังใช้ได้: setup QT ของชั้นนั้นยังไม่จบ (TP/SL) และไม่ได้ยืนยันเป็นทิศตรงข้าม (Breakout)
+bool lvD = dRS == 0 and (sqD.d == 0 or cfD != -sqD.d)
+bool lv6 = sRS == 0 and (sq6.d == 0 or cf6 != -sq6.d)
+bool lv9 = uRS == 0 and (sq9.d == 0 or cf9 != -sq9.d)
+bool mn6 = dq == 0
+bool mn9 = sq == 0
+// ราคายังอยู่ในโซน (ไม่ไล่): เลยขอบโซนไม่เกิน 25% ของระยะ SL
+f_sqN(Sq o) =>
+    o.st == 6 and (o.d > 0 ? close <= o.zT + 0.25 * (o.zT - o.sl) : close >= o.zB - 0.25 * (o.sl - o.zB))
+bool trgD = lvD and f_sqN(sqD) and sqD.ss and cxD
+bool trg6 = lv6 and f_sqN(sq6) and sq6.ss and cx6 and not mn6
+bool trg9 = lv9 and f_sqN(sq9) and sq9.ss and cx9 and not mn9
+f_sqT(Sq o, bool cx, bool mn, int q0, int rs, int cf) =>
+    string zn = (o.fv ? "FVG " : "OB ") + f_m(o.zB) + "–" + f_m(o.zT)
+    string ar = f_ar(o.d) + " "
+    string mi = (o.d != 0 and not cx ? " · สวนบริบท" : "") + (o.st >= 5 and not o.ss ? " · ขาด SSMT" : "") + (mn and o.d != 0 ? " · เกรดรอง" : "")
+    rs != 0 ? "จบแล้ว · รอรอบใหม่" : q0 == 0 ? "Q1 กำลังสร้างกรอบ" : o.st != 9 and o.d != 0 and cf == -o.d ? "Breakout " + f_ar(cf) + " · ไม่ใช้ลำดับกลับตัว" : o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (o.ss ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
+// วาดโซนเข้า
+var array<box> sqBx = array.new<box>()
+f_sqB(Sq o, string n) =>
+    if (o.st == 5 or f_sqN(o)) and not na(o.zT)
+        color zc = o.d > 0 ? cBu : cBe
+        sqBx.push(box.new(time - chS * 1000 * 3, o.zT, time + chS * 1000 * 12, o.zB, xloc = xloc.bar_time, border_color = zc, border_style = line.style_dashed, bgcolor = color.new(zc, 85), text = "โซน " + n, text_color = zc, text_size = size.tiny, text_halign = text.align_right))
+if barstate.islast
+    while sqBx.size() > 0
+        sqBx.pop().delete()
+    if sqOn and sqDr and intra
+        if lvD
+            f_sqB(sqD, "วัน")
+        if lv6
+            f_sqB(sq6, "6ชม.")
+        if lv9
+            f_sqB(sq9, "90น.")

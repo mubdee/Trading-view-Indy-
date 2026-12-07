@@ -1,6 +1,6 @@
 // ═══ MODULE: crt ═══
 // CRT M30 → W · สถานะค้าง/ถึงเป้า/ล้มคำนวณบน TF ของตัวเอง (ทุก TF กราฟได้ค่าเดียวกัน) · Storyline H4+H1
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 25–27, 668–715)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 26–28, 704–751)
 // ต้องมีก่อน: core
 // ส่งออก: sty styT (Storyline) · crA crI crD · c2..c6 [d, st, tg, sl, t]
 // ภาระ: request.security ≈ 5 จุด
@@ -12,7 +12,7 @@ crtIn = input.bool(true, "แท่ง 2 ต้องไม่กวาดทั
 // ═══════════════════════════ CRT (Candle Range Theory) ═══════════════════════════
 // แท่ง 1 = ช่วง (H/L) · แท่ง 2 กวาด Low แท่ง 1 แล้วปิดกลับเข้าช่วง = CRT ▲ (เป้า High แท่ง 1)
 // กวาด High แล้วปิดกลับ = CRT ▼ (เป้า Low แท่ง 1) · ล้ม ✗ = ราคาเลยไส้แท่ง 2 · ยืนยันเมื่อแท่ง TF นั้นปิด → ไม่ Repaint
-// สถานะ (ถึงเป้า / ล้ม) คำนวณบนแท่งของ TF นั้นเอง → ทุก TF กราฟได้ค่าเดียวกัน
+// สถานะ (ถึงเป้า / ล้ม) คำนวณบนแท่งของ TF นั้นเอง → ทุก TF กราฟได้ค่าเดียวกัน (ใช้เฉพาะแท่งล่าสุด: lookahead_on = เห็นแท่ง TF ใหญ่ปัจจุบันทันทีที่โหลด)
 f_crs() =>
     bool bu = low < low[1] and close > low[1] and close < high[1] and (not crtIn or high <= high[1])
     bool be = high > high[1] and close < high[1] and close > low[1] and (not crtIn or low >= low[1])
@@ -36,23 +36,23 @@ f_crs() =>
             st := 1
     [d, st, tg, sl, tt]
 
-[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
-[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
-[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
-[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
-[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = lk30, calc_bars_count = 150)
+[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = lk60, calc_bars_count = 150)
+[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = lk240, calc_bars_count = 150)
+[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = lk1D, calc_bars_count = 150)
+[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = lk1W, calc_bars_count = 150)
 
 // Storyline H4 + H1: นับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = เรื่องกลับฝั่ง · CRT ถึงเป้าแล้ว = ไม่นับ (เรื่องจบ)
 f_sd(int d, int st) => st == 0 ? d : st == -1 ? -d : 0
 int sd1 = f_sd(c4d, c4s)
 int sd2 = f_sd(c3d, c3s)
 int sty = sd1 != 0 and sd1 == sd2 ? sd1 : sd1 != 0 and sd2 == 0 ? sd1 : sd1 == 0 and sd2 != 0 ? sd2 : 0
-string styT = sd1 == 0 and sd2 == 0 ? "รอ CRT" : sd1 != 0 and sd1 == sd2 ? f_ar(sd1) + (sd1 > 0 ? " ขึ้น" : " ลง") + " (H4+H1)" : "H4 " + f_ar(sd1) + " · H1 " + f_ar(sd2) + (sd1 != 0 and sd2 == -sd1 ? " ย่อสวน" : "")
+f_styT() => sd1 == 0 and sd2 == 0 ? "รอ CRT" : sd1 != 0 and sd1 == sd2 ? f_ar(sd1) + (sd1 > 0 ? " ขึ้น" : " ลง") + " (H4+H1)" : "H4 " + f_ar(sd1) + " · H1 " + f_ar(sd2) + (sd1 != 0 and sd2 == -sd1 ? " ย่อสวน" : "")
 
 // CRT ที่ยังไม่จบ (ยังไม่ถึงเป้า + ยังไม่ล้ม) · แสดงแค่ทิศ · จบแล้ว = —
 f_ca(string tn, int d, int st) => tn + " " + (d != 0 and st == 0 ? f_ar(d) : "—")
 f_ci(string tn, int d, int st, float tg, float sl, int t) =>
     tn + (d != 0 and st == 0 ? " " + f_ar(d) + " " + str.format_time(t, "dd/MM HH:mm", "Asia/Bangkok") + " · เป้า " + f_m(tg) + " · ล้มถ้าเลย " + f_m(sl) : " ไม่มี CRT ค้าง") + "\n"
-string crA = f_ca("W", c6d, c6s) + " · " + f_ca("D", c5d, c5s) + " · " + f_ca("H4", c4d, c4s) + " · " + f_ca("H1", c3d, c3s) + " · " + f_ca("M30", c2d, c2s)
-string crI = f_ci("W", c6d, c6s, c6g, c6x, c6t) + f_ci("D", c5d, c5s, c5g, c5x, c5t) + f_ci("H4", c4d, c4s, c4g, c4x, c4t) + f_ci("H1", c3d, c3s, c3g, c3x, c3t) + f_ci("M30", c2d, c2s, c2g, c2x, c2t)
+f_crA() => f_ca("W", c6d, c6s) + " · " + f_ca("D", c5d, c5s) + " · " + f_ca("H4", c4d, c4s) + " · " + f_ca("H1", c3d, c3s) + " · " + f_ca("M30", c2d, c2s)
+f_crI() => f_ci("W", c6d, c6s, c6g, c6x, c6t) + f_ci("D", c5d, c5s, c5g, c5x, c5t) + f_ci("H4", c4d, c4s, c4g, c4x, c4t) + f_ci("H1", c3d, c3s, c3g, c3x, c3t) + f_ci("M30", c2d, c2s, c2g, c2x, c2t)
 int crD = c6s == 0 and c6d != 0 ? c6d : c5s == 0 and c5d != 0 ? c5d : c4s == 0 and c4d != 0 ? c4d : c3s == 0 and c3d != 0 ? c3d : c2s == 0 ? c2d : 0

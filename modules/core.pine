@@ -1,8 +1,8 @@
 // ═══ MODULE: core ═══
-// ตัวช่วยพื้นฐาน: สี · ตำแหน่ง Dashboard · โหมดเรียลไทม์ · f_q (Quarter ตามเวลา NY) · Quarter ปัจจุบัน
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 61–70, 82–119, 334–334, 350–360)
+// ตัวช่วยพื้นฐาน: สี · ตำแหน่ง Dashboard · โหมดเรียลไทม์ · f_nt f_qx (Quarter ตามเวลา NY) · Quarter ปัจจุบัน
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 62–71, 88–125, 358–359, 364–369, 384–395)
 // ต้องมีก่อน: —
-// ส่งออก: NY chS f_m f_ar f_dc f_p f_tm f_ph f_dn f_q f_fg (อ่านธงคุณภาพจาก fs) tk RO cQW cQD cQS cQU cIW cID cIS cIU nowT isFri nyMin intra cBu cBe cTO cQ1 showDash dashPos dashSz
+// ส่งออก: NY chS f_m f_ar f_dc f_p f_tm f_ph f_dn f_nt f_qx f_fg (อ่านธงคุณภาพจาก fs) tk lk5 lk30 lk60 lk240 lk1D lk1W RO cQW cQD cQS cQU cIW cID cIS cIU nowT isFri nyMin intra cBu cBe cTO cQ1 showDash dashPos dashSz
 // ภาระ: request.security ≈ 0 จุด
 // สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
 
@@ -35,33 +35,42 @@ f_dn(int q) => q == 0 ? "Asia" : q == 1 ? "London" : q == 2 ? "NY AM" : "NY PM"
 
 // ═══════════════════════════ เวลา / QUARTER ═══════════════════════════
 // L: 1 สัปดาห์ · 2 วัน · 3 Session 6 ชม. · 4 90 นาที → [quarter 0..3, id ของรอบ]
-f_q(int L) =>
-    int t6  = time + 21600000
-    int nyM = (hour(time, NY) * 60 + minute(time, NY) + 360) % 1440
-    int dId = year(t6, NY) * 10000 + month(t6, NY) * 100 + dayofmonth(t6, NY)
-    int dw  = dayofweek(t6, NY)
+// อ่านเวลา NY ครั้งเดียวต่อแท่ง แล้วใช้ร่วมกันทุกชั้น (ฟังก์ชันเวลาเป็นส่วนที่ช้า)
+f_nt(bool wk) =>
+    int t6 = time + 21600000
+    [(hour(time, NY) * 60 + minute(time, NY) + 360) % 1440, dayofmonth(t6, NY), wk ? dayofweek(t6, NY) : 0]
+f_qx(int L, int nyM, int dId, int dw) =>
     int q   = 0
     int cid = 0
     if L == 1
         q   := dw == dayofweek.monday ? 0 : dw == dayofweek.tuesday ? 1 : dw == dayofweek.wednesday ? 2 : 3
     else if L == 2
-        q   := int(math.floor(nyM / 360))
+        q   := int(nyM / 360)
         cid := dId
     else if L == 3
-        q   := int(math.floor((nyM % 360) / 90))
-        cid := dId * 10 + int(math.floor(nyM / 360))
+        q   := int((nyM % 360) / 90)
+        cid := dId * 10 + int(nyM / 360)
     else
-        q   := int(math.floor((nyM % 90) * 2 / 45))
-        cid := dId * 100 + int(math.floor(nyM / 90))
+        q   := int((nyM % 90) * 2 / 45)
+        cid := dId * 100 + int(nyM / 90)
     [q, cid]
 
 string tk = syminfo.tickerid
+// TF กราฟเล็กกว่า = lookahead_on (ได้แท่ง TF ใหญ่ปัจจุบันทันทีที่โหลด ไม่ต้องรอ tick) · TF กราฟใหญ่กว่า = off (ได้แท่งย่อยล่าสุด)
+
+lk5 = chS < 300 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk30 = chS < 1800 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk60 = chS < 3600 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk240 = chS < 14400 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk1D = chS < 86400 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk1W = chS < 604800 ? barmerge.lookahead_on : barmerge.lookahead_off
 
 // Quarter ปัจจุบัน (ตามเวลาแท่งบนกราฟ)
-[cQW, cIW] = f_q(1)
-[cQD, cID] = f_q(2)
-[cQS, cIS] = f_q(3)
-[cQU, cIU] = f_q(4)
+[gM, gD, gW] = f_nt(true)
+[cQW, cIW] = f_qx(1, gM, gD, gW)
+[cQD, cID] = f_qx(2, gM, gD, gW)
+[cQS, cIS] = f_qx(3, gM, gD, gW)
+[cQU, cIU] = f_qx(4, gM, gD, gW)
 // เวลาปัจจุบันจริง (ไม่ใช่เวลาเปิดแท่งกราฟ) → H1/H4/D นับเวลาที่เหลือตรงกับ M5
 int  nowT  = math.min(timenow, nz(time_close, timenow) - 1)
 bool isFri = dayofweek(nowT + 21600000, NY) == dayofweek.friday

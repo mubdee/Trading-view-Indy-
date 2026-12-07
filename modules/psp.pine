@@ -1,6 +1,6 @@
 // ═══ MODULE: psp ═══
 // PSP เทียบสัญลักษณ์คู่ บน H4 · H1 · M30 · M15 · M5 (เลือก TF ได้ · ปิด = ไม่ดึงข้อมูล) · หมดอายุตามจำนวนแท่ง · เส้นไส้ชนไส้
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 716–851)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 752–887)
 // ต้องมีก่อน: core · ssmt (ssSym ssInv)
 // ส่งออก: psD psP1 psX1 psP2 psX2 (ต่อ TF) · f_pa(i) ยังไม่หมดอายุ · psNew · f_at()
 // ภาระ: request.security ≈ 3 จุด
@@ -22,7 +22,7 @@ ps3 = input.bool(true, "M15", inline = "pt", group = G6)
 ps4 = input.bool(true, "M5", inline = "pt", group = G6)
 
 f_ev() =>
-    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 800)
+    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 250)
     float lw = ta.lowest(low, psLen)[1]
     float hi = ta.highest(high, psLen)[1]
     int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
@@ -92,12 +92,12 @@ f_tf(int i, string tf) =>
     int px0 = psX2.get(i)
     int dur = int(timeframe.in_seconds(tf) * 1000)
     if timeframe.in_seconds() > timeframe.in_seconds(tf)
-        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev(), calc_bars_count = 800)
+        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev(), calc_bars_count = 250)
         if a5.size() > 0
             for j = 0 to a5.size() - 1
                 f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), dur)
     else
-        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 800)
+        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 250)
         f_put(i, b1, b2, b3, b4, b5, dur)
     psX2.get(i) != px0
 

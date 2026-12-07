@@ -1,6 +1,6 @@
 // ═══ MODULE: ob ═══
 // OB PRO 3 แท่ง (Supply/Demand) TF กราฟ + TF 2 · กรอง Sweep/Engulf/Displacement/ความสูง ATR · แสดงใกล้ราคาบน/ล่าง N
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 1089–1241)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V6 (บรรทัด 1384–1545)
 // ต้องมีก่อน: core (tk chS)
 // ส่งออก: obZones (array<ObZone>: isSup mitigated top bot tf)
 // ภาระ: request.security ≈ 1 จุด
@@ -38,32 +38,41 @@ obCDemM   = input.color(color.new(color.gray, 88),  "", inline = "obcd", group =
 ob_detect(int o, float mh, bool dw) =>
     float a    = ta.atr(14)
     bool  wickMode = obCreate == "Wick to Wick"
-    float bTop = math.max(open[o + 2], close[o + 2])
-    float bBot = math.min(open[o + 2], close[o + 2])
-    bool  pSup = true
-    bool  pDem = true
-    if obPrevOn
-        for k = 1 to obPrevN
-            if high[o + 2 + k] > high[o + 2]
-                pSup := false
-            if low[o + 2 + k] < low[o + 2]
-                pDem := false
-    bool  dispOk = obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]
-    bool  c1S  = obReqOpp ? close[o + 2] > open[o + 2] : true
-    float c3T  = wickMode ? high[o] : math.max(open[o], close[o])
-    float sTop = math.max(high[o + 2], high[o + 1])
-    float sBot = dw ? low[o + 2] : bBot
-    bool  qS   = (not obSweep or high[o + 2] > high[o + 3]) and (not obEngulf or close[o + 1] < low[o + 2]) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
-    bool  sup  = c1S and close[o + 1] < open[o + 1] and c3T < low[o + 2] and pSup and dispOk and qS
-    bool  c1D  = obReqOpp ? close[o + 2] < open[o + 2] : true
-    float c3B  = wickMode ? low[o] : math.min(open[o], close[o])
-    float dBot = math.min(low[o + 2], low[o + 1])
-    float dTop = dw ? high[o + 2] : bTop
-    bool  qD   = (not obSweep or low[o + 2] < low[o + 3]) and (not obEngulf or close[o + 1] > high[o + 2]) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
-    bool  dem  = c1D and close[o + 1] > open[o + 1] and c3B > high[o + 2] and pDem and dispOk and qD
+    float h2 = high[o + 2]
+    float l2 = low[o + 2]
+    float o2 = open[o + 2]
+    float c2 = close[o + 2]
+    bool  sup  = false
+    bool  dem  = false
+    float sTop = na
+    float sBot = na
+    float dTop = na
+    float dBot = na
+    // เช็ก Imbalance ก่อน (ส่วนใหญ่ไม่ผ่าน) แล้วค่อยตรวจเงื่อนไขที่เหลือ
+    if close[o + 1] < open[o + 1] and (wickMode ? high[o] : math.max(open[o], close[o])) < l2
+        sTop := math.max(h2, high[o + 1])
+        sBot := dw ? l2 : math.min(o2, c2)
+        sup  := (not obReqOpp or c2 > o2) and (obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]) and (not obSweep or h2 > high[o + 3]) and (not obEngulf or close[o + 1] < l2) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
+        if sup and obPrevOn
+            for k = 1 to obPrevN
+                if high[o + 2 + k] > h2
+                    sup := false
+                    break
+    else if close[o + 1] > open[o + 1] and (wickMode ? low[o] : math.min(open[o], close[o])) > h2
+        dBot := math.min(l2, low[o + 1])
+        dTop := dw ? h2 : math.max(o2, c2)
+        dem  := (not obReqOpp or c2 < o2) and (obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]) and (not obSweep or l2 < low[o + 3]) and (not obEngulf or close[o + 1] > h2) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
+        if dem and obPrevOn
+            for k = 1 to obPrevN
+                if low[o + 2 + k] < l2
+                    dem := false
+                    break
     [sup, sTop, sBot, dem, dTop, dBot, time[o + 2]]
 
-[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = ob_detect(0, obMaxHA, obDraw == "Wick")
+[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = if obOn
+    ob_detect(0, obMaxHA, obDraw == "Wick")
+else
+    [false, float(na), float(na), false, float(na), float(na), int(na)]
 
 f_tfs(int s) =>
     s % 86400 == 0 ? str.tostring(s / 86400) + "D" : s % 3600 == 0 ? str.tostring(s / 3600) + "H" : str.tostring(s / 60) + "M"
