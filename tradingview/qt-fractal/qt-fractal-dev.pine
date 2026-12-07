@@ -1010,8 +1010,8 @@ type Sq
 f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
     float ph = ta.pivothigh(high, n, n)
     float pl = ta.pivotlow(low, n, n)
-    float hh = ta.highest(high, n * 3)
-    float ll = ta.lowest(low, n * 3)
+    float hh = ta.highest(high, n + 1)
+    float ll = ta.lowest(low, n + 1)
     // ทุกค่าที่ใช้ตัดสิน = แท่งก่อนหน้า (ปิดแล้ว)
     int   q  = nz(q0[1], -1)
     int   c  = nz(c0[1], -1)
@@ -1113,7 +1113,9 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
             st := 8   // ทำจุดสุดใหม่หลังจบช่วง M โดยยังไม่มี MSS
         else if nx
             ex := d > 0 ? l1 : h1
-            lv := d > 0 ? (lpH > l1 ? lpH : hh[2]) : (lpL < h1 ? lpL : ll[2])
+            // ระดับ MSS = swing ล่าสุดก่อนจุดสุด แต่ต้องไม่เลยครึ่งทางไปเป้า (ไม่งั้นยืนยันตอนใกล้ถึงเป้าแล้ว)
+            float hf = (ex + (d > 0 ? rH : rL)) / 2
+            lv := d > 0 ? (lpH > l1 and lpH <= hf ? lpH : math.min(hh[2], hf)) : (lpL < h1 and lpL >= hf ? lpL : math.max(ll[2], hf))
             fT := na
             fB := na
             // OB = แท่งสีตรงข้ามล่าสุดก่อนกลับตัว
@@ -1171,9 +1173,9 @@ f_sqA() =>
         [qa, ca] = f_qx(2, nyM, dId, dw)
         [qb, cb] = f_qx(3, nyM, dId, dw)
         [qe, ce] = f_qx(4, nyM, dId, dw)
-        a := f_seq(qa, ca, 6, xh, xl, at)
-        b := f_seq(qb, cb, 3, xh, xl, at)
-        e := f_seq(qe, ce, 2, xh, xl, at)
+        a := f_seq(qa, ca, 4, xh, xl, at)
+        b := f_seq(qb, cb, 2, xh, xl, at)
+        e := f_seq(qe, ce, 1, xh, xl, at)
     [a, b, e]
 var Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
 [sqD_, sq6_, sq9_] = if sqOn
