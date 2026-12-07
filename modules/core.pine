@@ -1,8 +1,8 @@
 // ═══ MODULE: core ═══
 // ตัวช่วยพื้นฐาน: สี · ตำแหน่ง Dashboard · โหมดเรียลไทม์ · f_q (Quarter ตามเวลา NY) · Quarter ปัจจุบัน
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 46–90, 246–246, 254–260)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 61–70, 82–119, 334–334, 350–360)
 // ต้องมีก่อน: —
-// ส่งออก: NY chS f_m f_ar f_dc f_p f_tm f_ph f_dn f_q tk RO cQW cQD cQS cQU cIW cID cIS cIU isFri nyMin intra cBu cBe cTO cQ1 showDash dashPos dashSz
+// ส่งออก: NY chS f_m f_ar f_dc f_p f_tm f_ph f_dn f_q f_fg (อ่านธงคุณภาพจาก fs) tk RO cQW cQD cQS cQU cIW cID cIS cIU nowT isFri nyMin intra cBu cBe cTO cQ1 showDash dashPos dashSz
 // ภาระ: request.security ≈ 0 จุด
 // สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
 
@@ -23,7 +23,11 @@ int    chS = timeframe.in_seconds()
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 f_ar(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "—"
 f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
-f_p(float v) => na(v) ? "—" : str.tostring(v, "#") + "%"
+f_p(float v) => na(v) ? "—" : str.tostring(v, "0") + "%"
+// ธงคุณภาพ setup ที่รวมอยู่ใน fs: |fs| − 1 = 1 กวาดสองฝั่ง + 2 Q1 กว้าง + 4 Judas อ่อน
+f_fg(int fs, int bit) =>
+    int a = math.abs(nz(fs)) - 1
+    a > 0 and int(a / bit) % 2 == 1
 f_tm(float m) => m >= 120 ? str.tostring(m / 60, "#.#") + " ชม." : str.tostring(m, "#.#") + " น."
 // ตัวอักษรช่วงตามโมเดล: AMDX = A M D X · XAMD = X A M D
 f_ph(int md, int q) => md == 2 ? (q == 0 ? "X" : q == 1 ? "A" : q == 2 ? "M" : "D") : (q == 0 ? "A" : q == 1 ? "M" : q == 2 ? "D" : "X")
@@ -51,13 +55,15 @@ f_q(int L) =>
         cid := dId * 100 + int(math.floor(nyM / 90))
     [q, cid]
 
-
 string tk = syminfo.tickerid
 
+// Quarter ปัจจุบัน (ตามเวลาแท่งบนกราฟ)
 [cQW, cIW] = f_q(1)
 [cQD, cID] = f_q(2)
 [cQS, cIS] = f_q(3)
 [cQU, cIU] = f_q(4)
-bool isFri = dayofweek(time + 21600000, NY) == dayofweek.friday
-int  nyMin = (hour(time, NY) * 60 + minute(time, NY) + 360) % 1440
+// เวลาปัจจุบันจริง (ไม่ใช่เวลาเปิดแท่งกราฟ) → H1/H4/D นับเวลาที่เหลือตรงกับ M5
+int  nowT  = math.min(timenow, nz(time_close, timenow) - 1)
+bool isFri = dayofweek(nowT + 21600000, NY) == dayofweek.friday
+int  nyMin = (hour(nowT, NY) * 60 + minute(nowT, NY) + 360) % 1440
 bool intra = chS < 21600

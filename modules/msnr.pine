@@ -1,6 +1,6 @@
 // ═══ MODULE: msnr ═══
 // MSNR: A · V · SBR · RBS จาก TF ที่เลือก · Fresh/แตะแล้ว · แสดงใกล้ราคาบน/ล่าง N · f_msNear(ราคา)
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 747–862)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 852–967)
 // ต้องมีก่อน: core · qt-engine (lvTol)
 // ส่งออก: mlP mlK mlT mlF (ระดับทั้งหมด) · f_msNear(p)
 // ภาระ: request.security ≈ 1 จุด

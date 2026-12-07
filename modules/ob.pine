@@ -1,6 +1,6 @@
 // ═══ MODULE: ob ═══
 // OB PRO 3 แท่ง (Supply/Demand) TF กราฟ + TF 2 · กรอง Sweep/Engulf/Displacement/ความสูง ATR · แสดงใกล้ราคาบน/ล่าง N
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 957–1109)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 1089–1241)
 // ต้องมีก่อน: core (tk chS)
 // ส่งออก: obZones (array<ObZone>: isSup mitigated top bot tf)
 // ภาระ: request.security ≈ 1 จุด

@@ -1,6 +1,6 @@
 // ═══ MODULE: sweep ═══
 // Sweep หลาย TF (M15 · M30 · H1 · H4) ไม่ Repaint · +SW เมื่อ TF เล็กปิดเนื้อทะลุ · รวมเส้นระดับเดียวกัน
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 1110–1320)
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 1242–1451)
 // ต้องมีก่อน: core (tk chS)
 // ส่งออก: bu0..bu4 / be0..be4 (เกิด Sweep แท่งนี้) · swP swD
 // ภาระ: request.security ≈ 4 จุด

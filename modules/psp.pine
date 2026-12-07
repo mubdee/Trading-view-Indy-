@@ -1,8 +1,8 @@
 // ═══ MODULE: psp ═══
-// PSP เทียบสัญลักษณ์คู่ บน H4 · H1 · M30 · M15 · M5 (เลือก TF ได้ · ปิด = ไม่ดึงข้อมูล) · เส้นไส้ชนไส้
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 617–746)
+// PSP เทียบสัญลักษณ์คู่ บน H4 · H1 · M30 · M15 · M5 (เลือก TF ได้ · ปิด = ไม่ดึงข้อมูล) · หมดอายุตามจำนวนแท่ง · เส้นไส้ชนไส้
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 716–851)
 // ต้องมีก่อน: core · ssmt (ssSym ssInv)
-// ส่งออก: psD psP1 psX1 psP2 psX2 (ต่อ TF) · psNew · f_at()
+// ส่งออก: psD psP1 psX1 psP2 psX2 (ต่อ TF) · f_pa(i) ยังไม่หมดอายุ · psNew · f_at()
 // ภาระ: request.security ≈ 3 จุด
 // สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
 
@@ -13,6 +13,7 @@ G6 = "⑥ PSP (H4 → M5)"
 psOn  = input.bool(true, "PSP", inline = "p0", group = G6)
 psCol = input.color(#FF9800, "", inline = "p0", group = G6)
 psLen = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", 3, 50, group = G6)
+psAge = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น) · 0 = ไม่หมดอายุ", 0, 200, group = G6)
 psMrg = input.float(0.15, "รวมเส้นถ้าห่างไม่เกิน (x ATR)", 0, 2, 0.05, group = G6)
 ps0 = input.bool(false, "H4", inline = "pt", group = G6)
 ps1 = input.bool(true, "H1", inline = "pt", group = G6)
@@ -52,6 +53,11 @@ var array<float>  psP2 = array.new<float>(5, na)
 var array<int>    psX2 = array.new<int>(5, na)
 var array<int>    evL  = array.new<int>(5, 0)
 var array<string> TFN = array.from("H4", "H1", "M30", "M15", "M5")
+// PSP ของ TF ที่ i ยังไม่หมดอายุ
+f_pa(int i) =>
+    int ms = i == 0 ? 14400000 : i == 1 ? 3600000 : i == 2 ? 1800000 : i == 3 ? 900000 : 300000
+    int x  = psX2.get(i)
+    not na(x) and (psAge == 0 or time - x <= (psAge + 1) * ms)
 
 // หาแท่งบนกราฟที่ทำปลายไส้นั้นจริง (TF กราฟเล็กกว่า) หรือแท่งกราฟที่ครอบเวลานั้น (TF กราฟใหญ่กว่า)
 f_at(int t, int dur, float p, bool lo) =>
@@ -123,13 +129,13 @@ if barstate.islast and (barstate.isconfirmed or barstate.islastconfirmedhistory 
     float hxTol = psMrg * nz(atrH)
     array<int> hxPu = array.new<int>(5, 0)
     for i = 0 to 4
-        if psOn and not na(psX2.get(i)) and hxPu.get(i) == 0
+        if psOn and f_pa(i) and hxPu.get(i) == 0
             hxPu.set(i, 1)
             int   a1 = psX1.get(i)
             float b1 = psP1.get(i)
             if i < 4
                 for j = i + 1 to 4
-                    if hxPu.get(j) == 0 and not na(psX2.get(j)) and psD.get(j) == psD.get(i) and math.abs(psP2.get(j) - psP2.get(i)) <= hxTol and math.abs(psX2.get(j) - psX2.get(i)) <= hxDt * 3
+                    if hxPu.get(j) == 0 and f_pa(j) and psD.get(j) == psD.get(i) and math.abs(psP2.get(j) - psP2.get(i)) <= hxTol and math.abs(psX2.get(j) - psX2.get(i)) <= hxDt * 3
                         hxPu.set(j, 1)
                         if psX1.get(j) < a1
                             a1 := psX1.get(j)

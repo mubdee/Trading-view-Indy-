@@ -1,6 +1,6 @@
 // ═══ MODULE: crt ═══
-// CRT M30 → W (ไม่ Repaint) · สถานะค้าง/ถึงเป้า/ล้ม · Storyline H4+H1
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 23–24, 564–616)
+// CRT M30 → W · สถานะค้าง/ถึงเป้า/ล้มคำนวณบน TF ของตัวเอง (ทุก TF กราฟได้ค่าเดียวกัน) · Storyline H4+H1
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 25–27, 668–715)
 // ต้องมีก่อน: core
 // ส่งออก: sty styT (Storyline) · crA crI crD · c2..c6 [d, st, tg, sl, t]
 // ภาระ: request.security ≈ 5 จุด
@@ -12,22 +12,22 @@ crtIn = input.bool(true, "แท่ง 2 ต้องไม่กวาดทั
 // ═══════════════════════════ CRT (Candle Range Theory) ═══════════════════════════
 // แท่ง 1 = ช่วง (H/L) · แท่ง 2 กวาด Low แท่ง 1 แล้วปิดกลับเข้าช่วง = CRT ▲ (เป้า High แท่ง 1)
 // กวาด High แล้วปิดกลับ = CRT ▼ (เป้า Low แท่ง 1) · ล้ม ✗ = ราคาเลยไส้แท่ง 2 · ยืนยันเมื่อแท่ง TF นั้นปิด → ไม่ Repaint
-f_crt() =>
+// สถานะ (ถึงเป้า / ล้ม) คำนวณบนแท่งของ TF นั้นเอง → ทุก TF กราฟได้ค่าเดียวกัน
+f_crs() =>
     bool bu = low < low[1] and close > low[1] and close < high[1] and (not crtIn or high <= high[1])
     bool be = high > high[1] and close < high[1] and close > low[1] and (not crtIn or low >= low[1])
-    [bu[1], be[1], high[2], low[2], high[1], low[1], time[1]]
-
-f_cs(bool bu, bool be, float h1, float l1, float h2, float l2, int t) =>
+    bool pu = bu[1]
+    bool pe = be[1]
     var int   d  = 0
     var int   st = 0
     var float tg = na
     var float sl = na
     var int   tt = na
-    if (bu or be) and (na(tt) or t != tt)
-        tt := t
-        d  := bu ? 1 : -1
-        tg := bu ? h1 : l1
-        sl := bu ? l2 : h2
+    if pu or pe
+        tt := time[1]
+        d  := pu ? 1 : -1
+        tg := pu ? high[2] : low[2]
+        sl := pu ? low[1] : high[1]
         st := 0
     if d != 0 and st == 0
         if d > 0 ? low < sl : high > sl
@@ -36,16 +36,11 @@ f_cs(bool bu, bool be, float h1, float l1, float h2, float l2, int t) =>
             st := 1
     [d, st, tg, sl, tt]
 
-[k2u, k2e, k2h, k2l, k2H, k2L, k2t] = request.security(tk, "30",  f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k3u, k3e, k3h, k3l, k3H, k3L, k3t] = request.security(tk, "60",  f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k4u, k4e, k4h, k4l, k4H, k4L, k4t] = request.security(tk, "240", f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k5u, k5e, k5h, k5l, k5H, k5L, k5t] = request.security(tk, "D",   f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k6u, k6e, k6h, k6l, k6H, k6L, k6t] = request.security(tk, "W",   f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[c2d, c2s, c2g, c2x, c2t] = f_cs(k2u, k2e, k2h, k2l, k2H, k2L, k2t)
-[c3d, c3s, c3g, c3x, c3t] = f_cs(k3u, k3e, k3h, k3l, k3H, k3L, k3t)
-[c4d, c4s, c4g, c4x, c4t] = f_cs(k4u, k4e, k4h, k4l, k4H, k4L, k4t)
-[c5d, c5s, c5g, c5x, c5t] = f_cs(k5u, k5e, k5h, k5l, k5H, k5L, k5t)
-[c6d, c6s, c6g, c6x, c6t] = f_cs(k6u, k6e, k6h, k6l, k6H, k6L, k6t)
+[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
 
 // Storyline H4 + H1: นับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = เรื่องกลับฝั่ง · CRT ถึงเป้าแล้ว = ไม่นับ (เรื่องจบ)
 f_sd(int d, int st) => st == 0 ? d : st == -1 ? -d : 0

@@ -1,10 +1,12 @@
 // ═══ MODULE: dashboard-qt ═══
-// Dashboard 9 แถว (มือถือ) ของ QT FRACTAL + Alerts · ใช้เป็นแม่แบบ Dashboard ของอินดี้ใหม่
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 863–956)
+// Dashboard 9 แถว (มือถือ) ของ QT FRACTAL + แผนวันนี้ · พร้อมเข้า ● (ไม่มี ⚠ + RR ถึงเกณฑ์) · Alerts BUY/SELL · ใช้เป็นแม่แบบ Dashboard ของอินดี้ใหม่
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 71–71, 968–1088)
 // ต้องมีก่อน: core · qt-engine · ssmt · crt · psp · msnr
-// ส่งออก: td (table) · f_k(row, key, value, color, tooltip)
+// ส่งออก: td (table) · f_k(row, key, value, color, tooltip) · plD plTO plSL plTP plRR plX (แผน) · rdy rdyB rdyS (พร้อมเข้า)
 // ภาระ: request.security ≈ 0 จุด
 // สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
+
+rrMin = input.float(1.5, "พร้อมเข้า ●: RR ณ ราคาปัจจุบันอย่างน้อย (0 = ไม่กรอง)", 0, 10, 0.1, group = G5)
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
@@ -17,7 +19,7 @@ f_qn(int L, int q, int md) =>
     L == 1 ? (isFri ? "ศุกร์" : q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส") : L == 2 ? f_dn(q) : f_ph(md, q)
 // เวลาที่เหลือของ Quarter ปัจจุบัน / ถึงรอบใหม่
 f_left(int L, int q) =>
-    f_tm(L == 1 ? 1440 - nyMin : L == 2 ? 360 - nyMin % 360 : L == 3 ? 90 - nyMin % 90 : 22.5 * (q + 1) - nyMin % 90)
+    f_tm(L == 1 ? 1440 - nyMin : L == 2 ? 360 - nyMin % 360 : L == 3 ? 90 - nyMin % 90 : math.max(22.5 * (q + 1) - nyMin % 90, 0))
 f_nx(int L) =>
     L == 1 ? "สัปดาห์หน้า" : "อีก " + f_tm(L == 2 ? 1440 - nyMin : L == 3 ? 360 - nyMin % 360 : 90 - nyMin % 90)
 
@@ -26,11 +28,19 @@ f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs,
     string rg  = md == 2 ? "Q2" : "Q1"
     string mdn = md == 2 ? "XAMD" : md == 1 ? "AMDX" : ""
     bool   pend = fs != 0 and t == 0
+    bool   dbl  = f_fg(fs, 1)
+    bool   wdQ  = f_fg(fs, 2)
+    bool   wkJ  = f_fg(fs, 4)
+    int    nT   = n % 1000
+    int    nS   = int(n / 1000) % 1000
+    int    nEn  = int(n / 1000000) % 1000
+    int    nC   = int(n / 1000000000)
+    float  rr0  = na(sl) or na(tg) or na(tO) or sl == tO ? na : math.abs(tg - tO) / math.abs(tO - sl)
     string v = ""
     if q == 0
         v := "Q1 สะสม · ยังไม่มีราคา"
     else if pend
-        v := "กวาด " + (fs < 0 ? "High " : "Low ") + rg + " · รอปิด Q" + str.tostring(q + 1) + " (" + f_left(L, q) + ")"
+        v := "กวาด " + (dbl ? "⚠สองฝั่ง " : fs < 0 ? "High " : "Low ") + rg + " · รอปิด Q" + str.tostring(q + 1) + " (" + f_left(L, q) + ")"
     else if t == 0
         v := md == 1 and q == 1 ? "รอกวาด Q1 H/L · ไม่กวาด = XAMD" : md == 2 and q == 2 ? "XAMD · รอกวาดกรอบ Q2" : "ไม่มี setup รอบนี้ (" + f_nx(L) + ")"
     else if rs == 1
@@ -38,54 +48,71 @@ f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs,
     else if rs == -1
         v := "ชน SL ✗ · รอรอบใหม่ (" + f_nx(L) + ")"
     else
-        v := (b > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(tO) + (math.abs(b) == 1 ? " ✓" : " รอ " + f_m(math.abs(close - tO))) + (na(tg) ? "" : " · TP " + f_m(tg))
+        v := (b > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(tO) + (math.abs(b) == 1 ? " ✓" : " รอ " + f_m(math.abs(close - tO))) + (na(tg) ? "" : " · TP " + f_m(tg)) + (dbl or wdQ or wkJ ? " ⚠" : "")
     string ev = t == 0 ? "" : (t == 1 ? "Judas: กวาด " + (fs > 0 ? "Low " : "High ") + rg + " แล้วปิดกลับ" : "Breakout: ปิดนอกกรอบ " + rg) + "\n"
     string key = "QT " + nm + " · Q" + str.tostring(q + 1) + " " + f_qn(L, q, md) + (md > 0 and q >= 1 ? " · " + mdn : "")
-    string tip = (md > 0 ? "โมเดล " + mdn + (md == 2 ? " (Q2 ไม่กวาด Q1 → M = Q3 · TO = Open " + (xTOq2 ? "Q2" : "Q3") + ")" : " (M = Q2 · TO = Open Q2)") + "\n" : "") + ev + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tO) + "\nSL " + f_m(sl) + " · TP " + f_m(tg) + "\nเป้า T25 " + f_m(f_tg(b, tO, e25)) + " · T75 " + f_m(f_tg(b, tO, e75)) + "\nรอบก่อน H " + f_m(pH) + " / L " + f_m(pL) + "\nWin% แบบนี้ " + f_p(wr) + " (" + str.tostring(n) + " รอบ)"
+    string tip = (md > 0 ? "โมเดล " + mdn + (md == 2 ? " (Q2 ไม่กวาด Q1 → M = Q3 · TO = Open " + (xTOq2 ? "Q2" : "Q3") + ")" : " (M = Q2 · TO = Open Q2)") + "\n" : "") + ev + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tO) + "\nSL " + f_m(sl) + " · TP " + f_m(tg) + "\nเป้า T25 " + f_m(f_tg(b, tO, e25)) + " · T75 " + f_m(f_tg(b, tO, e75)) + "\nรอบก่อน H " + f_m(pH) + " / L " + f_m(pL) + (dbl ? "\n⚠ ช่วง M กวาดทั้งสองฝั่ง: ทิศนับจากฝั่งแรก เชื่อถือได้น้อยลง" : "") + (wdQ ? "\n⚠ Q1 กว้างผิดปกติ: อาจไม่ใช่ Accumulation" : "") + (wkJ ? "\n⚠ Judas อ่อน: ปิดกลับเข้ากรอบตื้น" : "") + (t == 0 ? "" : "\nสถิติเข้าที่ TO: ถึง TP ก่อน " + f_p(nEn > 0 ? 100.0 * nT / nEn : na) + " · ชน SL ก่อน " + f_p(nEn > 0 ? 100.0 * nS / nEn : na) + " (" + str.tostring(nEn) + " ไม้ · ที่เหลือจบรอบก่อน)" + (na(rr0) ? "" : "\nRR ที่ TO " + str.tostring(rr0, "0.0") + " (คุ้มทุนต้องชนะ > " + f_p(100 / (1 + rr0)) + ")") + "\nปิดรอบถูกฝั่ง TO " + f_p(wr) + " (" + str.tostring(nC) + " รอบ)")
     f_k(r, key, v, q == 0 or t == 0 or rs != 0 ? color.gray : f_dc(b), tip)
 
+// ── แผนวันนี้: ใช้ setup QT วัน · ถ้าไม่มี/จบแล้ว → setup 6 ชม. (คำนวณทุกแท่ง เพื่อใช้กับ Alert)
+bool  plDk = dT != 0 and dRS == 0
+bool  plSk = sT != 0 and sRS == 0
+int   plB  = plDk ? dB : plSk ? sB : 0
+int   plD  = plB > 0 ? 1 : plB < 0 ? -1 : 0
+int   plW  = wT != 0 and wRS == 0 ? (wB > 0 ? 1 : -1) : 0
+int   plS  = plSk ? (sB > 0 ? 1 : -1) : 0
+float plTO = plDk ? dTO : sTO
+float plSL = plDk ? dSL : sSL
+float plTP = plDk ? d50 : s50
+int   plF  = plDk ? dFS : plSk ? sFS : 0
+bool  plQ  = f_fg(plF, 1) or f_fg(plF, 2) or f_fg(plF, 4)
+// ⚠: สวนเทรนด์วัน · สัปดาห์ · 6 ชม. · SSMT · Storyline · คุณภาพ setup (สองฝั่ง / Q1 กว้าง / Judas อ่อน)
+bool  plX  = plD != 0 and (trD == -plD or plW == -plD or (plDk and plS == -plD) or ssD == -plD or sty == -plD or plQ)
+// RR ณ ราคาปัจจุบัน (เมื่อราคาอยู่ระหว่าง SL กับ TP)
+float plRk = plD > 0 ? close - plSL : plSL - close
+float plRw = plD > 0 ? plTP - close : close - plTP
+float plRR = plD != 0 and plRk > 0 and plRw > 0 ? plRw / plRk : na
+bool  plIn = math.abs(plB) == 1
+bool  plU  = plD != 0 and uT != 0 and uRS == 0 and (uB > 0 ? 1 : -1) == plD
+// พร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + QT 90 น. ยืนยันทิศเดียวกัน + ไม่มี ⚠ + RR ถึงเกณฑ์
+bool  plRo = rrMin <= 0 or (not na(plRR) and plRR >= rrMin)
+bool  rdy  = plIn and plU and not plX and plRo
+bool  rdyB = rdy and plD > 0
+bool  rdyS = rdy and plD < 0
+
 if showDash and barstate.islast
-    // ── แผนวันนี้: ใช้ setup QT วัน · ถ้าไม่มี/จบแล้ว → setup 6 ชม. · เตือนถ้ามีตัวไหนสวน
-    bool dOk = dT != 0 and dRS == 0
-    bool sOk = sT != 0 and sRS == 0
-    int  pB  = dOk ? dB : sOk ? sB : 0
-    int  pD  = pB > 0 ? 1 : pB < 0 ? -1 : 0
-    int  wD  = wT != 0 and wRS == 0 ? (wB > 0 ? 1 : -1) : 0
-    int  sD  = sOk ? (sB > 0 ? 1 : -1) : 0
     string agr = ""
     string dis = ""
-    if pD != 0
-        agr += wD == pD ? "W " : ""
-        dis += wD == -pD ? "W " : ""
-        if dOk
-            agr += sD == pD ? "6ชม. " : ""
-            dis += sD == -pD ? "6ชม. " : ""
-        agr += ssD == pD ? "SSMT " : ""
-        dis += ssD == -pD ? "SSMT " : ""
-        agr += sty == pD ? "H4/H1 " : ""
-        dis += sty == -pD ? "H4/H1 " : ""
-    float pTO = dOk ? dTO : sTO
-    // พร้อมเข้า = ราคาอยู่ฝั่ง ✓ ของ TO + QT 90 น. ยืนยันทิศเดียวกัน (ยังไม่ถึง TP/SL)
-    bool  uOk = uT != 0 and uRS == 0 and (uB > 0 ? 1 : -1) == pD
-    bool  rdy = pD != 0 and math.abs(pB) == 1 and uOk
+    if plD != 0
+        agr += trD == plD ? "เทรนด์D " : ""
+        dis += trD == -plD ? "เทรนด์D " : ""
+        agr += plW == plD ? "W " : ""
+        dis += plW == -plD ? "W " : ""
+        if plDk
+            agr += plS == plD ? "6ชม. " : ""
+            dis += plS == -plD ? "6ชม. " : ""
+        agr += ssD == plD ? "SSMT " : ""
+        dis += ssD == -plD ? "SSMT " : ""
+        agr += sty == plD ? "H4/H1 " : ""
+        dis += sty == -plD ? "H4/H1 " : ""
     string pv = ""
-    if pD != 0
-        pv := (pD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(pTO) + (math.abs(pB) == 1 ? " ✓" : "") + " · SL " + f_m(dOk ? dSL : sSL) + " · TP " + f_m(dOk ? d50 : s50) + (dOk ? "" : " (6ชม.)") + (rdy ? " · พร้อมเข้า ●" : math.abs(pB) == 1 ? " · รอ 90น. ยืนยัน" : "") + (dis != "" ? " ⚠ สวน " + dis : "")
+    if plD != 0
+        pv := (plD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(plTO) + (plIn ? " ✓" : "") + " · SL " + f_m(plSL) + " · TP " + f_m(plTP) + (plDk ? "" : " (6ชม.)") + (plIn and not na(plRR) ? " · RR " + str.tostring(plRR, "0.0") : "") + (rdy ? " · พร้อมเข้า ●" : plIn and not plU ? " · รอ 90น. ยืนยัน" : plIn and not plRo ? " · RR ไม่ถึงเกณฑ์" : "") + (dis != "" ? " ⚠ สวน " + dis : "") + (plQ ? " ⚠" + (f_fg(plF, 1) ? " สองฝั่ง" : "") + (f_fg(plF, 2) ? " Q1กว้าง" : "") + (f_fg(plF, 4) ? " Judasอ่อน" : "") : "")
     else
-        pv := dFS != 0 and dT == 0 ? "รอยืนยัน QT วัน (" + f_left(2, cQD) + ")" : dRS != 0 ? "setup วันจบแล้ว · รอ 6 ชม. ถัดไป" : "ยังไม่มี setup · รอ QT วัน / 6 ชม."
-    string ptip = "ที่มา: " + (dOk ? "QT วัน" : sOk ? "QT 6 ชม." : "—") + "\nสอดคล้อง: " + (agr == "" ? "—" : agr) + "\nสวน: " + (dis == "" ? "—" : dis) + (dOk and sD == pD and not na(sTO) and (pD > 0 ? sTO < dTO : sTO > dTO) ? "\nเข้าแม่นกว่า: TSO " + f_m(sTO) : "") + (f_msNear(pTO) != "" ? "\nMSNR ใกล้ TO: " + f_msNear(pTO) : "") + (f_msNear(dOk ? d50 : s50) != "" ? "\nMSNR ใกล้ TP: " + f_msNear(dOk ? d50 : s50) : "") + "\nพร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + QT 90 น. ยืนยันทิศเดียวกัน" + (uOk ? " (90น. TO " + f_m(uTO) + ")" : "") + "\nถึง TP หรือชน SL = จบ setup"
-    f_k(0, "แผนวันนี้", pv, pD != 0 and dis == "" ? f_dc(pD) : color.gray, ptip)
-    f_k(1, "Storyline", styT, f_dc(sty), "H4 CRT " + f_ar(c4d) + (c4s == 1 ? " ถึงเป้า (ไม่นับ)" : c4s == -1 ? " ล้ม" : "") + " · H1 CRT " + f_ar(c3d) + (c3s == 1 ? " ถึงเป้า (ไม่นับ)" : c3s == -1 ? " ล้ม" : "") + "\nนับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = Storyline กลับฝั่ง")
+        pv := dFS != 0 and dT == 0 ? "รอยืนยัน QT วัน (" + f_left(2, dq) + ")" : dRS != 0 ? "setup วันจบแล้ว · รอ 6 ชม. ถัดไป" : "ยังไม่มี setup · รอ QT วัน / 6 ชม."
+    string ptip = "ที่มา: " + (plDk ? "QT วัน" : plSk ? "QT 6 ชม." : "—") + "\nสอดคล้อง: " + (agr == "" ? "—" : agr) + "\nสวน: " + (dis == "" ? "—" : dis) + (plDk and plS == plD and not na(sTO) and (plD > 0 ? sTO < dTO : sTO > dTO) ? "\nเข้าแม่นกว่า: TSO " + f_m(sTO) : "") + (f_msNear(plTO) != "" ? "\nMSNR ใกล้ TO: " + f_msNear(plTO) : "") + (f_msNear(plTP) != "" ? "\nMSNR ใกล้ TP: " + f_msNear(plTP) : "") + "\nพร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + QT 90 น. ยืนยันทิศเดียวกัน + ไม่มี ⚠ + RR ≥ " + str.tostring(rrMin) + (plU ? " (90น. TO " + f_m(uTO) + " · SL " + f_m(uSL) + ")" : "") + "\nถึง TP หรือชน SL = จบ setup"
+    f_k(0, "แผนวันนี้", pv, plD != 0 and not plX ? f_dc(plD) : color.gray, ptip)
+    f_k(1, "Storyline", styT + (trOn ? " · เทรนด์D " + f_ar(trD) : ""), f_dc(sty), (trOn ? "เทรนด์D = แท่งวันที่ปิดแล้วเทียบ EMA " + str.tostring(trLen) + " (— = ออกข้าง)\n" : "") + "H4 CRT " + f_ar(c4d) + (c4s == 1 ? " ถึงเป้า (ไม่นับ)" : c4s == -1 ? " ล้ม" : "") + " · H1 CRT " + f_ar(c3d) + (c3s == 1 ? " ถึงเป้า (ไม่นับ)" : c3s == -1 ? " ล้ม" : "") + "\nนับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = Storyline กลับฝั่ง")
     f_k(2, "CRT ค้าง", crA, f_dc(crD), crI)
-    f_k(3, "SSMT", ssOn ? ssTxt : "ปิด", f_dc(ssD), "SSMT เทียบ " + ssSym + " · 3 ชั้น (Quarter วัน · 6 ชม. · 90 น.)\n… = กำลังเกิด (ตัวหนึ่งทำ HH/LL อีกตัวยังไม่ทำ · อีกตัวทะลุตาม = ยกเลิก)\n✓ = ปิด Quarter แล้วยังไม่ถูกยกเลิก\nเส้น: ไส้ Q ก่อน → ไส้ Q นี้ · เฉพาะ Q ปัจจุบัน + Q ก่อน · ทึบ = ช่วง Manipulation · จาง = ช่วงอื่น · เส้นทับรวมป้าย (SSMT D·6h)")
-    f_qr(4, "สัปดาห์", 1, cQW, wMD, wTO, wH, wL, wFS, wT, wB, w50, wSL, w25, w75, wWR, wN, wPH, wPL, wRS)
-    f_qr(5, "วัน", 2, cQD, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
-    f_qr(6, "6 ชม.", 3, cQS, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
-    f_qr(7, "90 น.", 4, cQU, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
+    f_k(3, "SSMT · " + syminfo.ticker(ssSym), ssOn ? ssTxt : "ปิด", f_dc(ssD), "SSMT เทียบ " + ssSym + " · 3 ชั้น (Quarter วัน · 6 ชม. · 90 น.)\n… = กำลังเกิด (ตัวหนึ่งทำ HH/LL อีกตัวยังไม่ทำ · อีกตัวทะลุตาม = ยกเลิก)\n✓ = ปิด Quarter แล้วยังไม่ถูกยกเลิก\nขัดกัน = เกิดทั้ง ▲ และ ▼ ใน Quarter เดียว (ไม่นับทิศ)\nTF กราฟที่อ่านได้: วัน ≤ H3 · 6 ชม. ≤ M45 · 90 น. ≤ M5 (นอกนั้นขึ้น —)\nเส้น: ไส้ Q ก่อน → ไส้ Q นี้ · เฉพาะ Q ปัจจุบัน + Q ก่อน · ทึบ = ช่วง Manipulation · จาง = ช่วงอื่น · เส้นทับรวมป้าย (SSMT D·6h)")
+    f_qr(4, "สัปดาห์", 1, wq, wMD, wTO, wH, wL, wFS, wT, wB, w50, wSL, w25, w75, wWR, wN, wPH, wPL, wRS)
+    f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
+    f_qr(6, "6 ชม.", 3, sq, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
+    f_qr(7, "90 น.", 4, uq, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
     string pBu = ""
     string pBe = ""
     for i = 0 to 4
-        if not na(psX2.get(i))
+        if f_pa(i)
             if psD.get(i) > 0
                 pBu += (pBu == "" ? "" : " · ") + TFN.get(i)
             else
@@ -94,8 +121,10 @@ if showDash and barstate.islast
     f_k(8, "PSP", psV, pBu != "" and pBe == "" ? cBu : pBe != "" and pBu == "" ? cBe : color.gray, "PSP ชุดล่าสุดของแต่ละ TF (เส้นสีส้มบนกราฟ) · ▲ = ฝั่ง Buy · ▼ = ฝั่ง Sell")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
+alertcondition(rdyB and not rdyB[1], "พร้อมเข้า ● BUY", "QT FRACTAL: พร้อมเข้า BUY | {{ticker}} {{close}}")
+alertcondition(rdyS and not rdyS[1], "พร้อมเข้า ● SELL", "QT FRACTAL: พร้อมเข้า SELL | {{ticker}} {{close}}")
 alertcondition(dT != 0 and nz(dT[1]) == 0, "QT วัน ยืนยัน", "QT FRACTAL: setup QT วันยืนยันแล้ว (Judas/Breakout)")
 alertcondition(sT != 0 and nz(sT[1]) == 0, "QT 6 ชม. ยืนยัน", "QT FRACTAL: setup QT 6 ชม. ยืนยันแล้ว")
 alertcondition(psNew, "PSP", "QT FRACTAL: PSP ใหม่ (H4–M5)")
-alertcondition(ssConf or ssC6 != 0, "QT SSMT ยืนยัน", "QT FRACTAL: SSMT ยืนยัน (ปิด Quarter วัน / 6 ชม.)")
+alertcondition(ssConf or math.abs(ssC6) == 1, "QT SSMT ยืนยัน", "QT FRACTAL: SSMT ยืนยัน (ปิด Quarter วัน / 6 ชม.)")
 alertcondition(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่", "QT FRACTAL: CRT ใหม่ (M30–W)")

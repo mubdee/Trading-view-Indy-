@@ -1,15 +1,28 @@
 // ═══ MODULE: ssmt ═══
-// SSMT 3 ชั้น (วัน · 6 ชม. · 90 น.) เทียบสัญลักษณ์คู่ · เส้นไส้ชนไส้ · คัดตาม Bias / Session / ช่วง M · รวมเส้นทับ
-// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine (บรรทัด 35–43, 266–440)
+// SSMT 3 ชั้น (วัน · 6 ชม. · 90 น.) · เลือกคู่เทียบอัตโนมัติ (ทอง↔เงิน · NQ↔ES) · แจ้ง "ขัดกัน" เมื่อเกิดสองทิศ · อ่านเฉพาะ TF ที่ขอบแท่งตรง Quarter · เส้นไส้ชนไส้ · คัดตาม Bias / Session / ช่วง M · รวมเส้นทับ
+// ที่มา: tradingview/qt-fractal/main/qt-fractal-main.pine V5 (บรรทัด 37–58, 365–544)
 // ต้องมีก่อน: core · qt-engine (dB dT dRS sB sT sRS dMD sMD uMD ใช้กรอง Bias/ช่วง M)
-// ส่งออก: ssD (ทิศใช้ได้) ssDd ssD6 ssD9 · ssTxt · ssConf · xH xL
+// ส่งออก: ssD (ทิศใช้ได้) ssDd ssD6 ssD9 · ssTxt · ssConf · ssSym ssInv · xH xL
 // ภาระ: request.security ≈ 1 จุด
 // สถานะ: ✅ พร้อมประกอบ (คัดลอกต่อจาก core ตามลำดับ)
 
 G4 = "④ SSMT (Quarter วัน)"
 ssOn  = input.bool(true, "SSMT", group = G4)
-ssSym = input.symbol("OANDA:XAGUSD", "เทียบกับ", group = G4)
-ssInv = input.bool(false, "สวนทาง (เช่น DXY)", group = G4)
+ssAuto  = input.bool(true, "เลือกคู่เทียบอัตโนมัติ (ทอง ↔ เงิน · NQ ↔ ES)", group = G4)
+ssSymIn = input.symbol("OANDA:XAGUSD", "เทียบกับ (ใช้เมื่อปิดอัตโนมัติ / ไม่รู้จักสัญลักษณ์)", group = G4)
+ssInvIn = input.bool(false, "สวนทาง (เช่น DXY · ใช้กับคู่ที่เลือกเอง)", group = G4)
+// คู่เทียบตามสัญลักษณ์บนกราฟ: ฟิวเจอร์สเทียบฟิวเจอร์ส · CFD เทียบ CFD
+bool   ssFut = syminfo.type == "futures"
+string ssRt  = syminfo.root
+string ssTk  = syminfo.ticker
+string ssFu  = ssRt == "NQ" or ssRt == "MNQ" ? "CME_MINI:ES1!" : ssRt == "ES" or ssRt == "MES" ? "CME_MINI:NQ1!" : ssRt == "GC" or ssRt == "MGC" ? "COMEX:SI1!" : ssRt == "SI" or ssRt == "SIL" ? "COMEX:GC1!" : ""
+bool   ssNas = str.contains(ssTk, "NAS100") or str.contains(ssTk, "US100") or str.contains(ssTk, "USTEC")
+bool   ssSpx = str.contains(ssTk, "SPX500") or str.contains(ssTk, "US500")
+bool   ssXau = str.contains(ssTk, "XAU") or ssTk == "GOLD"
+string ssCf  = syminfo.type == "stock" ? "" : ssXau ? "OANDA:XAGUSD" : str.contains(ssTk, "XAG") ? "OANDA:XAUUSD" : ssNas ? "OANDA:SPX500USD" : ssSpx ? "OANDA:NAS100USD" : ""
+string ssAu  = not ssAuto ? "" : ssFut ? ssFu : ssCf
+string ssSym = ssAu != "" ? ssAu : ssSymIn
+bool   ssInv = ssAu == "" and ssInvIn
 ss6   = input.bool(true, "SSMT 6 ชม.", inline = "s6", group = G4)
 ss9   = input.bool(true, "SSMT 90 น.", inline = "s6", group = G4)
 ssBiasF = input.bool(true, "เส้น: เฉพาะทิศเดียวกับ Bias QT (วัน → 6 ชม.)", group = G4)
@@ -75,7 +88,7 @@ f_ss(int L, bool on, bool inM, int sid) =>
         pS := sid[1]
         pM := inM[1]
         if sBe or sBu
-            conf  := sBe ? -1 : 1
+            conf  := sBe and sBu ? 2 : sBe ? -1 : 1   // 2 = เกิดสองทิศ (ขัดกัน)
             lastD := conf
             cqn   := qn
         sBe := false
@@ -104,24 +117,29 @@ f_ss(int L, bool on, bool inM, int sid) =>
         bool kD = ssInv ? skH > spkH : skL < spkL
         sBe := (smH > spmH) != kU
         sBu := (smL < spmL) != kD
-    [sBe ? -1 : sBu ? 1 : 0, conf, lastD, na(cqn) ? 99 : qn - cqn, sBe, spHt, spmH, smHt, smH, sBu, spLt, spmL, smLt, smL, pBe, pbx1, pby1, pbx2, pby2, pBu, pux1, puy1, pux2, puy2, pS, pM]
+    [sBe and sBu ? 2 : sBe ? -1 : sBu ? 1 : 0, conf, lastD, na(cqn) ? 99 : qn - cqn, sBe, spHt, spmH, smHt, smH, sBu, spLt, spmL, smLt, smL, pBe, pbx1, pby1, pbx2, pby2, pBu, pux1, puy1, pux2, puy2, pS, pM]
 
 // ช่วง Manipulation ของแต่ละชั้น (AMDX = Q2 · XAMD = Q3) · ใช้ได้เมื่อ TF กราฟเล็กกว่า Quarter ของชั้นนั้น
 bool mD = cQD == (dMD == 2 ? 2 : 1)
 bool m6 = cQS == (sMD == 2 ? 2 : 1)
 bool m9 = cQU == (uMD == 2 ? 2 : 1)
-[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(2, ssOn and chS < 21600, mD, cIS)
-[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(3, ssOn and ss6 and chS < 5400, m6, cIS)
-[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(4, ssOn and ss9 and chS < 1350, m9, cIS)
-bool ssConf = ssCD != 0
+// ใช้เฉพาะ TF กราฟที่ขอบแท่งตรงขอบ Quarter (H4 ไม่ลงตัวกับ 6 ชม. · H1 ไม่ลงตัวกับ 90 น. · M15 ไม่ลงตัวกับ 22.5 น.)
+bool okD = chS < 21600 and 21600 % chS == 0
+bool ok6 = chS < 5400 and 5400 % chS == 0
+bool ok9 = chS <= 300
+[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(2, ssOn and okD, mD, cIS)
+[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(3, ssOn and ss6 and ok6, m6, cIS)
+[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(4, ssOn and ss9 and ok9, m9, cIS)
+bool ssConf = math.abs(ssCD) == 1
 // ทิศ SSMT ที่ยังใช้ได้ (Dashboard ไม่ถูกตัวกรองเส้น): กำลังเกิด หรือยืนยันแล้ว (วัน: ภายใน 3 Quarter · 6 ชม./90 น.: Quarter ถัดไป)
 f_sv(int lv, int last, int age, int mx) => lv != 0 ? lv : age <= mx ? last : 0
 int ssDd = f_sv(ssLD, ssLastD, ssAgeD, 3)
 int ssD6 = f_sv(ssL6, ssLast6, ssAge6, 1)
 int ssD9 = f_sv(ssL9, ssLast9, ssAge9, 1)
-f_st(string n, int lv, int d) => n + " " + (d == 0 ? "—" : f_ar(d) + (lv != 0 ? "…" : "✓"))
+f_st(string n, int lv, int d) => n + " " + (d == 0 ? "—" : d == 2 ? "ขัดกัน" : f_ar(d) + (lv != 0 ? "…" : "✓"))
 string ssTxt = f_st("วัน", ssLD, ssDd) + " · " + f_st("6ชม.", ssL6, ssD6) + " · " + f_st("90น.", ssL9, ssD9)
-int    ssD   = ssDd != 0 ? ssDd : ssD6
+int    ssD0  = ssDd != 0 ? ssDd : ssD6
+int    ssD   = ssD0 == 2 ? 0 : ssD0   // ขัดกัน = ไม่นับเป็นทั้งสอดคล้องและสวน
 
 // ── วาดเส้น SSMT (แท่งสุดท้าย): เฉพาะ Q ปัจจุบัน + Q ก่อน · ตัวกรอง Bias / Session / ช่วง M · เส้นทับกันรวมเป็นเส้นเดียว
 int ssBias = dT != 0 and dRS == 0 ? (dB > 0 ? 1 : -1) : sT != 0 and sRS == 0 ? (sB > 0 ? 1 : -1) : 0
@@ -148,9 +166,9 @@ if barstate.islast
     array<int>    D  = array.new<int>()
     array<string> T  = array.new<string>()
     array<bool>   M  = array.new<bool>()
-    bool oD = ssOn and chS < 21600
-    bool o6 = ssOn and ss6 and chS < 5400
-    bool o9 = ssOn and ss9 and chS < 1350
+    bool oD = ssOn and okD
+    bool o6 = ssOn and ss6 and ok6
+    bool o9 = ssOn and ss9 and ok9
     f_cd(X1, Y1, X2, Y2, D, T, M, oD and aBe, aBx1, aBy1, aBx2, aBy2, -1, "D", mD)
     f_cd(X1, Y1, X2, Y2, D, T, M, oD and aBu, aUx1, aUy1, aUx2, aUy2, 1, "D", mD)
     f_cd(X1, Y1, X2, Y2, D, T, M, oD and aPBe, aPbx1, aPby1, aPbx2, aPby2, -1, "D", aPM)
