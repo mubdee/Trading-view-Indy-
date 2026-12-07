@@ -1138,11 +1138,11 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
                     oT := h1
                     oB := l1
         else
-            // FVG ของขากลับตัว (3 แท่งปิดแล้ว) · ใช้อันล่าสุด
-            if d > 0 and l1 > high[3]
+            // FVG ของขากลับตัว (3 แท่งปิดแล้ว) · ใช้อันล่าสุด · บางกว่า 0.1 ATR ไม่นับ (แคบเกินจะเข้าได้จริง)
+            if d > 0 and l1 - high[3] >= 0.1 * at[1]
                 fT := l1
                 fB := high[3]
-            else if d < 0 and h1 < low[3]
+            else if d < 0 and low[3] - h1 >= 0.1 * at[1]
                 fT := low[3]
                 fB := h1
         ss := d > 0 ? (ssInv ? mH <= yH : mL >= yL) : (ssInv ? mL >= yL : mH <= yH)
