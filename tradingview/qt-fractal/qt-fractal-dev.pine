@@ -358,7 +358,7 @@ f_ctx(int L) =>
 string tk = syminfo.tickerid
 lkh = rtOn ? barmerge.lookahead_off : barmerge.lookahead_on
 [wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkh, calc_bars_count = 2000)
-[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 2000)
+[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkh, calc_bars_count = 1600)
 [sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkh, calc_bars_count = 2000)
 [uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkh, calc_bars_count = 2000)
 
@@ -369,7 +369,7 @@ f_tr() =>
     d[1]
 int trD = 0
 if trOn
-    trD := nz(request.security(tk, "D", f_tr(), lookahead = barmerge.lookahead_on, calc_bars_count = 400))
+    trD := nz(request.security(tk, "D", f_tr(), lookahead = barmerge.lookahead_on, calc_bars_count = trLen * 6))
 
 // Quarter ปัจจุบัน (ตามเวลาแท่งบนกราฟ)
 [gM, gD, gW] = f_nt(true)
@@ -718,11 +718,11 @@ f_crs() =>
             st := 1
     [d, st, tg, sl, tt]
 
-[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
+[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
+[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
+[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
+[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
+[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
 
 // Storyline H4 + H1: นับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = เรื่องกลับฝั่ง · CRT ถึงเป้าแล้ว = ไม่นับ (เรื่องจบ)
 f_sd(int d, int st) => st == 0 ? d : st == -1 ? -d : 0
@@ -755,7 +755,7 @@ ps3 = input.bool(true, "M15", inline = "pt", group = G6)
 ps4 = input.bool(true, "M5", inline = "pt", group = G6)
 
 f_ev() =>
-    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 800)
+    [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 250)
     float lw = ta.lowest(low, psLen)[1]
     float hi = ta.highest(high, psLen)[1]
     int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
@@ -825,12 +825,12 @@ f_tf(int i, string tf) =>
     int px0 = psX2.get(i)
     int dur = int(timeframe.in_seconds(tf) * 1000)
     if timeframe.in_seconds() > timeframe.in_seconds(tf)
-        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev(), calc_bars_count = 800)
+        [a1, a2, a3, a4, a5] = request.security_lower_tf(tk, tf, f_ev(), calc_bars_count = 250)
         if a5.size() > 0
             for j = 0 to a5.size() - 1
                 f_put(i, a1.get(j), a2.get(j), a3.get(j), a4.get(j), a5.get(j), dur)
     else
-        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 800)
+        [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 250)
         f_put(i, b1, b2, b3, b4, b5, dur)
     psX2.get(i) != px0
 
@@ -1175,7 +1175,7 @@ f_sqA() =>
         b := f_seq(qb, cb, 3, xh, xl, at)
         e := f_seq(qe, ce, 2, xh, xl, at)
     [a, b, e]
-Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
+var Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
 [sqD_, sq6_, sq9_] = if sqOn
     request.security(tk, "5", f_sqA(), lookahead = barmerge.lookahead_off, calc_bars_count = 900)
 else
@@ -1393,32 +1393,41 @@ obCDemM   = input.color(color.new(color.gray, 88),  "", inline = "obcd", group =
 ob_detect(int o, float mh, bool dw) =>
     float a    = ta.atr(14)
     bool  wickMode = obCreate == "Wick to Wick"
-    float bTop = math.max(open[o + 2], close[o + 2])
-    float bBot = math.min(open[o + 2], close[o + 2])
-    bool  pSup = true
-    bool  pDem = true
-    if obPrevOn
-        for k = 1 to obPrevN
-            if high[o + 2 + k] > high[o + 2]
-                pSup := false
-            if low[o + 2 + k] < low[o + 2]
-                pDem := false
-    bool  dispOk = obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]
-    bool  c1S  = obReqOpp ? close[o + 2] > open[o + 2] : true
-    float c3T  = wickMode ? high[o] : math.max(open[o], close[o])
-    float sTop = math.max(high[o + 2], high[o + 1])
-    float sBot = dw ? low[o + 2] : bBot
-    bool  qS   = (not obSweep or high[o + 2] > high[o + 3]) and (not obEngulf or close[o + 1] < low[o + 2]) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
-    bool  sup  = c1S and close[o + 1] < open[o + 1] and c3T < low[o + 2] and pSup and dispOk and qS
-    bool  c1D  = obReqOpp ? close[o + 2] < open[o + 2] : true
-    float c3B  = wickMode ? low[o] : math.min(open[o], close[o])
-    float dBot = math.min(low[o + 2], low[o + 1])
-    float dTop = dw ? high[o + 2] : bTop
-    bool  qD   = (not obSweep or low[o + 2] < low[o + 3]) and (not obEngulf or close[o + 1] > high[o + 2]) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
-    bool  dem  = c1D and close[o + 1] > open[o + 1] and c3B > high[o + 2] and pDem and dispOk and qD
+    float h2 = high[o + 2]
+    float l2 = low[o + 2]
+    float o2 = open[o + 2]
+    float c2 = close[o + 2]
+    bool  sup  = false
+    bool  dem  = false
+    float sTop = na
+    float sBot = na
+    float dTop = na
+    float dBot = na
+    // เช็ก Imbalance ก่อน (ส่วนใหญ่ไม่ผ่าน) แล้วค่อยตรวจเงื่อนไขที่เหลือ
+    if close[o + 1] < open[o + 1] and (wickMode ? high[o] : math.max(open[o], close[o])) < l2
+        sTop := math.max(h2, high[o + 1])
+        sBot := dw ? l2 : math.min(o2, c2)
+        sup  := (not obReqOpp or c2 > o2) and (obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]) and (not obSweep or h2 > high[o + 3]) and (not obEngulf or close[o + 1] < l2) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
+        if sup and obPrevOn
+            for k = 1 to obPrevN
+                if high[o + 2 + k] > h2
+                    sup := false
+                    break
+    else if close[o + 1] > open[o + 1] and (wickMode ? low[o] : math.min(open[o], close[o])) > h2
+        dBot := math.min(l2, low[o + 1])
+        dTop := dw ? h2 : math.max(o2, c2)
+        dem  := (not obReqOpp or c2 < o2) and (obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]) and (not obSweep or l2 < low[o + 3]) and (not obEngulf or close[o + 1] > h2) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
+        if dem and obPrevOn
+            for k = 1 to obPrevN
+                if low[o + 2 + k] < l2
+                    dem := false
+                    break
     [sup, sTop, sBot, dem, dTop, dBot, time[o + 2]]
 
-[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = ob_detect(0, obMaxHA, obDraw == "Wick")
+[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = if obOn
+    ob_detect(0, obMaxHA, obDraw == "Wick")
+else
+    [false, float(na), float(na), false, float(na), float(na), int(na)]
 
 f_tfs(int s) =>
     s % 86400 == 0 ? str.tostring(s / 86400) + "D" : s % 3600 == 0 ? str.tostring(s / 3600) + "H" : str.tostring(s / 60) + "M"
@@ -1661,10 +1670,24 @@ f_at(array<int> K, array<int> V, int t) =>
             if K.get(i) < t
                 break
     r
-[k1, h1, l1, hc1, lc1] = f_trk(tf1)
-[k2, h2, l2, hc2, lc2] = f_trk(tf2)
-[k3, h3, l3, hc3, lc3] = f_trk(tf3)
-[k4, h4, l4, hc4, lc4] = f_trk(tf4)
+var array<int>   trI = array.new<int>()
+var array<float> trF = array.new<float>()
+[k1, h1, l1, hc1, lc1] = if o1
+    f_trk(tf1)
+else
+    [trI, trI, trI, trF, trF]
+[k2, h2, l2, hc2, lc2] = if o2
+    f_trk(tf2)
+else
+    [trI, trI, trI, trF, trF]
+[k3, h3, l3, hc3, lc3] = if o3
+    f_trk(tf3)
+else
+    [trI, trI, trI, trF, trF]
+[k4, h4, l4, hc4, lc4] = if o4
+    f_trk(tf4)
+else
+    [trI, trI, trI, trF, trF]
 [c0t, c0u, c0uT, c0d, c0dT] = if swOn and u0
     f_sw(pivLen, liqAge, gap)
 else
