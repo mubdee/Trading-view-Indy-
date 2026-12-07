@@ -352,8 +352,10 @@ if trOn
 [cQD, cID] = f_q(2)
 [cQS, cIS] = f_q(3)
 [cQU, cIU] = f_q(4)
-bool isFri = dayofweek(time + 21600000, NY) == dayofweek.friday
-int  nyMin = (hour(time, NY) * 60 + minute(time, NY) + 360) % 1440
+// เวลาปัจจุบันจริง (ไม่ใช่เวลาเปิดแท่งกราฟ) → H1/H4/D นับเวลาที่เหลือตรงกับ M5
+int  nowT  = math.min(timenow, nz(time_close, timenow) - 1)
+bool isFri = dayofweek(nowT + 21600000, NY) == dayofweek.friday
+int  nyMin = (hour(nowT, NY) * 60 + minute(nowT, NY) + 360) % 1440
 bool intra = chS < 21600
 
 // ═══════════════════════════ เป้าราคา ═══════════════════════════
@@ -454,9 +456,13 @@ f_ss(int L, bool on, bool inM, int sid) =>
 bool mD = cQD == (dMD == 2 ? 2 : 1)
 bool m6 = cQS == (sMD == 2 ? 2 : 1)
 bool m9 = cQU == (uMD == 2 ? 2 : 1)
-[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(2, ssOn and chS < 21600, mD, cIS)
-[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(3, ssOn and ss6 and chS < 5400, m6, cIS)
-[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(4, ssOn and ss9 and chS < 1350, m9, cIS)
+// ใช้เฉพาะ TF กราฟที่ขอบแท่งตรงขอบ Quarter (H4 ไม่ลงตัวกับ 6 ชม. · H1 ไม่ลงตัวกับ 90 น. · M15 ไม่ลงตัวกับ 22.5 น.)
+bool okD = chS < 21600 and 21600 % chS == 0
+bool ok6 = chS < 5400 and 5400 % chS == 0
+bool ok9 = chS <= 300
+[ssLD, ssCD, ssLastD, ssAgeD, aBe, aBx1, aBy1, aBx2, aBy2, aBu, aUx1, aUy1, aUx2, aUy2, aPBe, aPbx1, aPby1, aPbx2, aPby2, aPBu, aPux1, aPuy1, aPux2, aPuy2, aPS, aPM] = f_ss(2, ssOn and okD, mD, cIS)
+[ssL6, ssC6, ssLast6, ssAge6, bBe, bBx1, bBy1, bBx2, bBy2, bBu, bUx1, bUy1, bUx2, bUy2, bPBe, bPbx1, bPby1, bPbx2, bPby2, bPBu, bPux1, bPuy1, bPux2, bPuy2, bPS, bPM] = f_ss(3, ssOn and ss6 and ok6, m6, cIS)
+[ssL9, ssC9, ssLast9, ssAge9, cBe9, cBx1, cBy1, cBx2, cBy2, cBu9, cUx1, cUy1, cUx2, cUy2, cPBe, cPbx1, cPby1, cPbx2, cPby2, cPBu, cPux1, cPuy1, cPux2, cPuy2, cPS, cPM] = f_ss(4, ssOn and ss9 and ok9, m9, cIS)
 bool ssConf = math.abs(ssCD) == 1
 // ทิศ SSMT ที่ยังใช้ได้ (Dashboard ไม่ถูกตัวกรองเส้น): กำลังเกิด หรือยืนยันแล้ว (วัน: ภายใน 3 Quarter · 6 ชม./90 น.: Quarter ถัดไป)
 f_sv(int lv, int last, int age, int mx) => lv != 0 ? lv : age <= mx ? last : 0
@@ -493,9 +499,9 @@ if barstate.islast
     array<int>    D  = array.new<int>()
     array<string> T  = array.new<string>()
     array<bool>   M  = array.new<bool>()
-    bool oD = ssOn and chS < 21600
-    bool o6 = ssOn and ss6 and chS < 5400
-    bool o9 = ssOn and ss9 and chS < 1350
+    bool oD = ssOn and okD
+    bool o6 = ssOn and ss6 and ok6
+    bool o9 = ssOn and ss9 and ok9
     f_cd(X1, Y1, X2, Y2, D, T, M, oD and aBe, aBx1, aBy1, aBx2, aBy2, -1, "D", mD)
     f_cd(X1, Y1, X2, Y2, D, T, M, oD and aBu, aUx1, aUy1, aUx2, aUy2, 1, "D", mD)
     f_cd(X1, Y1, X2, Y2, D, T, M, oD and aPBe, aPbx1, aPby1, aPbx2, aPby2, -1, "D", aPM)
@@ -646,38 +652,38 @@ if barstate.islast
     lvY.clear()
     lvB.clear()
     lvN.clear()
-    f_lv(lD, bD, showTO and intra and cQD >= 1, dO2, "TDO", cTO, tD1)
-    f_lv(lX, bX, showTO and intra and dMD == 2 and cQD >= 2 and not xTOq2, dTO, "TO XAMD", color.new(cTO, 20), tD2)
+    f_lv(lD, bD, showTO and intra and dq >= 1, dO2, "TDO", cTO, tD1)
+    f_lv(lX, bX, showTO and intra and dMD == 2 and dq >= 2 and not xTOq2, dTO, "TO XAMD", color.new(cTO, 20), tD2)
     f_lv(lSL, bSL, showSL and intra and dAct, dSL, "SL วัน", color.new(tc, 30), tTO)
     f_lv(l50, b50, showTg and intra and dAct, d50, "T50 วัน", tc, tTO)
     f_lv(l25, b25, showTg and intra and dAct, dT25, "T25", color.new(tc, 40), tTO)
     f_lv(l75, b75, showTg and intra and dAct, dT75, "T75", color.new(tc, 40), tTO)
     f_lv(lAH, bAH, showQ1 and intra and dMD > 0, dH, (dMD == 2 ? "Q2" : "Q1") + " H", cQ1, dMD == 2 ? tD1 : tD0)
     f_lv(lAL, bAL, showQ1 and intra and dMD > 0, dL, (dMD == 2 ? "Q2" : "Q1") + " L", cQ1, dMD == 2 ? tD1 : tD0)
-    f_lv(lW, bW, showTO and cQW >= 1, wO2, "TWO", cTO, tW1)
-    f_lv(lS, bS, showTO and chS <= 900 and cQS >= 1, sO2, "TSO", color.new(cTO, 30), tS1)
-    f_lv(lU, bU, showTO and chS <= 300 and cQU >= 1, uO2, "TO µ", color.new(cTO, 50), tU1)
+    f_lv(lW, bW, showTO and wq >= 1, wO2, "TWO", cTO, tW1)
+    f_lv(lS, bS, showTO and chS <= 900 and sq >= 1, sO2, "TSO", color.new(cTO, 30), tS1)
+    f_lv(lU, bU, showTO and chS <= 300 and uq >= 1, uO2, "TO µ", color.new(cTO, 50), tU1)
     f_lv(lS5, bS5, showTgS and chS <= 900 and sB != 0 and sRS == 0, s50, "T50 S", color.new(sc, 50), tS1)
 
 // ═══════════════════════════ CRT (Candle Range Theory) ═══════════════════════════
 // แท่ง 1 = ช่วง (H/L) · แท่ง 2 กวาด Low แท่ง 1 แล้วปิดกลับเข้าช่วง = CRT ▲ (เป้า High แท่ง 1)
 // กวาด High แล้วปิดกลับ = CRT ▼ (เป้า Low แท่ง 1) · ล้ม ✗ = ราคาเลยไส้แท่ง 2 · ยืนยันเมื่อแท่ง TF นั้นปิด → ไม่ Repaint
-f_crt() =>
+// สถานะ (ถึงเป้า / ล้ม) คำนวณบนแท่งของ TF นั้นเอง → ทุก TF กราฟได้ค่าเดียวกัน
+f_crs() =>
     bool bu = low < low[1] and close > low[1] and close < high[1] and (not crtIn or high <= high[1])
     bool be = high > high[1] and close < high[1] and close > low[1] and (not crtIn or low >= low[1])
-    [bu[1], be[1], high[2], low[2], high[1], low[1], time[1]]
-
-f_cs(bool bu, bool be, float h1, float l1, float h2, float l2, int t) =>
+    bool pu = bu[1]
+    bool pe = be[1]
     var int   d  = 0
     var int   st = 0
     var float tg = na
     var float sl = na
     var int   tt = na
-    if (bu or be) and (na(tt) or t != tt)
-        tt := t
-        d  := bu ? 1 : -1
-        tg := bu ? h1 : l1
-        sl := bu ? l2 : h2
+    if pu or pe
+        tt := time[1]
+        d  := pu ? 1 : -1
+        tg := pu ? high[2] : low[2]
+        sl := pu ? low[1] : high[1]
         st := 0
     if d != 0 and st == 0
         if d > 0 ? low < sl : high > sl
@@ -686,16 +692,11 @@ f_cs(bool bu, bool be, float h1, float l1, float h2, float l2, int t) =>
             st := 1
     [d, st, tg, sl, tt]
 
-[k2u, k2e, k2h, k2l, k2H, k2L, k2t] = request.security(tk, "30",  f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k3u, k3e, k3h, k3l, k3H, k3L, k3t] = request.security(tk, "60",  f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k4u, k4e, k4h, k4l, k4H, k4L, k4t] = request.security(tk, "240", f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k5u, k5e, k5h, k5l, k5H, k5L, k5t] = request.security(tk, "D",   f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[k6u, k6e, k6h, k6l, k6H, k6L, k6t] = request.security(tk, "W",   f_crt(), lookahead = barmerge.lookahead_on, calc_bars_count = 300)
-[c2d, c2s, c2g, c2x, c2t] = f_cs(k2u, k2e, k2h, k2l, k2H, k2L, k2t)
-[c3d, c3s, c3g, c3x, c3t] = f_cs(k3u, k3e, k3h, k3l, k3H, k3L, k3t)
-[c4d, c4s, c4g, c4x, c4t] = f_cs(k4u, k4e, k4h, k4l, k4H, k4L, k4t)
-[c5d, c5s, c5g, c5x, c5t] = f_cs(k5u, k5e, k5h, k5l, k5H, k5L, k5t)
-[c6d, c6s, c6g, c6x, c6t] = f_cs(k6u, k6e, k6h, k6l, k6H, k6L, k6t)
+[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
+[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 300)
 
 // Storyline H4 + H1: นับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = เรื่องกลับฝั่ง · CRT ถึงเป้าแล้ว = ไม่นับ (เรื่องจบ)
 f_sd(int d, int st) => st == 0 ? d : st == -1 ? -d : 0
@@ -975,7 +976,7 @@ f_qn(int L, int q, int md) =>
     L == 1 ? (isFri ? "ศุกร์" : q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส") : L == 2 ? f_dn(q) : f_ph(md, q)
 // เวลาที่เหลือของ Quarter ปัจจุบัน / ถึงรอบใหม่
 f_left(int L, int q) =>
-    f_tm(L == 1 ? 1440 - nyMin : L == 2 ? 360 - nyMin % 360 : L == 3 ? 90 - nyMin % 90 : 22.5 * (q + 1) - nyMin % 90)
+    f_tm(L == 1 ? 1440 - nyMin : L == 2 ? 360 - nyMin % 360 : L == 3 ? 90 - nyMin % 90 : math.max(22.5 * (q + 1) - nyMin % 90, 0))
 f_nx(int L) =>
     L == 1 ? "สัปดาห์หน้า" : "อีก " + f_tm(L == 2 ? 1440 - nyMin : L == 3 ? 360 - nyMin % 360 : 90 - nyMin % 90)
 
@@ -1055,16 +1056,16 @@ if showDash and barstate.islast
     if plD != 0
         pv := (plD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(plTO) + (plIn ? " ✓" : "") + " · SL " + f_m(plSL) + " · TP " + f_m(plTP) + (plDk ? "" : " (6ชม.)") + (plIn and not na(plRR) ? " · RR " + str.tostring(plRR, "0.0") : "") + (rdy ? " · พร้อมเข้า ●" : plIn and not plU ? " · รอ 90น. ยืนยัน" : plIn and not plRo ? " · RR ไม่ถึงเกณฑ์" : "") + (dis != "" ? " ⚠ สวน " + dis : "") + (plQ ? " ⚠" + (f_fg(plF, 1) ? " สองฝั่ง" : "") + (f_fg(plF, 2) ? " Q1กว้าง" : "") + (f_fg(plF, 4) ? " Judasอ่อน" : "") : "")
     else
-        pv := dFS != 0 and dT == 0 ? "รอยืนยัน QT วัน (" + f_left(2, cQD) + ")" : dRS != 0 ? "setup วันจบแล้ว · รอ 6 ชม. ถัดไป" : "ยังไม่มี setup · รอ QT วัน / 6 ชม."
+        pv := dFS != 0 and dT == 0 ? "รอยืนยัน QT วัน (" + f_left(2, dq) + ")" : dRS != 0 ? "setup วันจบแล้ว · รอ 6 ชม. ถัดไป" : "ยังไม่มี setup · รอ QT วัน / 6 ชม."
     string ptip = "ที่มา: " + (plDk ? "QT วัน" : plSk ? "QT 6 ชม." : "—") + "\nสอดคล้อง: " + (agr == "" ? "—" : agr) + "\nสวน: " + (dis == "" ? "—" : dis) + (plDk and plS == plD and not na(sTO) and (plD > 0 ? sTO < dTO : sTO > dTO) ? "\nเข้าแม่นกว่า: TSO " + f_m(sTO) : "") + (f_msNear(plTO) != "" ? "\nMSNR ใกล้ TO: " + f_msNear(plTO) : "") + (f_msNear(plTP) != "" ? "\nMSNR ใกล้ TP: " + f_msNear(plTP) : "") + "\nพร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + QT 90 น. ยืนยันทิศเดียวกัน + ไม่มี ⚠ + RR ≥ " + str.tostring(rrMin) + (plU ? " (90น. TO " + f_m(uTO) + " · SL " + f_m(uSL) + ")" : "") + "\nถึง TP หรือชน SL = จบ setup"
     f_k(0, "แผนวันนี้", pv, plD != 0 and not plX ? f_dc(plD) : color.gray, ptip)
     f_k(1, "Storyline", styT + (trOn ? " · เทรนด์D " + f_ar(trD) : ""), f_dc(sty), (trOn ? "เทรนด์D = แท่งวันที่ปิดแล้วเทียบ EMA " + str.tostring(trLen) + " (— = ออกข้าง)\n" : "") + "H4 CRT " + f_ar(c4d) + (c4s == 1 ? " ถึงเป้า (ไม่นับ)" : c4s == -1 ? " ล้ม" : "") + " · H1 CRT " + f_ar(c3d) + (c3s == 1 ? " ถึงเป้า (ไม่นับ)" : c3s == -1 ? " ล้ม" : "") + "\nนับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = Storyline กลับฝั่ง")
     f_k(2, "CRT ค้าง", crA, f_dc(crD), crI)
-    f_k(3, "SSMT · " + syminfo.ticker(ssSym), ssOn ? ssTxt : "ปิด", f_dc(ssD), "SSMT เทียบ " + ssSym + " · 3 ชั้น (Quarter วัน · 6 ชม. · 90 น.)\n… = กำลังเกิด (ตัวหนึ่งทำ HH/LL อีกตัวยังไม่ทำ · อีกตัวทะลุตาม = ยกเลิก)\n✓ = ปิด Quarter แล้วยังไม่ถูกยกเลิก\nขัดกัน = เกิดทั้ง ▲ และ ▼ ใน Quarter เดียว (ไม่นับทิศ)\nเส้น: ไส้ Q ก่อน → ไส้ Q นี้ · เฉพาะ Q ปัจจุบัน + Q ก่อน · ทึบ = ช่วง Manipulation · จาง = ช่วงอื่น · เส้นทับรวมป้าย (SSMT D·6h)")
-    f_qr(4, "สัปดาห์", 1, cQW, wMD, wTO, wH, wL, wFS, wT, wB, w50, wSL, w25, w75, wWR, wN, wPH, wPL, wRS)
-    f_qr(5, "วัน", 2, cQD, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
-    f_qr(6, "6 ชม.", 3, cQS, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
-    f_qr(7, "90 น.", 4, cQU, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
+    f_k(3, "SSMT · " + syminfo.ticker(ssSym), ssOn ? ssTxt : "ปิด", f_dc(ssD), "SSMT เทียบ " + ssSym + " · 3 ชั้น (Quarter วัน · 6 ชม. · 90 น.)\n… = กำลังเกิด (ตัวหนึ่งทำ HH/LL อีกตัวยังไม่ทำ · อีกตัวทะลุตาม = ยกเลิก)\n✓ = ปิด Quarter แล้วยังไม่ถูกยกเลิก\nขัดกัน = เกิดทั้ง ▲ และ ▼ ใน Quarter เดียว (ไม่นับทิศ)\nTF กราฟที่อ่านได้: วัน ≤ H3 · 6 ชม. ≤ M45 · 90 น. ≤ M5 (นอกนั้นขึ้น —)\nเส้น: ไส้ Q ก่อน → ไส้ Q นี้ · เฉพาะ Q ปัจจุบัน + Q ก่อน · ทึบ = ช่วง Manipulation · จาง = ช่วงอื่น · เส้นทับรวมป้าย (SSMT D·6h)")
+    f_qr(4, "สัปดาห์", 1, wq, wMD, wTO, wH, wL, wFS, wT, wB, w50, wSL, w25, w75, wWR, wN, wPH, wPL, wRS)
+    f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
+    f_qr(6, "6 ชม.", 3, sq, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
+    f_qr(7, "90 น.", 4, uq, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
     string pBu = ""
     string pBe = ""
     for i = 0 to 4
