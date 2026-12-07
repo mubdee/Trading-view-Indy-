@@ -357,11 +357,20 @@ f_ctx(int L) =>
 
 string tk = syminfo.tickerid
 // TF กราฟเล็กกว่า = lookahead_on (ได้แท่ง TF ใหญ่ปัจจุบันทันทีที่โหลด ไม่ต้องรอ tick) · TF กราฟใหญ่กว่า = off (ได้แท่งย่อยล่าสุด)
-f_lk(string tf) => chS < timeframe.in_seconds(tf) ? barmerge.lookahead_on : barmerge.lookahead_off
-[wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = rtOn ? f_lk(tfW) : barmerge.lookahead_on, calc_bars_count = 2000)
-[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = rtOn ? f_lk(tfD) : barmerge.lookahead_on, calc_bars_count = 1600)
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = rtOn ? f_lk(tfS) : barmerge.lookahead_on, calc_bars_count = 2000)
-[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = rtOn ? f_lk(tfU) : barmerge.lookahead_on, calc_bars_count = 2000)
+lkW = not rtOn or chS < timeframe.in_seconds(tfW) ? barmerge.lookahead_on : barmerge.lookahead_off
+lkD = not rtOn or chS < timeframe.in_seconds(tfD) ? barmerge.lookahead_on : barmerge.lookahead_off
+lkS = not rtOn or chS < timeframe.in_seconds(tfS) ? barmerge.lookahead_on : barmerge.lookahead_off
+lkU = not rtOn or chS < timeframe.in_seconds(tfU) ? barmerge.lookahead_on : barmerge.lookahead_off
+lk5 = chS < 300 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk30 = chS < 1800 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk60 = chS < 3600 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk240 = chS < 14400 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk1D = chS < 86400 ? barmerge.lookahead_on : barmerge.lookahead_off
+lk1W = chS < 604800 ? barmerge.lookahead_on : barmerge.lookahead_off
+[wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkW, calc_bars_count = 2000)
+[dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkD, calc_bars_count = 1600)
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkS, calc_bars_count = 2000)
+[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkU, calc_bars_count = 2000)
 
 // เทรนด์รายวัน: แท่งวันที่ปิดแล้ว เหนือ EMA + EMA ชี้ขึ้น = 1 · ใต้ + ชี้ลง = -1 · นอกนั้น 0 (ออกข้าง)
 f_tr() =>
@@ -719,11 +728,11 @@ f_crs() =>
             st := 1
     [d, st, tg, sl, tt]
 
-[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = f_lk("30"), calc_bars_count = 150)
-[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = f_lk("60"), calc_bars_count = 150)
-[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = f_lk("240"), calc_bars_count = 150)
-[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = f_lk("D"), calc_bars_count = 150)
-[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = f_lk("W"), calc_bars_count = 150)
+[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = lk30, calc_bars_count = 150)
+[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = lk60, calc_bars_count = 150)
+[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = lk240, calc_bars_count = 150)
+[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = lk1D, calc_bars_count = 150)
+[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = lk1W, calc_bars_count = 150)
 
 // Storyline H4 + H1: นับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = เรื่องกลับฝั่ง · CRT ถึงเป้าแล้ว = ไม่นับ (เรื่องจบ)
 f_sd(int d, int st) => st == 0 ? d : st == -1 ? -d : 0
@@ -1180,7 +1189,7 @@ f_sqA() =>
     [a, b, e]
 var Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
 [sqD_, sq6_, sq9_] = if sqOn
-    request.security(tk, "5", f_sqA(), lookahead = f_lk("5"), calc_bars_count = 900)
+    request.security(tk, "5", f_sqA(), lookahead = lk5, calc_bars_count = 900)
 else
     [sq0, sq0, sq0]
 Sq sqD = na(sqD_) ? sq0 : sqD_
