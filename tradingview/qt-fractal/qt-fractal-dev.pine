@@ -14,7 +14,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6 DEV • Quarterly Theory", "QT FRACTAL V6", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6 • Quarterly Theory", "QT FRACTAL V6", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -718,11 +718,11 @@ f_crs() =>
             st := 1
     [d, st, tg, sl, tt]
 
-[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
-[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
-[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
-[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
-[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_on, calc_bars_count = 150)
+[c2d, c2s, c2g, c2x, c2t] = request.security(tk, "30", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 150)
+[c3d, c3s, c3g, c3x, c3t] = request.security(tk, "60", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 150)
+[c4d, c4s, c4g, c4x, c4t] = request.security(tk, "240", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 150)
+[c5d, c5s, c5g, c5x, c5t] = request.security(tk, "D", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 150)
+[c6d, c6s, c6g, c6x, c6t] = request.security(tk, "W", f_crs(), lookahead = barmerge.lookahead_off, calc_bars_count = 150)
 
 // Storyline H4 + H1: นับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = เรื่องกลับฝั่ง · CRT ถึงเป้าแล้ว = ไม่นับ (เรื่องจบ)
 f_sd(int d, int st) => st == 0 ? d : st == -1 ? -d : 0
@@ -1189,23 +1189,28 @@ Sq sq9 = na(sq9_) ? sq0 : sq9_
 int cfW = wT != 0 and wRS == 0 ? (wB > 0 ? 1 : -1) : 0
 int cfD = dT != 0 and dRS == 0 ? (dB > 0 ? 1 : -1) : 0
 int cf6 = sT != 0 and sRS == 0 ? (sB > 0 ? 1 : -1) : 0
+int cf9 = uT != 0 and uRS == 0 ? (uB > 0 ? 1 : -1) : 0
 // ขั้น 1 บริบท: ไม่สวนเทรนด์วัน + ไม่สวนชั้นใหญ่ · ชั้นใหญ่ยังอยู่ Q1 = เกรดรอง
 bool cxD = sqD.d != 0 and trD != -sqD.d and cfW != -sqD.d
 bool cx6 = sq6.d != 0 and trD != -sq6.d and cfD != -sq6.d
 bool cx9 = sq9.d != 0 and trD != -sq9.d and cfD != -sq9.d and cf6 != -sq9.d
+// ลำดับยังใช้ได้: setup QT ของชั้นนั้นยังไม่จบ (TP/SL) และไม่ได้ยืนยันเป็นทิศตรงข้าม (Breakout)
+bool lvD = dRS == 0 and (sqD.d == 0 or cfD != -sqD.d)
+bool lv6 = sRS == 0 and (sq6.d == 0 or cf6 != -sq6.d)
+bool lv9 = uRS == 0 and (sq9.d == 0 or cf9 != -sq9.d)
 bool mn6 = dq == 0
 bool mn9 = sq == 0
 // ราคายังอยู่ในโซน (ไม่ไล่): เลยขอบโซนไม่เกิน 25% ของระยะ SL
 f_sqN(Sq o) =>
     o.st == 6 and (o.d > 0 ? close <= o.zT + 0.25 * (o.zT - o.sl) : close >= o.zB - 0.25 * (o.sl - o.zB))
-bool trgD = f_sqN(sqD) and sqD.ss and cxD
-bool trg6 = f_sqN(sq6) and sq6.ss and cx6 and not mn6
-bool trg9 = f_sqN(sq9) and sq9.ss and cx9 and not mn9
-f_sqT(Sq o, bool cx, bool mn) =>
+bool trgD = lvD and f_sqN(sqD) and sqD.ss and cxD
+bool trg6 = lv6 and f_sqN(sq6) and sq6.ss and cx6 and not mn6
+bool trg9 = lv9 and f_sqN(sq9) and sq9.ss and cx9 and not mn9
+f_sqT(Sq o, bool cx, bool mn, int q0, int rs, int cf) =>
     string zn = (o.fv ? "FVG " : "OB ") + f_m(o.zB) + "–" + f_m(o.zT)
     string ar = f_ar(o.d) + " "
     string mi = (o.d != 0 and not cx ? " · สวนบริบท" : "") + (o.st >= 5 and not o.ss ? " · ขาด SSMT" : "") + (mn and o.d != 0 ? " · เกรดรอง" : "")
-    o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (o.ss ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
+    rs != 0 ? "จบแล้ว · รอรอบใหม่" : q0 == 0 ? "Q1 กำลังสร้างกรอบ" : o.st != 9 and o.d != 0 and cf == -o.d ? "Breakout " + f_ar(cf) + " · ไม่ใช้ลำดับกลับตัว" : o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (o.ss ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
 // วาดโซนเข้า
 var array<box> sqBx = array.new<box>()
 f_sqB(Sq o, string n) =>
@@ -1216,9 +1221,12 @@ if barstate.islast
     while sqBx.size() > 0
         sqBx.pop().delete()
     if sqOn and sqDr and intra
-        f_sqB(sqD, "วัน")
-        f_sqB(sq6, "6ชม.")
-        f_sqB(sq9, "90น.")
+        if lvD
+            f_sqB(sqD, "วัน")
+        if lv6
+            f_sqB(sq6, "6ชม.")
+        if lv9
+            f_sqB(sq9, "90น.")
 
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
@@ -1295,7 +1303,7 @@ bool  rdy  = plIn and plU and not plX and plRo
 bool  rdyB = rdy and plD > 0
 bool  rdyS = rdy and plD < 0
 // ○ ล่วงหน้า: ยังไม่มีแผนที่ยืนยัน แต่ลำดับของวัน / 6 ชม. ได้ MSS แล้ว · เป้า = อีกฝั่งของกรอบที่ถูกกวาด
-int   eaK  = not sqOn or plD != 0 ? 0 : cxD and (sqD.st == 5 or f_sqN(sqD)) ? 1 : cx6 and (sq6.st == 5 or f_sqN(sq6)) ? 2 : 0
+int   eaK  = not sqOn or plD != 0 ? 0 : lvD and cxD and (sqD.st == 5 or f_sqN(sqD)) ? 1 : lv6 and cx6 and (sq6.st == 5 or f_sqN(sq6)) ? 2 : 0
 Sq    eaO  = eaK == 1 ? sqD : eaK == 2 ? sq6 : sq0
 float eaT  = eaO.d > 0 ? eaO.rH : eaO.rL
 float eaRk = eaO.d > 0 ? close - eaO.sl : eaO.sl - close
@@ -1336,9 +1344,9 @@ if showDash and barstate.islast
     f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
     if sqOn
         string sqTp = "ลำดับ 6 ขั้น (แท่ง M5 ปิดแล้ว)\n1 บริบทไม่สวน · 2 กวาดกรอบ · 3 SSMT ที่การกวาด · 4 MSS · 5 ได้โซน FVG/OB · 6 ย่อเข้าโซน\nเกรดรอง = ชั้นใหญ่ยังอยู่ Q1 (ไม่ขึ้น ●)"
-        f_k(6, " └ ลำดับวัน", f_sqT(sqD, cxD, false), #2962ff, sqTp)
-        f_k(8, " └ ลำดับ 6 ชม.", f_sqT(sq6, cx6, mn6), #2962ff, sqTp)
-        f_k(10, " └ ลำดับ 90 น.", f_sqT(sq9, cx9, mn9), #2962ff, sqTp)
+        f_k(6, " └ ลำดับวัน", f_sqT(sqD, cxD, false, dq, dRS, cfD), #2962ff, sqTp)
+        f_k(8, " └ ลำดับ 6 ชม.", f_sqT(sq6, cx6, mn6, sq, sRS, cf6), #2962ff, sqTp)
+        f_k(10, " └ ลำดับ 90 น.", f_sqT(sq9, cx9, mn9, uq, uRS, cf9), #2962ff, sqTp)
     f_qr(7, "6 ชม.", 3, sq, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
     f_qr(9, "90 น.", 4, uq, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
     string pBu = ""
