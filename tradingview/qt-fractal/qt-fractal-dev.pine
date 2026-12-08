@@ -1338,8 +1338,16 @@ if barstate.islast
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 12, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
-f_k(int r, string k, string v, color c, string tip) =>
+var table td = table.new(pos, 2, 17, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+// แถวข้อมูล 0–11 → แถวจริงในตาราง (เว้นแถวเส้นคั่นก่อนแต่ละ QT และก่อน PSP)
+f_rw(int r) =>
+    r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0)
+f_sep(int r) =>
+    int y = f_rw(r) - 1
+    td.cell(0, y, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+    td.cell(1, y, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+f_k(int r0, string k, string v, color c, string tip) =>
+    int r = f_rw(r0)
     td.cell(0, r, k, text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, r, v, text_color = c, text_size = tsz, text_halign = text.align_right, tooltip = tip)
 f_qn(int L, int q, int md) =>
@@ -1445,6 +1453,11 @@ if showDash and barstate.islast
     else
         pv := dFS != 0 and dT == 0 ? "รอยืนยัน QT วัน (" + f_left(2, dq) + ")" : dRS != 0 ? "setup วันจบแล้ว · รอ 6 ชม. ถัดไป" : "ยังไม่มี setup · รอ QT วัน / 6 ชม."
     string ptip = "ที่มา: " + (plDk ? "QT วัน" : plSk ? "QT 6 ชม." : "—") + "\nสอดคล้อง: " + (agr == "" ? "—" : agr) + "\nสวน: " + (dis == "" ? "—" : dis) + (plDk and plS == plD and not na(sTO) and (plD > 0 ? sTO < dTO : sTO > dTO) ? "\nเข้าแม่นกว่า: TSO " + f_m(sTO) : "") + (f_msNear(plTO) != "" ? "\nMSNR ใกล้ TO: " + f_msNear(plTO) : "") + (f_msNear(plTP) != "" ? "\nMSNR ใกล้ TP: " + f_msNear(plTP) : "") + "\nพร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + " + (sqOn ? "ลำดับครบ 6 ขั้นทิศเดียวกัน" : "QT 90 น. ยืนยันทิศเดียวกัน") + " + ไม่มี ⚠ + RR ≥ " + str.tostring(rrMin) + (sqOn ? "\nเข้าได้ ○ = ล่วงหน้า ยังไม่ปิด Quarter · เสี่ยงหลอกมากกว่า ●" : "") + (plU9 and plD != 0 ? " (90น. TO " + f_m(uTO) + " · SL " + f_m(uSL) + ")" : "") + "\nถึง TP หรือชน SL = จบ setup"
+    f_sep(4)
+    f_sep(5)
+    f_sep(7)
+    f_sep(9)
+    f_sep(11)
     f_k(0, "แผนวันนี้", pv, plD != 0 and not plX ? f_dc(plD) : eaR ? f_dc(eaO.d) : color.gray, ptip)
     f_k(1, "Storyline", f_styT() + (trOn ? " · เทรนด์D " + f_ar(trD) : ""), f_dc(sty), (trOn ? "เทรนด์D = แท่งวันที่ปิดแล้วเทียบ EMA " + str.tostring(trLen) + " (— = ออกข้าง)\n" : "") + "H4 CRT " + f_ar(c4d) + (c4s == 1 ? " ถึงเป้า (ไม่นับ)" : c4s == -1 ? " ล้ม" : "") + " · H1 CRT " + f_ar(c3d) + (c3s == 1 ? " ถึงเป้า (ไม่นับ)" : c3s == -1 ? " ล้ม" : "") + "\nนับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = Storyline กลับฝั่ง")
     f_k(2, "CRT ค้าง", f_crA(), f_dc(crD), f_crI())
