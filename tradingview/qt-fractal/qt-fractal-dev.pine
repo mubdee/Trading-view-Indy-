@@ -100,6 +100,7 @@ pdOn  = input.bool(true, "PDH/PDL · PWH/PWL", group = G12)
 pdLn  = input.bool(true, "เส้น PDH/PDL", inline = "pl", group = G12)
 pwLn  = input.bool(true, "เส้น PWH/PWL", inline = "pl", group = G12)
 pdHd  = input.bool(true, "ซ่อนเส้นที่ถูกกวาดแล้ว (✓)", group = G12)
+lvFar = input.float(0.4, "ซ่อนเส้น ADR/PD/PW ที่ห่างราคาเกิน (x ADR) · กราฟไม่ถูกบีบ · 0 = แสดงทั้งหมด", 0, 3, 0.1, group = G12)
 vwOn  = input.bool(true, "VWAP วัน (Dashboard)", inline = "vw", group = G12)
 vwLn  = input.bool(true, "เส้น VWAP", inline = "vw2", group = G12)
 vwBd  = input.bool(true, "แถบ ±SD บนกราฟ", inline = "vw2", group = G12)
@@ -800,7 +801,10 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1) =>
             b.set_textcolor(c)
     else
         l.set_color(#00000000)
+        l.set_xy1(na, na)
+        l.set_xy2(na, na)
         b.set_text("")
+        b.set_xy(na, na)
 
 if barstate.islast
     color tc = dB > 0 ? cBu : cBe
@@ -1430,39 +1434,39 @@ plot(vwP and vwBd and vwM > 0 ? vwU : na, "VWAP +SD", color.new(#7e57c2, 60), 1,
 plot(vwP and vwBd and vwM > 0 ? vwL : na, "VWAP −SD", color.new(#7e57c2, 60), 1, plot.style_linebr)
 float vwS = vwM > 0 and not na(vwU) and vwU != vw ? (close - vw) / ((vwU - vw) / vwM) : na
 // วาดเฉพาะวันนี้ (แท่งล่าสุด)
-f_ln() => line.new(na, na, na, na, xloc.bar_index, extend.none, color.new(chart.fg_color, 40), line.style_dashed, 1)
-f_lb() => label.new(na, na, "", xloc.bar_index, yloc.price, color(na), label.style_label_left, color.new(chart.fg_color, 30), size.tiny)
-f_hl(line ln, label lb, float y, int x1, string t, bool sw, bool on) =>
-    bool ok = on and not na(y) and not na(x1)
-    ln.set_xy1(ok ? x1 : na, y)
-    ln.set_xy2(ok ? bar_index + 8 : na, y)
-    ln.set_style(sw ? line.style_dotted : line.style_dashed)
-    lb.set_xy(ok ? bar_index + 1 : na, y)
-    lb.set_text(ok ? t + (sw ? " ✓" : "") : "")
-var line  lPDH = f_ln()
-var line  lPDL = f_ln()
-var line  lPWH = f_ln()
-var line  lPWL = f_ln()
-var line  lAdT = f_ln()
-var line  lAdB = f_ln()
-var label bPDH = f_lb()
-var label bPDL = f_lb()
-var label bPWH = f_lb()
-var label bPWL = f_lb()
-var label bAdT = f_lb()
-var label bAdB = f_lb()
-var box   bAs  = box.new(na, na, na, na, color.new(#ff9800, 50), 1, line.style_dashed, extend.none, xloc.bar_index, color.new(#ff9800, 94), "Asia", size.tiny, color.new(#ff9800, 30), text.align_left, text.align_top)
+// ใช้ระบบเส้น/ป้ายเดียวกับ TO (f_lv): ป้ายอยู่ขวาของกล่อง OB · ระดับที่ราคาใกล้กันรวมเป็นป้ายเดียว → ไม่ทับกัน
+var int dSt = na
+if nDay
+    dSt := time
+var line  lPDH = f_nl(line.style_dashed)
+var line  lPDL = f_nl(line.style_dashed)
+var line  lPWH = f_nl(line.style_dashed)
+var line  lPWL = f_nl(line.style_dashed)
+var line  lAdT = f_nl(line.style_dotted)
+var line  lAdB = f_nl(line.style_dotted)
+var label bPDH = f_nb()
+var label bPDL = f_nb()
+var label bPWH = f_nb()
+var label bPWL = f_nb()
+var label bAdT = f_nb()
+var label bAdB = f_nb()
+var box bAs = box.new(na, na, na, na, color.new(#ff9800, 50), 1, line.style_dashed, extend.none, xloc.bar_index, color.new(#ff9800, 94), "Asia", size.tiny, color.new(#ff9800, 30), text.align_left, text.align_top)
 if barstate.islast and intra
     bool sPDH = tdH > dPH
     bool sPDL = tdL < dPL
     bool sPWH = wkH > wPH
     bool sPWL = wkL < wPL
-    f_hl(lPDH, bPDH, dPH, dS, "PDH", sPDH, pdOn and pdLn and not (pdHd and sPDH))
-    f_hl(lPDL, bPDL, dPL, dS, "PDL", sPDL, pdOn and pdLn and not (pdHd and sPDL))
-    f_hl(lPWH, bPWH, wPH, dS, "PWH", sPWH, pdOn and pwLn and not (pdHd and sPWH))
-    f_hl(lPWL, bPWL, wPL, dS, "PWL", sPWL, pdOn and pwLn and not (pdHd and sPWL))
-    f_hl(lAdT, bAdT, adTop, dS, "ADR", tdH >= adTop, adOn and adLn)
-    f_hl(lAdB, bAdB, adBot, dS, "ADR", tdL <= adBot, adOn and adLn)
+    bool sAdT = tdH >= adTop
+    bool sAdB = tdL <= adBot
+    color cPD = color.new(chart.fg_color, 35)
+    color cAD = color.new(#7e57c2, 20)
+    float fr  = lvFar > 0 and not na(adr) ? adr * lvFar : na
+    f_lv(lPDH, bPDH, pdOn and pdLn and not (pdHd and sPDH) and (na(fr) or math.abs(close - dPH) <= fr), dPH, "PDH" + (sPDH ? " ✓" : ""), cPD, dSt)
+    f_lv(lPDL, bPDL, pdOn and pdLn and not (pdHd and sPDL) and (na(fr) or math.abs(close - dPL) <= fr), dPL, "PDL" + (sPDL ? " ✓" : ""), cPD, dSt)
+    f_lv(lPWH, bPWH, pdOn and pwLn and not (pdHd and sPWH) and (na(fr) or math.abs(close - wPH) <= fr), wPH, "PWH" + (sPWH ? " ✓" : ""), cPD, dSt)
+    f_lv(lPWL, bPWL, pdOn and pwLn and not (pdHd and sPWL) and (na(fr) or math.abs(close - wPL) <= fr), wPL, "PWL" + (sPWL ? " ✓" : ""), cPD, dSt)
+    f_lv(lAdT, bAdT, adOn and adLn and (na(fr) or math.abs(close - adTop) <= fr), adTop, "ADR↑" + (sAdT ? " ✓" : ""), cAD, dSt)
+    f_lv(lAdB, bAdB, adOn and adLn and (na(fr) or math.abs(close - adBot) <= fr), adBot, "ADR↓" + (sAdB ? " ✓" : ""), cAD, dSt)
     bool aOk = asOn and asBx and chS <= 3600 and not na(asX) and not (asHd and asSH and asSL)
     bAs.set_lefttop(aOk ? asX : na, asH)
     bAs.set_rightbottom(aOk ? bar_index + 8 : na, asL)
