@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.8.1: Storyline H4/H1 สวน = ⚠ เตือน ไม่บล็อก
 // V6.8: QT 3 ระดับเรียงเฟส (ชั้นเล็กเข้าได้เฉพาะชั้นใหญ่อยู่ M/ต้น D) · ชั้นใหญ่ยังไม่ยืนยันใช้ทิศที่กวาดแล้วเป็นตัวกรอง
 // V6.7: OB ในลำดับ 6 ขั้นใช้กฎคุณภาพเดียวกับ OB PRO (สูง ≤ 3 ATR · แท่ง OB กวาดไส้) · ไม่ผ่าน → FVG · ไม่มีทั้งคู่ = ไม่มีโซนเข้า
 // V6.6.1: โซนเข้ากว้างเกิน 3 ATR (แท่งข่าว) = ไม่เข้า
@@ -26,7 +27,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.8 • Quarterly Theory", "QT FRACTAL V6.8", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.8.1 • Quarterly Theory", "QT FRACTAL V6.8.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -1766,7 +1767,7 @@ bool  plQ  = f_fg(plF, 1) or f_fg(plF, 2) or f_fg(plF, 4)
 float plR0 = plD == 0 or plTO == plSL ? na : math.abs(plTP - plTO) / math.abs(plTO - plSL)
 bool  plAd = adW and plD != 0 and not na(adr) and (plD > 0 ? plTP > adTop : plTP < adBot)
 bool  plDx = dxX and dxOn and plD != 0 and dxD == -plD
-bool  plX  = plD != 0 and (plW == -plD or (plDk and plS == -plD) or ssD == -plD or sty == -plD or plQ or plAd or plDx)
+bool  plX  = plD != 0 and (plW == -plD or (plDk and plS == -plD) or ssD == -plD or plQ or plAd or plDx)
 // RR ณ ราคาปัจจุบัน (เมื่อราคาอยู่ระหว่าง SL กับ TP)
 bool  plIn = math.abs(plB) == 1
 // จังหวะเข้า: ลำดับ 6 ขั้นครบในทิศแผน (ชั้นของแผนเองหรือชั้นเล็กกว่า) · ปิดลำดับ = QT 90 น. ยืนยันแบบ V5
@@ -1791,7 +1792,7 @@ float eaT  = eaO.d > 0 ? eaO.rH : eaO.rL
 float eaRk = eaO.d > 0 ? close - eaO.sl : eaO.sl - close
 float eaRw = eaO.d > 0 ? eaT - close : close - eaT
 float eaRR = eaK != 0 and eaRk > 0 and eaRw > 0 ? eaRw / eaRk : na
-bool  eaR  = eaK != 0 and not (eaK == 1 ? iv3D : iv36) and not (eaK == 2 and mn6) and f_sqN(eaO) and f_cf(eaO, eaK == 1) and ssD != -eaO.d and sty != -eaO.d and (rrMin <= 0 or (not na(eaRR) and eaRR >= rrMin))
+bool  eaR  = eaK != 0 and not (eaK == 1 ? iv3D : iv36) and not (eaK == 2 and mn6) and f_sqN(eaO) and f_cf(eaO, eaK == 1) and ssD != -eaO.d and (rrMin <= 0 or (not na(eaRR) and eaRR >= rrMin))
 bool  eaB  = eaR and eaO.d > 0
 bool  eaS  = eaR and eaO.d < 0
 
@@ -1817,9 +1818,9 @@ if showDash and barstate.islast
         dis += rrMin > 0 and not na(plR0) and plR0 < rrMin ? "RR@TO " : ""
     string pv = ""
     if plD != 0
-        pv := (plD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(plTO) + (plIn ? " ✓" : "") + " · SL " + f_m(plSLx) + " · TP " + f_m(plTP) + (plDk ? "" : " (6ชม.)") + (plIn and not na(plRR) ? " · RR " + str.tostring(plRR, "0.0") : not na(plR0) ? " · RR@TO " + str.tostring(plR0, "0.0") : "") + (trD == -plD ? " · ⚠ สวนเทรนด์D" : "") + (rdy ? " · พร้อมเข้า ●" : plIn and not plU ? (sqOn ? " · รอลำดับครบ 6 ขั้น" : " · รอ 90น. ยืนยัน") : plIn and not plRo ? " · RR ไม่ถึงเกณฑ์" : "") + (dis != "" ? " ⚠ สวน " + dis : "") + (plQ ? " ⚠" + (f_fg(plF, 1) ? " สองฝั่ง" : "") + (f_fg(plF, 2) ? " Q1กว้าง" : "") + (f_fg(plF, 4) ? " Judasอ่อน" : "") : "")
+        pv := (plD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(plTO) + (plIn ? " ✓" : "") + " · SL " + f_m(plSLx) + " · TP " + f_m(plTP) + (plDk ? "" : " (6ชม.)") + (plIn and not na(plRR) ? " · RR " + str.tostring(plRR, "0.0") : not na(plR0) ? " · RR@TO " + str.tostring(plR0, "0.0") : "") + (trD == -plD ? " · ⚠ สวนเทรนด์D" : "") + (sty == -plD ? " · ⚠ สวน H4/H1" : "") + (rdy ? " · พร้อมเข้า ●" : plIn and not plU ? (sqOn ? " · รอลำดับครบ 6 ขั้น" : " · รอ 90น. ยืนยัน") : plIn and not plRo ? " · RR ไม่ถึงเกณฑ์" : "") + (dis != "" ? " ⚠ สวน " + dis : "") + (plQ ? " ⚠" + (f_fg(plF, 1) ? " สองฝั่ง" : "") + (f_fg(plF, 2) ? " Q1กว้าง" : "") + (f_fg(plF, 4) ? " Judasอ่อน" : "") : "")
     else if eaK != 0
-        pv := f_ar(eaO.d) + " ล่วงหน้า (" + (eaK == 1 ? "วัน" : "6ชม.") + ") · โซน " + f_m(eaO.zB) + "–" + f_m(eaO.zT) + " · SL " + f_m(eaO.sl) + " · TP " + f_m(eaT) + (na(eaRR) ? "" : " · RR " + str.tostring(eaRR, "0.0")) + (trD == -eaO.d ? " · ⚠ สวนเทรนด์D" : "") + (eaR ? " · เข้าได้ ○" : f_sqN(eaO) ? " · ยังไม่ครบเงื่อนไข" : " · รอย่อ") + (eaK == 2 and mn6 ? " · นอกเฟสวัน" : "")
+        pv := f_ar(eaO.d) + " ล่วงหน้า (" + (eaK == 1 ? "วัน" : "6ชม.") + ") · โซน " + f_m(eaO.zB) + "–" + f_m(eaO.zT) + " · SL " + f_m(eaO.sl) + " · TP " + f_m(eaT) + (na(eaRR) ? "" : " · RR " + str.tostring(eaRR, "0.0")) + (trD == -eaO.d ? " · ⚠ สวนเทรนด์D" : "") + (sty == -eaO.d ? " · ⚠ สวน H4/H1" : "") + (eaR ? " · เข้าได้ ○" : f_sqN(eaO) ? " · ยังไม่ครบเงื่อนไข" : " · รอย่อ") + (eaK == 2 and mn6 ? " · นอกเฟสวัน" : "")
     else
         pv := dFS != 0 and dT == 0 ? "รอยืนยัน QT วัน (" + f_left(2, dq) + ")" : dRS != 0 ? "setup วันจบแล้ว · รอ 6 ชม. ถัดไป" : "ยังไม่มี setup · รอ QT วัน / 6 ชม."
     string ptip = "ที่มา: " + (plDk ? "QT วัน" : plSk ? "QT 6 ชม." : "—") + "\nสอดคล้อง: " + (agr == "" ? "—" : agr) + "\nสวน: " + (dis == "" ? "—" : dis) + (plDk and plS == plD and not na(sTO) and (plD > 0 ? sTO < dTO : sTO > dTO) ? "\nเข้าแม่นกว่า: TSO " + f_m(sTO) : "") + (f_msNear(plTO) != "" ? "\nMSNR ใกล้ TO: " + f_msNear(plTO) : "") + (f_msNear(plTP) != "" ? "\nMSNR ใกล้ TP: " + f_msNear(plTP) : "") + "\nพร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + " + (sqOn ? "ลำดับครบ 6 ขั้นทิศเดียวกัน" : "QT 90 น. ยืนยันทิศเดียวกัน") + " + ไม่มี ⚠ + RR ≥ " + str.tostring(rrMin) + (sqOn ? "\nเข้าได้ ○ = ล่วงหน้า ยังไม่ปิด Quarter · เสี่ยงหลอกมากกว่า ●" : "") + (plU9 and plD != 0 ? " (90น. TO " + f_m(uTO) + " · SL " + f_m(uSL) + ")" : "") + "\nถึง TP หรือชน SL = จบ setup"
