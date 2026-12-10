@@ -1590,7 +1590,7 @@ if sqOn
     f_en(sq6)
     f_en(sq9)
 // V6.5 กฎ ③: หลัง MSS ราคาปิดเลย TO ของชั้นนั้นไปทางเป้าแล้ว กลับมาปิดผิดฝั่ง TO = ยกเลิกลำดับ
-f_inv3(Sq o, float to) =>
+f_inv3(Sq o, float tv) =>
     var float k  = na
     var bool  up = false
     var bool  bd = false
@@ -1598,8 +1598,8 @@ f_inv3(Sq o, float to) =>
         k  := o.ex
         up := false
         bd := false
-    if o.d != 0 and (o.st == 5 or o.st == 6) and not na(to)
-        if o.d > 0 ? close > to : close < to
+    if o.d != 0 and (o.st == 5 or o.st == 6) and not na(tv)
+        if o.d > 0 ? close > tv : close < tv
             up := true
         else if up
             bd := true
