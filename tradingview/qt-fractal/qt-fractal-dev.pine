@@ -1,6 +1,7 @@
 //@version=6
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
+// V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
 // V6.2: ADR (ใช้ไปกี่ % · TP เกินขอบ ADR = ⚠) · Asian Range + Killzone · PDH/PDL · PWH/PWL (กวาดแล้ว ✓) · VWAP วัน ±SD · SMT กับ DXY (สวนทาง) · RR ทุกแผน
 // V6.1: TP ไม่ใช้ Liquidity ที่ถูกกวาดแล้ว · ถึงเป้าโดยไม่ย่อมา TO ไม่นับเป็น TP · SSMT คิดจาก M5 (ทุก TF ตรงกัน) · OB TF 2 ครบบน TF ใหญ่ · แก้ D/W · กวาดซ้ำ/กวาดสองฝั่งยึดครั้งล่าสุด · SSMT ยกเลิกได้หลัง MSS
 // V5: เทรนด์รายวันกรองแผน · เป้า T25/T50/T75 ปรับตาม ATR · กวาดต้องมีขนาดขั้นต่ำ · Judas อ่อน · Q1 กว้างผิดปกติ (AMDX) · SL ขั้นต่ำ — เปิด/ปิดแยกข้อในกลุ่ม ⑩
@@ -16,7 +17,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.2 DEV • Quarterly Theory", "QT FRACTAL V6.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.3 • Quarterly Theory", "QT FRACTAL V6.3", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -1475,7 +1476,7 @@ if barstate.islast and intra
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 21, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 24, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 // แถวข้อมูล 0–11 → แถวจริงในตาราง (เว้นแถวเส้นคั่นก่อนแต่ละ QT และก่อน PSP)
 f_rw(int r) =>
     r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0) + (r >= 12 ? 1 : 0)
@@ -2066,3 +2067,175 @@ bool bu0 = swOn and u0 and f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe
 bool be0 = swOn and u0 and f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false, chS * 1000)
 alertcondition(bu0 or bu1 or bu2 or bu3 or bu4, "Sweep Low (TF ใหญ่)", "Sweep Low | {{ticker}}")
 alertcondition(be0 or be1 or be2 or be3 or be4, "Sweep High (TF ใหญ่)", "Sweep High | {{ticker}}")
+// ███ V6.2 X4: แผน Q4 (X) ของ AMDX ต่อทางเดียวกับ D · คาดการณ์ Q1 (ไซด์ / วิ่ง) ███
+// แผน X4: โมเดล AMDX + setup ยืนยันแล้ว + Q3 (D) ปิดไปทางเดียวกับแผน → Q4 เข้าต่อทางเดิม
+//   SELL เหนือ Open Q4 / BUY ใต้ Open Q4 · SL = เลย High/Low ของ Q3 (+5% กรอบ) · TP = ขยาย 50% ของกรอบ Q3 เลยอีกฝั่ง · หมดอายุเมื่อจบ Q4
+// คาด Q1: กรอบ Q4 รอบก่อนเทียบค่าเฉลี่ยกรอบ Quarter (แคบ < 0.7 = มีแรงเก็บ → วิ่ง · กว้าง > 1.5 = ใช้แรงไปแล้ว → ไซด์)
+//   + ช่วงของ QT ชั้นใหญ่ (D / X = วิ่ง · A = ไซด์) · ผลจริง = กรอบ Q1 ≥ ค่าเฉลี่ย → วิ่ง · สถิติถูก % นับย้อนหลังในข้อมูลที่โหลด
+// ════════════════════════════════════════════════════════════════
+string XG  = "⑬ Q4 X ต่อทาง + คาด Q1 (V6.2 X4)"
+bool   x4On = input.bool(true, "แผน Q4 (X) ของ AMDX ต่อทางเดียวกับ D", group = XG)
+bool   q1On = input.bool(true, "คาด Q1 ไซด์ / วิ่ง (6 ชม. · 90 น.)", group = XG)
+
+f_x4(int q, int md, int t, int b) =>
+    var float q3O = na
+    var float q3H = na
+    var float q3L = na
+    var int   dr  = 0
+    var float e   = na
+    var float sl  = na
+    var float tp  = na
+    var int   st  = 0     // 0 ไม่มี · 1 รอราคาเข้า · 2 เข้าแล้ว · 3 ถึง TP · 4 ถึงเป้าโดยไม่ได้เข้า · -1 ชน SL · -2 หมดเวลา
+    bool nq = q != q[1]
+    if nq and q == 2
+        q3O := open
+        q3H := high
+        q3L := low
+    else if q == 2
+        q3H := math.max(nz(q3H, high), high)
+        q3L := math.min(nz(q3L, low), low)
+    if nq and q != 3 and (st == 1 or st == 2)
+        st := -2
+    if nq and q == 3
+        st := 0
+        dr := 0
+        int bd = b > 0 ? 1 : b < 0 ? -1 : 0
+        float q3C = close[1]
+        int dd = q3C < q3O ? -1 : q3C > q3O ? 1 : 0
+        if md == 1 and t != 0 and bd != 0 and dd == bd and not na(q3H) and q3H > q3L
+            float rg = q3H - q3L
+            dr := bd
+            e  := open
+            sl := bd < 0 ? q3H + 0.05 * rg : q3L - 0.05 * rg
+            tp := bd < 0 ? q3L - 0.5 * rg : q3H + 0.5 * rg
+            st := 1
+    if st == 1 or st == 2
+        if st == 2 and (dr < 0 ? high >= sl : low <= sl)
+            st := -1
+        else if dr < 0 ? low <= tp : high >= tp
+            st := st == 2 ? 3 : 4
+        else if st == 1 and (dr < 0 ? high >= e : low <= e)
+            st := 2
+    [dr, e, sl, tp, st]
+
+f_ph2(int q, int md) =>
+    md == 1 ? (q == 0 ? "A" : q == 1 ? "M" : q == 2 ? "D" : "X") : md == 2 ? (q == 0 ? "X" : q == 1 ? "A" : q == 2 ? "M" : "D") : "?"
+
+f_q1(int q, int pq, int pmd) =>
+    var float qH  = na
+    var float qL  = na
+    var array<float> R1 = array.new<float>()   // กรอบ Q1 ย้อนหลัง
+    var array<float> R4 = array.new<float>()   // กรอบ Q4 ย้อนหลัง
+    var float p4R = na
+    var int   pr  = 0
+    var float rr  = na
+    var string ph = "?"
+    var int   nOk = 0
+    var int   nAll = 0
+    bool nq = q != q[1]
+    if nq and not na(qH)
+        float rg = qH - qL
+        if q[1] == 3
+            p4R := rg
+            R4.push(rg)
+            if R4.size() > 20
+                R4.shift()
+        if q[1] == 0
+            if pr != 0 and R1.size() >= 4
+                int act = rg >= R1.median() ? 1 : -1
+                nAll += 1
+                nOk  += act == pr ? 1 : 0
+            R1.push(rg)
+            if R1.size() > 20
+                R1.shift()
+    if nq
+        qH := high
+        qL := low
+        if q == 0
+            float av = R4.size() >= 4 ? R4.median() : na
+            rr := na(av) or av == 0 or na(p4R) ? na : p4R / av
+            ph := f_ph2(pq, pmd)
+            int sc = (na(rr) ? 0 : rr < 0.7 ? 1 : rr > 1.5 ? -1 : 0) + (ph == "D" or ph == "X" ? 1 : ph == "A" ? -1 : 0)
+            pr := sc > 0 ? 1 : sc < 0 ? -1 : 0
+    else
+        qH := math.max(nz(qH, high), high)
+        qL := math.min(nz(qL, low), low)
+    [pr, rr, ph, nOk, nAll]
+
+[xdD, xdE, xdSL, xdTP, xdSt] = f_x4(dq, dMD, dT, dB)
+[xsD, xsE, xsSL, xsTP, xsSt] = f_x4(sq, sMD, sT, sB)
+[p6, r6, h6, qk6, n6] = f_q1(sq, dq, dMD)
+[p9, r9, h9, qk9, n9] = f_q1(uq, sq, sMD)
+
+f_x4t(string nm, int d, float e, float sl, float tp, int st) =>
+    float rk = math.abs(sl - e)
+    string rrs = rk > 0 ? " · RR " + str.tostring(math.abs(tp - e) / rk, "0.0") : ""
+    st == 1 ? nm + (d < 0 ? " ▼ SELL เหนือ " : " ▲ BUY ใต้ ") + f_m(e) + " · SL " + f_m(sl) + " · TP " + f_m(tp) + rrs : st == 2 ? nm + (d < 0 ? " ▼ SELL " : " ▲ BUY ") + f_m(e) + " ✓ เข้าแล้ว · SL " + f_m(sl) + " · TP " + f_m(tp) + rrs : st == 3 ? nm + " ถึง TP ✓" : st == 4 ? nm + " ถึงเป้าโดยไม่ได้เข้า" : st == -1 ? nm + " ชน SL ✗" : st == -2 ? nm + " หมดเวลา (จบ Q4)" : ""
+f_q1t(string nm, int p, float r, string h, int ok, int n) =>
+    nm + " " + (p > 0 ? "วิ่ง" : p < 0 ? "ไซด์" : "กลาง ๆ") + " (Q4ก่อน " + (na(r) ? "—" : str.tostring(r, "0.0") + "x") + " · ชั้นใหญ่ " + h + (n > 0 ? " · ถูก " + str.tostring(100.0 * ok / n, "0") + "%/" + str.tostring(n) : "") + ")"
+
+if showDash and barstate.islast and intra
+    string xv = not x4On ? "ปิด" : xdSt != 0 ? f_x4t("วัน", xdD, xdE, xdSL, xdTP, xdSt) : xsSt != 0 ? f_x4t("6ชม.", xsD, xsE, xsSL, xsTP, xsSt) : "ไม่มี (ใช้เฉพาะ AMDX ช่วง Q4 ที่ Q3 วิ่งตามแผน)"
+    int   xd = xdSt == 1 or xdSt == 2 ? xdD : xsSt == 1 or xsSt == 2 ? xsD : 0
+    td.cell(0, 21, "Q4 X ต่อทาง", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
+    td.cell(1, 21, xv, text_color = f_dc(xd), text_size = tsz, text_halign = text.align_right, tooltip = "AMDX: Q4 (X) วิ่งต่อทางเดียวกับ D\nเงื่อนไข: setup ยืนยันแล้ว + Q3 ปิดไปทางเดียวกับแผน\nเข้า: SELL เหนือ / BUY ใต้ Open Q4 · SL เลยกรอบ Q3 · TP ขยาย 50% ของกรอบ Q3 · หมดอายุเมื่อจบ Q4")
+    string qv = not q1On ? "ปิด" : f_q1t("6ชม.", p6, r6, h6, qk6, n6) + " · " + f_q1t("90น.", p9, r9, h9, qk9, n9)
+    td.cell(0, 22, "คาด Q1", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
+    td.cell(1, 22, qv, text_color = color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_right, tooltip = "คาดการณ์ตอนเริ่ม Q1 ของรอบปัจจุบัน\nQ4ก่อน = กรอบ Q4 รอบก่อน ÷ ค่ากลางกรอบ Q4 ย้อนหลัง (< 0.7 = วิ่ง · > 1.5 = ไซด์)\nชั้นใหญ่ = ช่วงของ QT ชั้นที่ใหญ่กว่า (D/X = วิ่ง · A = ไซด์ · M = หลอก)\nถูก % = เทียบกับกรอบ Q1 จริง (≥ ค่ากลางกรอบ Q1 ย้อนหลัง = วิ่ง) ในข้อมูลที่โหลด · ตัวอย่างน้อย = ยังเชื่อไม่ได้")
+
+alertcondition((xdSt == 1 and nz(xdSt[1]) != 1) or (xsSt == 1 and nz(xsSt[1]) != 1), "Q4 X ต่อทาง: แผนใหม่", "QT FRACTAL: แผน Q4 (X) ต่อทาง | {{ticker}} {{close}}")
+alertcondition((xdSt == 2 and nz(xdSt[1]) == 1) or (xsSt == 2 and nz(xsSt[1]) == 1), "Q4 X ต่อทาง: ราคาเข้า", "QT FRACTAL: แผน Q4 (X) ราคาเข้าแล้ว | {{ticker}} {{close}}")
+// ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
+// รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
+// เรียงตรงกัน (111 · 222 · 333 · 444) = ⚡ · 444 → 111 = ทุกชั้นจบรอบพร้อมกัน · กลุ่ม 369 = ผลรวมเลข 3 / 6 / 9
+// SSMT ยืนยันในช่วงที่เรียงตรงกัน = ⚡ SSMT · สถิติกลับตัว: ทิศ 90 น. หลังเริ่มช่วง ⚡ สวนกับทิศ 90 น. ก่อนหน้า
+// ════════════════════════════════════════════════════════════════
+string SQG = "⑭ QT Sequence (V6.2 SEQ)"
+bool   sqOn2 = input.bool(true, "QT Sequence", group = SQG)
+bool   sqBg  = input.bool(true, "ไฮไลต์พื้นหลังช่วงเรียงตรงกัน", group = SQG)
+color  sqCol = input.color(color.new(#ffd600, 88), "สีไฮไลต์", group = SQG)
+
+int  sA1 = nz(dq) + 1
+int  sB1 = nz(sq) + 1
+int  sC1 = nz(uq) + 1
+bool sqV = sqOn2 and intra and not na(dq) and not na(sq) and not na(uq)
+bool sqAl = sqV and sA1 == sB1 and sB1 == sC1
+int  sqSum = sA1 + sB1 + sC1
+string sqGrp = sqSum == 3 ? "กลุ่ม 3" : sqSum == 6 ? "กลุ่ม 6" : sqSum == 9 ? "กลุ่ม 9" : sqSum == 12 ? "พิเศษ 444" : ""
+bool sqNew = sqAl and not sqAl[1]
+bool sqTurn = sqV and sA1 == 1 and sB1 == 1 and sC1 == 1 and nz(dq[1]) == 3 and nz(sq[1]) == 3 and nz(uq[1]) == 3
+var int sqSsT = na
+if ssConf
+    sqSsT := time
+var int   sqT0 = na
+var int   sqStart = na
+if sqNew
+    sqStart := time
+bool sqSs = sqAl and not na(sqSsT) and not na(sqStart) and sqSsT >= sqStart
+bgcolor(sqBg and sqAl ? sqCol : na, title = "QT Sequence")
+
+// สถิติกลับตัว (ประเมิน 90 น. หลังเริ่มช่วง ⚡)
+int   sqNb = math.max(1, int(5400 / math.max(chS, 1)))
+var float sqPre = na
+var float sqC0  = na
+var int   sqE   = na
+var int   sqOk  = 0
+var int   sqAll = 0
+if sqNew and sqV
+    sqPre := close - close[sqNb]
+    sqC0  := close
+    sqE   := time + 5400000
+if not na(sqE) and time >= sqE
+    float post = close - sqC0
+    if sqPre != 0 and post != 0
+        sqAll += 1
+        sqOk  += math.sign(post) != math.sign(sqPre) ? 1 : 0
+    sqE := na
+if showDash and barstate.islast and intra
+    string sqTx = not sqOn2 ? "ปิด" : not sqV ? "—" : str.tostring(sA1) + "-" + str.tostring(sB1) + "-" + str.tostring(sC1) + (sqAl ? " ⚡" : "") + (sqGrp != "" ? " · " + sqGrp : "") + (sqSs ? " · SSMT ✓" : "") + (sqAll > 0 ? " · กลับตัว " + str.tostring(100.0 * sqOk / sqAll, "0") + "%/" + str.tostring(sqAll) : "")
+    td.cell(0, 23, "Sequence", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
+    td.cell(1, 23, sqTx, text_color = sqAl ? color.new(#ff9800, 0) : color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_right, tooltip = "รหัส = Q วัน (Session 6 ชม.) - Q รอบ 90 น. - Q รอบย่อย 22.5 น. (เวลา NY)\n⚡ = ทุกชั้นอยู่ Q เดียวกัน (111/222/333/444) · 444 → 111 = จบรอบพร้อมกัน\nกลุ่ม 3/6/9 = ผลรวมเลข (แนวคิด 369 · ยังไม่มีหลักฐานทางสถิติ)\nSSMT ✓ = มี SSMT ยืนยันในช่วง ⚡ นี้\nกลับตัว % = ทิศ 90 น. หลังเริ่ม ⚡ สวนกับ 90 น. ก่อนหน้า (นับในข้อมูลที่โหลด)")
+
+alertcondition(sqNew, "Sequence ⚡ เรียงตรงกัน", "QT FRACTAL: Sequence เรียงตรงกัน (111/222/333/444) | {{ticker}} {{close}}")
+alertcondition(sqTurn, "Sequence 444 → 111", "QT FRACTAL: Sequence 444 → 111 | {{ticker}} {{close}}")
+alertcondition(sqSs and not sqSs[1], "Sequence ⚡ + SSMT", "QT FRACTAL: SSMT ในช่วง Sequence เรียงตรงกัน | {{ticker}} {{close}}")
