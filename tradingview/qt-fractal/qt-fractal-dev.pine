@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.5: กฎ ① ปิดเลยจุดกวาด = ยกเลิก · ③ ปิดกลับผิดฝั่ง TO = ยกเลิก · SL หลังขอบนอก OB/FVG (+0.3 ATR) · ● ใช้ SL ของลำดับ
 // V6.4: ต่อ PSP (แทน SSMT) · Liquidity (6 ชม./90 น.) · OB M15+ เข้าลำดับ 6 ขั้น · แก้ข้อมูลอนาคตรั่วย้อนหลัง (QT วัน/สัปดาห์ใช้ค่าแท่งปิดแล้วบนแท่งย้อนหลัง)
 // V6.3.2: Sequence ⚡ ล่วงหน้า (แถบเหลืองอนาคต + แถว Dashboard บอกช่วงถัดไป)
 // V6.3.1: สถิติ "คาด Q1" + "Sequence กลับตัว %" คิดในบริบท M5 คงที่ (2000 แท่ง) → ทุก TF กราฟได้ตัวเลขเดียวกัน
@@ -20,7 +21,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.4 • Quarterly Theory", "QT FRACTAL V6.4", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.5 • Quarterly Theory", "QT FRACTAL V6.5", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -92,6 +93,7 @@ sqDr = input.bool(true, "วาดโซนเข้า (เฉพาะที�
 sqDb = input.float(0.6, "MSS: แท่งปิดทะลุเนื้อ ≥ (x ATR) หรือมี FVG", 0, 3, 0.1, group = G11)
 sqPs = input.bool(true, "PSP ที่จุดกวาด นับแทน SSMT ได้", group = G11)
 sqLq = input.bool(true, "6 ชม. / 90 น. ต้องกวาด Liquidity (Asia · PD · PW H/L)", group = G11)
+sqSb = input.float(0.3, "SL หลังขอบนอก OB/FVG (x ATR M5)", 0, 2, 0.05, group = G11)
 sqOb = input.bool(false, "โซนเข้าต้องซ้อน OB M15+ (ปิด = แสดง ✓OB อย่างเดียว)", group = G11)
 
 G12 = "⑫ ADR · Asia · Killzone · PDH/PWH · VWAP · DXY (V6.2)"
@@ -1379,6 +1381,8 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
             zT := na
             zB := na
             fv := false
+        else if (st == 5 or st == 6) and (d > 0 ? k1 < ex : k1 > ex)
+            st := 8   // V6.5 กฎ ①: ปิดเลยจุดกวาดหลัง MSS = ยกเลิก
         else if (st == 5 or st == 6) and (d > 0 ? l1 < ex : h1 > ex)
             st := 2   // กวาดลึกกว่าเดิมในช่วง M → นับ MSS ใหม่
             zT := na
@@ -1440,7 +1444,8 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
         sx := (d > 0 ? low < ex : high > ex) ? (q0 == mq ? 2 : 8) : (d > 0 ? high >= rH : low <= rL) ? 7 : (d > 0 ? low <= zT : high >= zB) ? 6 : st
     bool sv = ss and not (q0 == mq and (d > 0 ? (ssInv ? xh > yH : xl < yL) : (ssInv ? xl < yL : xh > yH)))
     bool ro = c0 != c   // ขึ้นรอบใหม่แล้ว
-    float sl = na(ex) or na(zT) ? ex : d > 0 ? math.min(ex, zT - mnSL * nz(aM)) : math.max(ex, zB + mnSL * nz(aM))
+    // V6.5: SL หลังขอบนอกสุดของ OB กับ FVG (+ buffer) · ยังไม่มีโซน = จุดกวาด
+    float sl = na(ex) or na(zT) ? ex : d > 0 ? math.min(oB, fv ? zB : oB) - sqSb * nz(aM) : math.max(oT, fv ? zT : oT) + sqSb * nz(aM)
     Sq.new(ro ? 0 : d, ro ? 0 : sx, sv and not ro, lv, zT, zB, sl, ro ? na : rH, ro ? na : rL, fv, ro ? na : ex)
 
 f_sqA() =>
@@ -1492,11 +1497,11 @@ f_cf1(Sq o) => o.ss or (sqPs and o.ps)
 f_sqTg(Sq o) =>
     string t = (o.ss ? " SSMT" : "") + (o.ps ? " PSP" : "") + (o.lq ? " LQ" : "") + (o.ob ? " OB" : "")
     o.d != 0 and t != "" ? " · ✓" + t : ""
-f_sqT(Sq o, bool cx, bool mn, int q0, int rs, int cf, bool dy) =>
+f_sqT(Sq o, bool cx, bool mn, int q0, int rs, int cf, bool dy, bool iv) =>
     string zn = (o.fv ? "FVG " : "OB ") + f_m(o.zB) + "–" + f_m(o.zT)
     string ar = f_ar(o.d) + " "
     string mi = (o.d != 0 and not cx ? " · สวนบริบท" : "") + (o.st >= 5 and not f_cf1(o) ? " · ขาด SSMT/PSP" : "") + (o.d != 0 and sqLq and not dy and not o.lq ? " · ไม่กวาด LQ" : "") + (o.d != 0 and sqOb and not o.ob ? " · ไม่ซ้อน OB" : "") + f_sqTg(o) + (mn and o.d != 0 ? " · เกรดรอง" : "")
-    math.abs(rs) == 1 ? "จบแล้ว · รอรอบใหม่" : q0 == 0 ? "Q1 กำลังสร้างกรอบ" : o.st != 9 and o.d != 0 and cf == -o.d ? "Breakout " + f_ar(cf) + " · ไม่ใช้ลำดับกลับตัว" : o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (f_cf1(o) ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT/PSP") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
+    math.abs(rs) == 1 ? "จบแล้ว · รอรอบใหม่" : iv and o.d != 0 ? f_ar(o.d) + " ยกเลิก · ปิดกลับผิดฝั่ง TO" : q0 == 0 ? "Q1 กำลังสร้างกรอบ" : o.st != 9 and o.d != 0 and cf == -o.d ? "Breakout " + f_ar(cf) + " · ไม่ใช้ลำดับกลับตัว" : o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (f_cf1(o) ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT/PSP") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
 // วาดโซนเข้า
 var array<box> sqBx = array.new<box>()
 f_sqB(Sq o, string n) =>
@@ -1584,9 +1589,27 @@ if sqOn
     f_en(sqD)
     f_en(sq6)
     f_en(sq9)
-bool trgD = lvD and f_sqN(sqD) and f_cf(sqD, true) and cxD
-bool trg6 = lv6 and f_sqN(sq6) and f_cf(sq6, false) and cx6 and not mn6
-bool trg9 = lv9 and f_sqN(sq9) and f_cf(sq9, false) and cx9 and not mn9
+// V6.5 กฎ ③: หลัง MSS ราคาปิดเลย TO ของชั้นนั้นไปทางเป้าแล้ว กลับมาปิดผิดฝั่ง TO = ยกเลิกลำดับ
+f_inv3(Sq o, float to) =>
+    var float k  = na
+    var bool  up = false
+    var bool  bd = false
+    if o.ex != k
+        k  := o.ex
+        up := false
+        bd := false
+    if o.d != 0 and (o.st == 5 or o.st == 6) and not na(to)
+        if o.d > 0 ? close > to : close < to
+            up := true
+        else if up
+            bd := true
+    bd
+bool iv3D = f_inv3(sqD, dTO)
+bool iv36 = f_inv3(sq6, sTO)
+bool iv39 = f_inv3(sq9, uTO)
+bool trgD = lvD and f_sqN(sqD) and f_cf(sqD, true) and cxD and not iv3D
+bool trg6 = lv6 and f_sqN(sq6) and f_cf(sq6, false) and cx6 and not mn6 and not iv36
+bool trg9 = lv9 and f_sqN(sq9) and f_cf(sq9, false) and cx9 and not mn9 and not iv39
 // ADR: ค่าเฉลี่ยกรอบวันย้อนหลัง (แท่ง D ที่ปิดแล้ว) · ขอบ ADR = Low วันนี้ + ADR / High วันนี้ − ADR
 float adr   = adOn and intra ? request.security(tk, "D", ta.sma(high - low, adN)[1], lookahead = barmerge.lookahead_on) : na
 float adTop = tdL + adr
@@ -1717,14 +1740,17 @@ bool  plAd = adW and plD != 0 and not na(adr) and (plD > 0 ? plTP > adTop : plTP
 bool  plDx = dxX and dxOn and plD != 0 and dxD == -plD
 bool  plX  = plD != 0 and (trD == -plD or plW == -plD or (plDk and plS == -plD) or ssD == -plD or sty == -plD or plQ or plAd or plDx)
 // RR ณ ราคาปัจจุบัน (เมื่อราคาอยู่ระหว่าง SL กับ TP)
-float plRk = plD > 0 ? close - plSL : plSL - close
-float plRw = plD > 0 ? plTP - close : close - plTP
-float plRR = plD != 0 and plRk > 0 and plRw > 0 ? plRw / plRk : na
 bool  plIn = math.abs(plB) == 1
 // จังหวะเข้า: ลำดับ 6 ขั้นครบในทิศแผน (ชั้นของแผนเองหรือชั้นเล็กกว่า) · ปิดลำดับ = QT 90 น. ยืนยันแบบ V5
 bool  plU9 = uT != 0 and uRS == 0 and (uB > 0 ? 1 : -1) == plD
 bool  plUs = (plDk and trgD and sqD.d == plD) or (trg6 and sq6.d == plD) or (trg9 and sq9.d == plD)
 bool  plU  = plD != 0 and (sqOn ? plUs : plU9)
+// V6.5: เข้าจากลำดับ 6 ขั้น → SL = หลังขอบนอก OB/FVG ของลำดับนั้น · RR คิดจาก SL นี้
+Sq    plO  = not sqOn ? na : (plDk and trgD and sqD.d == plD) ? sqD : (trg6 and sq6.d == plD) ? sq6 : (trg9 and sq9.d == plD) ? sq9 : na
+float plSLx = not na(plO) and not na(plO.sl) ? plO.sl : plSL
+float plRk = plD > 0 ? close - plSLx : plSLx - close
+float plRw = plD > 0 ? plTP - close : close - plTP
+float plRR = plD != 0 and plRk > 0 and plRw > 0 ? plRw / plRk : na
 // พร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + QT 90 น. ยืนยันทิศเดียวกัน + ไม่มี ⚠ + RR ถึงเกณฑ์
 bool  plRo = rrMin <= 0 or (not na(plRR) and plRR >= rrMin)
 bool  rdy  = plIn and plU and not plX and plRo
@@ -1737,7 +1763,7 @@ float eaT  = eaO.d > 0 ? eaO.rH : eaO.rL
 float eaRk = eaO.d > 0 ? close - eaO.sl : eaO.sl - close
 float eaRw = eaO.d > 0 ? eaT - close : close - eaT
 float eaRR = eaK != 0 and eaRk > 0 and eaRw > 0 ? eaRw / eaRk : na
-bool  eaR  = eaK != 0 and f_sqN(eaO) and f_cf(eaO, eaK == 1) and ssD != -eaO.d and sty != -eaO.d and (rrMin <= 0 or (not na(eaRR) and eaRR >= rrMin))
+bool  eaR  = eaK != 0 and not (eaK == 1 ? iv3D : iv36) and f_sqN(eaO) and f_cf(eaO, eaK == 1) and ssD != -eaO.d and sty != -eaO.d and (rrMin <= 0 or (not na(eaRR) and eaRR >= rrMin))
 bool  eaB  = eaR and eaO.d > 0
 bool  eaS  = eaR and eaO.d < 0
 
@@ -1763,7 +1789,7 @@ if showDash and barstate.islast
         dis += rrMin > 0 and not na(plR0) and plR0 < rrMin ? "RR@TO " : ""
     string pv = ""
     if plD != 0
-        pv := (plD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(plTO) + (plIn ? " ✓" : "") + " · SL " + f_m(plSL) + " · TP " + f_m(plTP) + (plDk ? "" : " (6ชม.)") + (plIn and not na(plRR) ? " · RR " + str.tostring(plRR, "0.0") : not na(plR0) ? " · RR@TO " + str.tostring(plR0, "0.0") : "") + (rdy ? " · พร้อมเข้า ●" : plIn and not plU ? (sqOn ? " · รอลำดับครบ 6 ขั้น" : " · รอ 90น. ยืนยัน") : plIn and not plRo ? " · RR ไม่ถึงเกณฑ์" : "") + (dis != "" ? " ⚠ สวน " + dis : "") + (plQ ? " ⚠" + (f_fg(plF, 1) ? " สองฝั่ง" : "") + (f_fg(plF, 2) ? " Q1กว้าง" : "") + (f_fg(plF, 4) ? " Judasอ่อน" : "") : "")
+        pv := (plD > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(plTO) + (plIn ? " ✓" : "") + " · SL " + f_m(plSLx) + " · TP " + f_m(plTP) + (plDk ? "" : " (6ชม.)") + (plIn and not na(plRR) ? " · RR " + str.tostring(plRR, "0.0") : not na(plR0) ? " · RR@TO " + str.tostring(plR0, "0.0") : "") + (rdy ? " · พร้อมเข้า ●" : plIn and not plU ? (sqOn ? " · รอลำดับครบ 6 ขั้น" : " · รอ 90น. ยืนยัน") : plIn and not plRo ? " · RR ไม่ถึงเกณฑ์" : "") + (dis != "" ? " ⚠ สวน " + dis : "") + (plQ ? " ⚠" + (f_fg(plF, 1) ? " สองฝั่ง" : "") + (f_fg(plF, 2) ? " Q1กว้าง" : "") + (f_fg(plF, 4) ? " Judasอ่อน" : "") : "")
     else if eaK != 0
         pv := f_ar(eaO.d) + " ล่วงหน้า (" + (eaK == 1 ? "วัน" : "6ชม.") + ") · โซน " + f_m(eaO.zB) + "–" + f_m(eaO.zT) + " · SL " + f_m(eaO.sl) + " · TP " + f_m(eaT) + (na(eaRR) ? "" : " · RR " + str.tostring(eaRR, "0.0")) + (eaR ? " · เข้าได้ ○" : f_sqN(eaO) ? " · ยังไม่ครบเงื่อนไข" : " · รอย่อ") + (eaK == 2 and mn6 ? " · เกรดรอง" : "")
     else
@@ -1782,9 +1808,9 @@ if showDash and barstate.islast
     f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
     if sqOn
         string sqTp = "ลำดับ 6 ขั้น (แท่ง M5 ปิดแล้ว)\n1 บริบทไม่สวน · 2 กวาดกรอบ · 3 SSMT ที่การกวาด · 4 MSS · 5 ได้โซน FVG/OB · 6 ย่อเข้าโซน\nเกรดรอง = ชั้นใหญ่ยังอยู่ Q1 (ไม่ขึ้น ●)"
-        f_k(6, " └ ลำดับวัน", f_sqT(sqD, cxD, false, dq, dRS, owD, true), #2962ff, sqTp)
-        f_k(8, " └ ลำดับ 6 ชม.", f_sqT(sq6, cx6, mn6, sq, sRS, ow6, false), #2962ff, sqTp)
-        f_k(10, " └ ลำดับ 90 น.", f_sqT(sq9, cx9, mn9, uq, uRS, ow9, false), #2962ff, sqTp)
+        f_k(6, " └ ลำดับวัน", f_sqT(sqD, cxD, false, dq, dRS, owD, true, iv3D), #2962ff, sqTp)
+        f_k(8, " └ ลำดับ 6 ชม.", f_sqT(sq6, cx6, mn6, sq, sRS, ow6, false, iv36), #2962ff, sqTp)
+        f_k(10, " └ ลำดับ 90 น.", f_sqT(sq9, cx9, mn9, uq, uRS, ow9, false, iv39), #2962ff, sqTp)
     f_qr(7, "6 ชม.", 3, sq, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
     f_qr(9, "90 น.", 4, uq, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
     string pBu = ""
