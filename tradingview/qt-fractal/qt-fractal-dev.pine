@@ -38,7 +38,7 @@ showSL  = input.bool(true, "SL วัน", group = G3)
 showTgS = input.bool(true, "เป้า Session T50 (จาง)", group = G3)
 showQ1  = input.bool(true, "กรอบที่ถูกกวาดของวัน (Q1 / Q2 H-L)", group = G3)
 showDB  = input.bool(true, "กล่อง Quarter (สูงกว่า TF กราฟ 1 ระดับ)", group = G3)
-nDays   = input.int(3, "กล่องย้อนหลัง (รอบ)", 1, 20, group = G3)
+nDays   = input.int(20, "กล่องย้อนหลัง (รอบ)", 1, 20, group = G3)
 
 G4 = "④ SSMT (Quarter วัน)"
 ssOn  = input.bool(true, "SSMT", group = G4)
@@ -1752,7 +1752,7 @@ obEngulf  = input.bool(true, "แท่งถัดไปต้องปิด�
 obDispA   = input.float(0.0, "Displacement: เนื้อแท่ง 2 ≥ (x ATR) · 0 = ปิด", 0.0, step = 0.1, group = OBG1)
 obMaxHA   = input.float(3.0, "ความสูงโซนไม่เกิน (x ATR) · 0 = ปิด", 0.0, step = 0.5, group = OBG1)
 obRemove  = input.string("Wick fully through", "ลบโซนเมื่อ", options = ["Wick fully through", "Close beyond"], group = OBG1)
-obFilter  = input.string("All Active", "แสดงโซน", options = ["All Active", "Fresh Only"], group = OBG1)
+obFilter  = input.string("Fresh Only", "แสดงโซน", options = ["All Active", "Fresh Only"], group = OBG1)
 obCSupF   = input.color(color.new(color.red, 88),   "Supply Fresh / Mitigated", inline = "obcs", group = OBG1)
 obCSupM   = input.color(color.new(color.gray, 88),  "", inline = "obcs", group = OBG1)
 obCDemF   = input.color(color.new(color.green, 88), "Demand Fresh / Mitigated", inline = "obcd", group = OBG1)
