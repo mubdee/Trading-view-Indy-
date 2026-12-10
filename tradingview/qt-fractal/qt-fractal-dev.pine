@@ -22,7 +22,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.5.2 • Quarterly Theory", "QT FRACTAL V6.5.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.5.3 • Quarterly Theory", "QT FRACTAL V6.5.3", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -1604,9 +1604,10 @@ f_inv3(Sq o, float tv) =>
     if o.d != 0 and o.st == 6
         en := true
     if en and o.d != 0 and (o.st == 5 or o.st == 6) and not na(tv)
-        if o.d > 0 ? close > tv : close < tv
+        // ไปทางเป้า = ปิดพ้นทั้ง TO และขอบโซน (กันกรณีโซนคร่อม TO แล้วแกว่งอยู่ในโซน)
+        if o.d > 0 ? close > math.max(tv, nz(o.zT, tv)) : close < math.min(tv, nz(o.zB, tv))
             up := true
-        else if up
+        else if up and (o.d > 0 ? close < tv : close > tv)
             bd := true
     bd
 bool iv3D = f_inv3(sqD, dTO)
