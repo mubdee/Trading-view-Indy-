@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.7: OB ในลำดับ 6 ขั้นใช้กฎคุณภาพเดียวกับ OB PRO (สูง ≤ 3 ATR · แท่ง OB กวาดไส้) · ไม่ผ่าน → FVG · ไม่มีทั้งคู่ = ไม่มีโซนเข้า
 // V6.6.1: โซนเข้ากว้างเกิน 3 ATR (แท่งข่าว) = ไม่เข้า
 // V6.6: SL แบบผสม (OB ห่างจุดกวาด ≤ 1 ATR → SL เลยจุดกวาด) · เทรนด์ D เปลี่ยนเป็น ⚠ เตือน ไม่บล็อก
 // V6.5.1: กฎ ③ นับหลังเข้าโซนแล้วเท่านั้น · ช่วง M กลับไปใช้แบบเดิม (กวาดลึกกว่า = นับ MSS ใหม่)
@@ -24,7 +25,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.6.1 • Quarterly Theory", "QT FRACTAL V6.6.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.7 • Quarterly Theory", "QT FRACTAL V6.7", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -98,6 +99,8 @@ sqPs = input.bool(true, "PSP ที่จุดกวาด นับแทน S
 sqLq = input.bool(false, "6 ชม. / 90 น. ต้องกวาด Liquidity (Asia · PD · PW H/L)", group = G11)
 sqSb = input.float(0.3, "SL หลังขอบนอก OB/FVG (x ATR M5)", 0, 2, 0.05, group = G11)
 sqZm = input.float(3.0, "โซนเข้ากว้างไม่เกิน (x ATR M5) · กว้างกว่า = ไม่เข้า (แท่งข่าว)", 0.5, 10, 0.5, group = G11)
+sqOh = input.float(3.0, "OB ในลำดับ: สูงไม่เกิน (x ATR M5) · กฎเดียวกับ OB PRO", 0.5, 10, 0.5, group = G11)
+sqOs = input.bool(true, "OB ในลำดับ: แท่ง OB ต้องกวาดไส้แท่งก่อนหน้า", group = G11)
 sqOb = input.bool(false, "โซนเข้าต้องซ้อน OB M15+ (ปิด = แสดง ✓OB อย่างเดียว)", group = G11)
 
 G12 = "⑫ ADR · Asia · Killzone · PDH/PWH · VWAP · DXY (V6.2)"
@@ -1407,14 +1410,17 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
             fT := na
             fB := na
             // OB = แท่งสีตรงข้ามล่าสุดก่อนกลับตัว
+            // V6.7: กฎคุณภาพเดียวกับ OB PRO · สูงไม่เกิน sqOh ATR · (ถ้าเปิด) แท่ง OB กวาดไส้แท่งก่อนหน้า · ไม่ผ่าน = ไม่มี OB
+            oT := na
+            oB := na
             for i = 1 to 6
                 if d > 0 ? close[i] < open[i] : close[i] > open[i]
-                    oT := high[i]
-                    oB := low[i]
+                    bool okH = high[i] - low[i] <= sqOh * nz(at[i], at[1])
+                    bool okS = not sqOs or (d > 0 ? low[i] < low[i + 1] : high[i] > high[i + 1])
+                    if okH and okS
+                        oT := high[i]
+                        oB := low[i]
                     break
-                if i == 6
-                    oT := h1
-                    oB := l1
         else
             // FVG ของขากลับตัว (3 แท่งปิดแล้ว) · ใช้อันล่าสุด · บางกว่า 0.1 ATR ไม่นับ (แคบเกินจะเข้าได้จริง)
             if d > 0 and l1 - high[3] >= 0.1 * at[1]
@@ -1449,7 +1455,7 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
     bool ro = c0 != c   // ขึ้นรอบใหม่แล้ว
     // V6.5: SL หลังขอบนอกสุดของ OB กับ FVG (+ buffer) · ยังไม่มีโซน = จุดกวาด
     // V6.6: OB ห่างจุดกวาด ≤ 1 ATR → SL เลยจุดกวาด (ไม่วางในไส้ที่กวาด) · ห่างกว่านั้น → SL หลัง OB/FVG
-    float ot = d > 0 ? math.min(oB, fv ? zB : oB) : math.max(oT, fv ? zT : oT)
+    float ot = d > 0 ? (na(oB) ? zB : math.min(oB, fv ? zB : oB)) : (na(oT) ? zT : math.max(oT, fv ? zT : oT))
     float bf = sqSb * nz(aM)
     float sl = na(ex) or na(zT) ? ex : d > 0 ? (ot - ex <= nz(aM) ? math.min(ot, ex) - bf : ot - bf) : (ex - ot <= nz(aM) ? math.max(ot, ex) + bf : ot + bf)
     Sq.new(ro ? 0 : d, ro ? 0 : sx, sv and not ro, lv, zT, zB, sl, ro ? na : rH, ro ? na : rL, fv, ro ? na : ex, aM)
@@ -1509,7 +1515,7 @@ f_sqT(Sq o, bool cx, bool mn, int q0, int rs, int cf, bool dy, bool iv) =>
     string zn = (o.fv ? "FVG " : "OB ") + f_m(o.zB) + "–" + f_m(o.zT)
     string ar = f_ar(o.d) + " "
     string mi = (o.d != 0 and not cx ? " · สวนบริบท" : "") + (o.d != 0 and trD == -o.d ? " · ⚠ สวนเทรนด์D" : "") + (o.d != 0 and f_zW(o) ? " · โซนกว้างเกิน ไม่เข้า" : "") + (o.st >= 5 and not f_cf1(o) ? " · ขาด SSMT/PSP" : "") + (o.d != 0 and sqLq and not dy and not o.lq ? " · ไม่กวาด LQ" : "") + (o.d != 0 and sqOb and not o.ob ? " · ไม่ซ้อน OB" : "") + f_sqTg(o) + (mn and o.d != 0 ? " · เกรดรอง" : "")
-    math.abs(rs) == 1 ? "จบแล้ว · รอรอบใหม่" : iv and o.d != 0 ? f_ar(o.d) + " ยกเลิก · ปิดกลับผิดฝั่ง TO" : q0 == 0 ? "Q1 กำลังสร้างกรอบ" : o.st != 9 and o.d != 0 and cf == -o.d ? "Breakout " + f_ar(cf) + " · ไม่ใช้ลำดับกลับตัว" : o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (f_cf1(o) ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT/PSP") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
+    math.abs(rs) == 1 ? "จบแล้ว · รอรอบใหม่" : iv and o.d != 0 ? f_ar(o.d) + " ยกเลิก · ปิดกลับผิดฝั่ง TO" : q0 == 0 ? "Q1 กำลังสร้างกรอบ" : o.st != 9 and o.d != 0 and cf == -o.d ? "Breakout " + f_ar(cf) + " · ไม่ใช้ลำดับกลับตัว" : o.st == 0 ? (na(o.rH) ? "รอรอบใหม่" : "ขั้น 1/6 · รอกวาด " + f_m(o.rH) + " / " + f_m(o.rL)) : o.st == 2 ? ar + (f_cf1(o) ? "ขั้น 3/6" : "ขั้น 2/6 · ยังไม่มี SSMT/PSP") + " · รอ MSS ปิด" + (o.d > 0 ? "เหนือ " : "ใต้ ") + f_m(o.lv) + mi : o.st == 5 and na(o.zT) ? ar + "ขั้น 4/6 · MSS แล้ว แต่ไม่มี OB/FVG ผ่านเกณฑ์" + mi : o.st == 5 ? ar + "ขั้น 5/6 · รอย่อเข้า " + zn + mi : o.st == 6 ? ar + (f_sqN(o) ? "ขั้น 6/6 · อยู่ในโซน " : "ออกจากโซนแล้ว อย่าไล่ · ") + zn + mi : o.st == 7 ? ar + "ถึงอีกฝั่งของกรอบแล้ว ✓ จบลำดับ" : o.st == 8 ? ar + "ลำดับล้ม ✗ ทะลุปลายไส้กวาด" : "ไม่มีลำดับรอบนี้"
 // วาดโซนเข้า
 var array<box> sqBx = array.new<box>()
 f_sqB(Sq o, string n) =>
