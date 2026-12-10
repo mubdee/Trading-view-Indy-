@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.3.2: Sequence ⚡ ล่วงหน้า (แถบเหลืองอนาคต + แถว Dashboard บอกช่วงถัดไป)
 // V6.3.1: สถิติ "คาด Q1" + "Sequence กลับตัว %" คิดในบริบท M5 คงที่ (2000 แท่ง) → ทุก TF กราฟได้ตัวเลขเดียวกัน
 // V6.2: ADR (ใช้ไปกี่ % · TP เกินขอบ ADR = ⚠) · Asian Range + Killzone · PDH/PDL · PWH/PWL (กวาดแล้ว ✓) · VWAP วัน ±SD · SMT กับ DXY (สวนทาง) · RR ทุกแผน
 // V6.1: TP ไม่ใช้ Liquidity ที่ถูกกวาดแล้ว · ถึงเป้าโดยไม่ย่อมา TO ไม่นับเป็น TP · SSMT คิดจาก M5 (ทุก TF ตรงกัน) · OB TF 2 ครบบน TF ใหญ่ · แก้ D/W · กวาดซ้ำ/กวาดสองฝั่งยึดครั้งล่าสุด · SSMT ยกเลิกได้หลัง MSS
@@ -18,7 +19,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.3 • Quarterly Theory", "QT FRACTAL V6.3", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.3.2 • Quarterly Theory", "QT FRACTAL V6.3.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -2247,11 +2248,46 @@ if sqNew
 bool sqSs = sqAl and not na(sqSsT) and not na(sqStart) and sqSsT >= sqStart
 bgcolor(sqBg and sqAl ? sqCol : na, title = "QT Sequence")
 
+// V6.3.2: ช่วง ⚡ ล่วงหน้า (คิดจากเวลาล้วน · Q วัน k + 90 น. k + 22.5 น. k → เริ่มที่ 472.5k นาทีหลัง 18:00 NY · ยาว 22.5 นาที)
+bool  sqFw  = input.bool(true, "แสดงช่วง ⚡ ล่วงหน้า", group = SQG)
+int   sqFwD = input.int(2, "ล่วงหน้า (วันเทรด รวมวันนี้)", minval = 1, maxval = 3, group = SQG)
+float sqHi  = ta.highest(high, 300)
+float sqLo  = ta.lowest(low, 300)
+var array<box> sqFwB = array.new<box>()
+var int sqNxT = na
+var int sqNxK = 0
+if sqOn2 and intra and barstate.islast
+    for fb in sqFwB
+        fb.delete()
+    sqFwB.clear()
+    sqNxT := na
+    [m0, d0, w0] = f_nt(false, time)
+    int st0 = time - m0 * 60000
+    int nd  = 0
+    for k = 0 to 6
+        int ds = st0 + k * 86400000
+        [mk, dk, wk] = f_nt(false, ds)
+        ds -= (mk < 720 ? mk : mk - 1440) * 60000
+        int wd = dayofweek(ds + 21600000, NY)
+        if k == 0 or (wd != dayofweek.saturday and wd != dayofweek.sunday)
+            nd += 1
+            for q = 0 to 3
+                int ws = ds + q * 28350000
+                int we = ws + 1350000
+                if we > time
+                    if na(sqNxT) and ws > time
+                        sqNxT := ws
+                        sqNxK := q + 1
+                    if sqFw
+                        sqFwB.push(box.new(math.max(ws, time), sqHi, we, sqLo, xloc = xloc.bar_time, border_color = color(na), bgcolor = sqCol, text = "⚡" + str.tostring((q + 1) * 111), text_color = color.new(#ff9800, 30), text_size = size.tiny, text_valign = text.align_top))
+        if nd >= sqFwD
+            break
+
 // สถิติกลับตัว: คิดใน f_ctxS (M5 คงที่ 2000 แท่ง) → ทุก TF ได้ตัวเลขเดียวกัน
 int sqOk  = sqOkS
 int sqAll = sqAllS
 if showDash and barstate.islast and intra
-    string sqTx = not sqOn2 ? "ปิด" : not sqV ? "—" : str.tostring(sA1) + "-" + str.tostring(sB1) + "-" + str.tostring(sC1) + (sqAl ? " ⚡" : "") + (sqGrp != "" ? " · " + sqGrp : "") + (sqSs ? " · SSMT ✓" : "") + (sqAll > 0 ? " · กลับตัว " + str.tostring(100.0 * sqOk / sqAll, "0") + "%/" + str.tostring(sqAll) : "")
+    string sqTx = not sqOn2 ? "ปิด" : not sqV ? "—" : str.tostring(sA1) + "-" + str.tostring(sB1) + "-" + str.tostring(sC1) + (sqAl ? " ⚡" : "") + (sqGrp != "" ? " · " + sqGrp : "") + (sqSs ? " · SSMT ✓" : "") + (sqAll > 0 ? " · กลับตัว " + str.tostring(100.0 * sqOk / sqAll, "0") + "%/" + str.tostring(sqAll) : "") + (na(sqNxT) ? "" : " · ถัดไป ⚡" + str.tostring(sqNxK * 111) + " " + str.format_time(sqNxT, "HH:mm", "Asia/Bangkok"))
     td.cell(0, 23, "Sequence", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, 23, sqTx, text_color = sqAl ? color.new(#ff9800, 0) : color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_right, tooltip = "รหัส = Q วัน (Session 6 ชม.) - Q รอบ 90 น. - Q รอบย่อย 22.5 น. (เวลา NY)\n⚡ = ทุกชั้นอยู่ Q เดียวกัน (111/222/333/444) · 444 → 111 = จบรอบพร้อมกัน\nกลุ่ม 3/6/9 = ผลรวมเลข (แนวคิด 369 · ยังไม่มีหลักฐานทางสถิติ)\nSSMT ✓ = มี SSMT ยืนยันในช่วง ⚡ นี้\nกลับตัว % = ทิศ 90 น. หลังเริ่ม ⚡ สวนกับ 90 น. ก่อนหน้า (นับในข้อมูลที่โหลด)")
 
