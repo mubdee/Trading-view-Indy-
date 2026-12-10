@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.8.2: OB PRO = ช่วงแท่ง OB เท่านั้น (เดิมรวมไส้แท่งถัดไป → แท่งข่าวทำให้ OB จริงตกเกณฑ์ความสูง)
 // V6.8.1: Storyline H4/H1 สวน = ⚠ เตือน ไม่บล็อก
 // V6.8: QT 3 ระดับเรียงเฟส (ชั้นเล็กเข้าได้เฉพาะชั้นใหญ่อยู่ M/ต้น D) · ชั้นใหญ่ยังไม่ยืนยันใช้ทิศที่กวาดแล้วเป็นตัวกรอง
 // V6.7: OB ในลำดับ 6 ขั้นใช้กฎคุณภาพเดียวกับ OB PRO (สูง ≤ 3 ATR · แท่ง OB กวาดไส้) · ไม่ผ่าน → FVG · ไม่มีทั้งคู่ = ไม่มีโซนเข้า
@@ -27,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.8.1 • Quarterly Theory", "QT FRACTAL V6.8.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.8.2 • Quarterly Theory", "QT FRACTAL V6.8.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -1919,7 +1920,7 @@ ob_detect(int o, float mh, bool dw) =>
     float dBot = na
     // เช็ก Imbalance ก่อน (ส่วนใหญ่ไม่ผ่าน) แล้วค่อยตรวจเงื่อนไขที่เหลือ
     if close[o + 1] < open[o + 1] and (wickMode ? high[o] : math.max(open[o], close[o])) < l2
-        sTop := math.max(h2, high[o + 1])
+        sTop := h2   // V6.8.2: โซน = แท่ง OB เท่านั้น (ไม่รวมไส้แท่ง 2 ที่พุ่งเกิน · กันแท่งข่าวทำโซนกว้างจนตกเกณฑ์ 3 ATR)
         sBot := dw ? l2 : math.min(o2, c2)
         sup  := (not obReqOpp or c2 > o2) and (obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]) and (not obSweep or h2 > high[o + 3]) and (not obEngulf or close[o + 1] < l2) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
         if sup and obPrevOn
@@ -1928,7 +1929,7 @@ ob_detect(int o, float mh, bool dw) =>
                     sup := false
                     break
     else if close[o + 1] > open[o + 1] and (wickMode ? low[o] : math.min(open[o], close[o])) > h2
-        dBot := math.min(l2, low[o + 1])
+        dBot := l2
         dTop := dw ? h2 : math.max(o2, c2)
         dem  := (not obReqOpp or c2 < o2) and (obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]) and (not obSweep or l2 < low[o + 3]) and (not obEngulf or close[o + 1] > h2) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
         if dem and obPrevOn
