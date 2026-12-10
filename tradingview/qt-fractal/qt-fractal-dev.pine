@@ -22,7 +22,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.5.3 • Quarterly Theory", "QT FRACTAL V6.5.3", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.5.4 • Quarterly Theory", "QT FRACTAL V6.5.4", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -115,7 +115,7 @@ vwOn  = input.bool(true, "VWAP วัน (Dashboard)", inline = "vw", group = G1
 vwLn  = input.bool(true, "เส้น VWAP", inline = "vw2", group = G12)
 vwBd  = input.bool(true, "แถบ ±SD บนกราฟ", inline = "vw2", group = G12)
 vwM   = input.float(2.0, "±SD (0 = ไม่มีแถบ)", 0, 4, 0.5, inline = "vw", group = G12)
-dxOn  = input.bool(true, "SMT คู่ที่ 2", inline = "dx", group = G12)
+dxOn  = input.bool(false, "SMT คู่ที่ 2", inline = "dx", group = G12)
 dxSym = input.symbol("TVC:DXY", "", inline = "dx", group = G12)
 dxInv = input.bool(true, "สวนทาง", inline = "dx", group = G12)
 dxX   = input.bool(true, "SMT คู่ที่ 2 สวนแผน = ⚠", group = G12)
@@ -1019,7 +1019,7 @@ ps0 = input.bool(false, "H4", inline = "pt", group = G6)
 ps1 = input.bool(true, "H1", inline = "pt", group = G6)
 ps2 = input.bool(false, "M30", inline = "pt", group = G6)
 ps3 = input.bool(true, "M15", inline = "pt", group = G6)
-ps4 = input.bool(true, "M5", inline = "pt", group = G6)
+ps4 = input.bool(false, "M5", inline = "pt", group = G6)
 
 f_ev() =>
     [xo, xc] = request.security(ssSym, timeframe.period, [open, close], ignore_invalid_symbol = true, calc_bars_count = 250)
