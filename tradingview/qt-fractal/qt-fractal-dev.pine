@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.3.1: สถิติ "คาด Q1" + "Sequence กลับตัว %" คิดในบริบท M5 คงที่ (2000 แท่ง) → ทุก TF กราฟได้ตัวเลขเดียวกัน
 // V6.2: ADR (ใช้ไปกี่ % · TP เกินขอบ ADR = ⚠) · Asian Range + Killzone · PDH/PDL · PWH/PWL (กวาดแล้ว ✓) · VWAP วัน ±SD · SMT กับ DXY (สวนทาง) · RR ทุกแผน
 // V6.1: TP ไม่ใช้ Liquidity ที่ถูกกวาดแล้ว · ถึงเป้าโดยไม่ย่อมา TO ไม่นับเป็น TP · SSMT คิดจาก M5 (ทุก TF ตรงกัน) · OB TF 2 ครบบน TF ใหญ่ · แก้ D/W · กวาดซ้ำ/กวาดสองฝั่งยึดครั้งล่าสุด · SSMT ยกเลิกได้หลัง MSS
 // V5: เทรนด์รายวันกรองแผน · เป้า T25/T50/T75 ปรับตาม ATR · กวาดต้องมีขนาดขั้นต่ำ · Judas อ่อน · Q1 กว้างผิดปกติ (AMDX) · SL ขั้นต่ำ — เปิด/ปิดแยกข้อในกลุ่ม ⑩
@@ -409,7 +410,85 @@ lk1D = chS < 86400 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk1W = chS < 604800 ? barmerge.lookahead_on : barmerge.lookahead_off
 [wq, wMD, wO2, wTO, wH, wL, wFS, wT, wB, w25, w50, w75, wWR, wN, wPH, wPL, wRS, wSL] = request.security(tk, tfW, f_ctx(1), lookahead = lkW, calc_bars_count = 2000)
 [dq, dMD, dO2, dTO, dH, dL, dFS, dT, dB, d25, d50, d75, dWR, dN, dPH, dPL, dRS, dSL] = request.security(tk, tfD, f_ctx(2), lookahead = lkD, calc_bars_count = 1600)
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL] = request.security(tk, tfS, f_ctx(3), lookahead = lkS, calc_bars_count = 2000)
+// V6.3.1: สถิติ คาด Q1 + Sequence คิดในบริบท M5 (tfS) เดียวกันทุก TF กราฟ · ตัวอย่างคงที่ (calc_bars_count)
+f_ph2(int q, int md) =>
+    md == 1 ? (q == 0 ? "A" : q == 1 ? "M" : q == 2 ? "D" : "X") : md == 2 ? (q == 0 ? "X" : q == 1 ? "A" : q == 2 ? "M" : "D") : "?"
+
+f_q1(int q, int pq, int pmd) =>
+    var float qH  = na
+    var float qL  = na
+    var array<float> R1 = array.new<float>()   // กรอบ Q1 ย้อนหลัง
+    var array<float> R4 = array.new<float>()   // กรอบ Q4 ย้อนหลัง
+    var float p4R = na
+    var int   pr  = 0
+    var float rr  = na
+    var string ph = "?"
+    var int   nOk = 0
+    var int   nAll = 0
+    bool nq = q != q[1]
+    if nq and not na(qH)
+        float rg = qH - qL
+        if q[1] == 3
+            p4R := rg
+            R4.push(rg)
+            if R4.size() > 20
+                R4.shift()
+        if q[1] == 0
+            if pr != 0 and R1.size() >= 4
+                int act = rg >= R1.median() ? 1 : -1
+                nAll += 1
+                nOk  += act == pr ? 1 : 0
+            R1.push(rg)
+            if R1.size() > 20
+                R1.shift()
+    if nq
+        qH := high
+        qL := low
+        if q == 0
+            float av = R4.size() >= 4 ? R4.median() : na
+            rr := na(av) or av == 0 or na(p4R) ? na : p4R / av
+            ph := f_ph2(pq, pmd)
+            int sc = (na(rr) ? 0 : rr < 0.7 ? 1 : rr > 1.5 ? -1 : 0) + (ph == "D" or ph == "X" ? 1 : ph == "A" ? -1 : 0)
+            pr := sc > 0 ? 1 : sc < 0 ? -1 : 0
+    else
+        qH := math.max(nz(qH, high), high)
+        qL := math.min(nz(qL, low), low)
+    [pr, rr, ph, nOk, nAll]
+
+f_mdD() =>
+    [q2, md2, o2, tO, h2, l2, fs2, t2, b2, a25, a50, a75, wr2, n2, ph2, pl2, rs2, sl2] = f_ctx(2)
+    md2
+
+f_ctxS() =>
+    [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl] = f_ctx(3)
+    [nyM, dId, dw] = f_nt(false, time)
+    [qD, iD] = f_qx(2, nyM, dId, dw)
+    [qS, iS] = f_qx(3, nyM, dId, dw)
+    [qU, iU] = f_qx(4, nyM, dId, dw)
+    int mdD = request.security(tk, tfD, f_mdD(), lookahead = barmerge.lookahead_on, calc_bars_count = 1600)
+    [a6, b6, c6, d6, e6] = f_q1(qS, qD, mdD)
+    [a9, b9, c9, d9, e9] = f_q1(qU, qS, md)
+    // Sequence: ทิศ 90 น. หลังเริ่มช่วงเรียงตรงกัน สวนกับ 90 น. ก่อนหน้า
+    bool  al = qD == qS and qS == qU
+    int   nb = math.max(1, int(5400 / timeframe.in_seconds()))
+    var float pre = na
+    var float c0  = na
+    var int   ex  = na
+    var int   nOk  = 0
+    var int   nAll = 0
+    if al and not al[1]
+        pre := close - close[nb]
+        c0  := close
+        ex  := time + 5400000
+    if not na(ex) and time >= ex
+        float post = close - c0
+        if pre != 0 and post != 0
+            nAll += 1
+            nOk  += math.sign(post) != math.sign(pre) ? 1 : 0
+        ex := na
+    [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl, a6, b6, c6, d6, e6, a9, b9, c9, d9, e9, nOk, nAll]
+
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, p6, r6, h6, qk6, n6, p9, r9, h9, qk9, n9, sqOkS, sqAllS] = request.security(tk, tfS, f_ctxS(), lookahead = lkS, calc_bars_count = 2000)
 [uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkU, calc_bars_count = 2000)
 
 // เทรนด์รายวัน: แท่งวันที่ปิดแล้ว เหนือ EMA + EMA ชี้ขึ้น = 1 · ใต้ + ชี้ลง = -1 · นอกนั้น 0 (ออกข้าง)
@@ -2118,54 +2197,8 @@ f_x4(int q, int md, int t, int b) =>
             st := 2
     [dr, e, sl, tp, st]
 
-f_ph2(int q, int md) =>
-    md == 1 ? (q == 0 ? "A" : q == 1 ? "M" : q == 2 ? "D" : "X") : md == 2 ? (q == 0 ? "X" : q == 1 ? "A" : q == 2 ? "M" : "D") : "?"
-
-f_q1(int q, int pq, int pmd) =>
-    var float qH  = na
-    var float qL  = na
-    var array<float> R1 = array.new<float>()   // กรอบ Q1 ย้อนหลัง
-    var array<float> R4 = array.new<float>()   // กรอบ Q4 ย้อนหลัง
-    var float p4R = na
-    var int   pr  = 0
-    var float rr  = na
-    var string ph = "?"
-    var int   nOk = 0
-    var int   nAll = 0
-    bool nq = q != q[1]
-    if nq and not na(qH)
-        float rg = qH - qL
-        if q[1] == 3
-            p4R := rg
-            R4.push(rg)
-            if R4.size() > 20
-                R4.shift()
-        if q[1] == 0
-            if pr != 0 and R1.size() >= 4
-                int act = rg >= R1.median() ? 1 : -1
-                nAll += 1
-                nOk  += act == pr ? 1 : 0
-            R1.push(rg)
-            if R1.size() > 20
-                R1.shift()
-    if nq
-        qH := high
-        qL := low
-        if q == 0
-            float av = R4.size() >= 4 ? R4.median() : na
-            rr := na(av) or av == 0 or na(p4R) ? na : p4R / av
-            ph := f_ph2(pq, pmd)
-            int sc = (na(rr) ? 0 : rr < 0.7 ? 1 : rr > 1.5 ? -1 : 0) + (ph == "D" or ph == "X" ? 1 : ph == "A" ? -1 : 0)
-            pr := sc > 0 ? 1 : sc < 0 ? -1 : 0
-    else
-        qH := math.max(nz(qH, high), high)
-        qL := math.min(nz(qL, low), low)
-    [pr, rr, ph, nOk, nAll]
-
 [xdD, xdE, xdSL, xdTP, xdSt] = f_x4(dq, dMD, dT, dB)
 [xsD, xsE, xsSL, xsTP, xsSt] = f_x4(sq, sMD, sT, sB)
-[p6, r6, h6, qk6, n6] = f_q1(sq, dq, dMD)
-[p9, r9, h9, qk9, n9] = f_q1(uq, sq, sMD)
 
 f_x4t(string nm, int d, float e, float sl, float tp, int st) =>
     float rk = math.abs(sl - e)
@@ -2214,23 +2247,9 @@ if sqNew
 bool sqSs = sqAl and not na(sqSsT) and not na(sqStart) and sqSsT >= sqStart
 bgcolor(sqBg and sqAl ? sqCol : na, title = "QT Sequence")
 
-// สถิติกลับตัว (ประเมิน 90 น. หลังเริ่มช่วง ⚡)
-int   sqNb = math.max(1, int(5400 / math.max(chS, 1)))
-var float sqPre = na
-var float sqC0  = na
-var int   sqE   = na
-var int   sqOk  = 0
-var int   sqAll = 0
-if sqNew and sqV
-    sqPre := close - close[sqNb]
-    sqC0  := close
-    sqE   := time + 5400000
-if not na(sqE) and time >= sqE
-    float post = close - sqC0
-    if sqPre != 0 and post != 0
-        sqAll += 1
-        sqOk  += math.sign(post) != math.sign(sqPre) ? 1 : 0
-    sqE := na
+// สถิติกลับตัว: คิดใน f_ctxS (M5 คงที่ 2000 แท่ง) → ทุก TF ได้ตัวเลขเดียวกัน
+int sqOk  = sqOkS
+int sqAll = sqAllS
 if showDash and barstate.islast and intra
     string sqTx = not sqOn2 ? "ปิด" : not sqV ? "—" : str.tostring(sA1) + "-" + str.tostring(sB1) + "-" + str.tostring(sC1) + (sqAl ? " ⚡" : "") + (sqGrp != "" ? " · " + sqGrp : "") + (sqSs ? " · SSMT ✓" : "") + (sqAll > 0 ? " · กลับตัว " + str.tostring(100.0 * sqOk / sqAll, "0") + "%/" + str.tostring(sqAll) : "")
     td.cell(0, 23, "Sequence", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
