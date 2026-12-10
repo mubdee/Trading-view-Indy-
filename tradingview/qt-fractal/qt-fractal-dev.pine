@@ -93,7 +93,7 @@ sqOn = input.bool(true, "เปิดลำดับ 6 ขั้น (ปิด =
 sqDr = input.bool(true, "วาดโซนเข้า (เฉพาะที่รอย่อ / อยู่ในโซน)", group = G11)
 sqDb = input.float(0.6, "MSS: แท่งปิดทะลุเนื้อ ≥ (x ATR) หรือมี FVG", 0, 3, 0.1, group = G11)
 sqPs = input.bool(true, "PSP ที่จุดกวาด นับแทน SSMT ได้", group = G11)
-sqLq = input.bool(true, "6 ชม. / 90 น. ต้องกวาด Liquidity (Asia · PD · PW H/L)", group = G11)
+sqLq = input.bool(false, "6 ชม. / 90 น. ต้องกวาด Liquidity (Asia · PD · PW H/L)", group = G11)
 sqSb = input.float(0.3, "SL หลังขอบนอก OB/FVG (x ATR M5)", 0, 2, 0.05, group = G11)
 sqOb = input.bool(false, "โซนเข้าต้องซ้อน OB M15+ (ปิด = แสดง ✓OB อย่างเดียว)", group = G11)
 
