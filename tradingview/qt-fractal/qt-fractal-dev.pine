@@ -2,6 +2,7 @@
 // QT FRACTAL PRO V6 — Quarterly Theory (Daye) · 4 ระดับซ้อนกัน: สัปดาห์ → วัน → Session 6 ชม. → 90 นาที (เน้นเทรดจบในวัน)
 // V6 DEV: ลำดับ 6 ขั้น ICT/QT (บริบท → กวาด → SSMT ที่การกวาด → MSS → โซน FVG/OB → ย่อเข้าโซน) ของวัน · 6 ชม. · 90 น. ใต้แถว QT เดิม · ○ ล่วงหน้า (ไม่รอปิด Quarter) แยกจาก ●
 // V6.3: แผน Q4 (X) ของ AMDX ต่อทาง D · คาด Q1 ไซด์/วิ่ง · QT Sequence (วัน-90น.-22.5น. · ⚡ เรียงตรงกัน · 444→111 · SSMT)
+// V6.5.1: กฎ ③ นับหลังเข้าโซนแล้วเท่านั้น · ช่วง M กลับไปใช้แบบเดิม (กวาดลึกกว่า = นับ MSS ใหม่)
 // V6.5: กฎ ① ปิดเลยจุดกวาด = ยกเลิก · ③ ปิดกลับผิดฝั่ง TO = ยกเลิก · SL หลังขอบนอก OB/FVG (+0.3 ATR) · ● ใช้ SL ของลำดับ
 // V6.4: ต่อ PSP (แทน SSMT) · Liquidity (6 ชม./90 น.) · OB M15+ เข้าลำดับ 6 ขั้น · แก้ข้อมูลอนาคตรั่วย้อนหลัง (QT วัน/สัปดาห์ใช้ค่าแท่งปิดแล้วบนแท่งย้อนหลัง)
 // V6.3.2: Sequence ⚡ ล่วงหน้า (แถบเหลืองอนาคต + แถว Dashboard บอกช่วงถัดไป)
@@ -21,7 +22,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.5 • Quarterly Theory", "QT FRACTAL V6.5", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.5.1 • Quarterly Theory", "QT FRACTAL V6.5.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -1381,8 +1382,6 @@ f_seq(int q0, int c0, int n, float xh, float xl, float at) =>
             zT := na
             zB := na
             fv := false
-        else if (st == 5 or st == 6) and (d > 0 ? k1 < ex : k1 > ex)
-            st := 8   // V6.5 กฎ ①: ปิดเลยจุดกวาดหลัง MSS = ยกเลิก
         else if (st == 5 or st == 6) and (d > 0 ? l1 < ex : h1 > ex)
             st := 2   // กวาดลึกกว่าเดิมในช่วง M → นับ MSS ใหม่
             zT := na
@@ -1594,11 +1593,16 @@ f_inv3(Sq o, float tv) =>
     var float k  = na
     var bool  up = false
     var bool  bd = false
+    var bool  en = false
     if o.ex != k
         k  := o.ex
         up := false
         bd := false
-    if o.d != 0 and (o.st == 5 or o.st == 6) and not na(tv)
+        en := false
+    // นับหลังราคาเข้าโซนแล้วเท่านั้น (ขา MSS เลย TO แล้วย่อเข้าโซนใต้ TO = ปกติ ไม่ยกเลิก)
+    if o.d != 0 and o.st == 6
+        en := true
+    if en and o.d != 0 and (o.st == 5 or o.st == 6) and not na(tv)
         if o.d > 0 ? close > tv : close < tv
             up := true
         else if up
