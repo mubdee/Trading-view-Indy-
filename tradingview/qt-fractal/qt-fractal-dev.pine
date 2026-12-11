@@ -1303,18 +1303,15 @@ if barstate.islast
     lvY.clear()
     lvB.clear()
     lvN.clear()
-    f_lv(lD, bD, showTO and intra and dq >= 1, dO2, "TDO", cTO, tD1)
-    f_lv(lX, bX, showTO and intra and dMD == 2 and dq >= 2 and not xTOq2, dTO, "TO XAMD", color.new(cTO, 20), tD2)
-    f_lv(lSL, bSL, showSL and intra and dAct, dSL, "SL วัน", color.new(tc, 30), tTO)
-    f_lv(l50, b50, showTg and intra and dAct, d50, "T50 วัน", tc, tTO)
-    f_lv(l25, b25, showTg and intra and dAct, dT25, "T25", color.new(tc, 40), tTO)
-    f_lv(l75, b75, showTg and intra and dAct, dT75, "T75", color.new(tc, 40), tTO)
-    f_lv(lAH, bAH, showQ1 and intra and dMD > 0, dH, (dMD == 2 ? "Q2" : "Q1") + " H", cQ1, dMD == 2 ? tD1 : tD0)
-    f_lv(lAL, bAL, showQ1 and intra and dMD > 0, dL, (dMD == 2 ? "Q2" : "Q1") + " L", cQ1, dMD == 2 ? tD1 : tD0)
-    f_lv(lW, bW, showTO and wq >= 1, wO2, "TWO", cTO, tW1)
-    f_lv(lS, bS, showTO and chS <= 900 and sq >= 1, sO2, "TSO", color.new(cTO, 30), tS1)
-    f_lv(lU, bU, showTO and chS <= 300 and uq >= 1, uO2, "TO µ", color.new(cTO, 50), tU1)
-    f_lv(lS5, bS5, showTgS and chS <= 900 and sB != 0 and sRS == 0, s50, "T50 S", color.new(sc, 50), tS1)
+    aL0 = array.from(lD, lX, lSL, l50, l25, l75, lAH, lAL, lW, lS, lU, lS5)
+    aB0 = array.from(bD, bX, bSL, b50, b25, b75, bAH, bAL, bW, bS, bU, bS5)
+    aO0 = array.from(showTO and intra and dq >= 1, showTO and intra and dMD == 2 and dq >= 2 and not xTOq2, showSL and intra and dAct, showTg and intra and dAct, showTg and intra and dAct, showTg and intra and dAct, showQ1 and intra and dMD > 0, showQ1 and intra and dMD > 0, showTO and wq >= 1, showTO and chS <= 900 and sq >= 1, showTO and chS <= 300 and uq >= 1, showTgS and chS <= 900 and sB != 0 and sRS == 0)
+    aY0 = array.from(dO2, dTO, dSL, d50, dT25, dT75, dH, dL, wO2, sO2, uO2, s50)
+    aT0 = array.from("TDO", "TO XAMD", "SL วัน", "T50 วัน", "T25", "T75", (dMD == 2 ? "Q2" : "Q1") + " H", (dMD == 2 ? "Q2" : "Q1") + " L", "TWO", "TSO", "TO µ", "T50 S")
+    aC0 = array.from(cTO, color.new(cTO, 20), color.new(tc, 30), tc, color.new(tc, 40), color.new(tc, 40), cQ1, cQ1, cTO, color.new(cTO, 30), color.new(cTO, 50), color.new(sc, 50))
+    aX0 = array.from(tD1, tD2, tTO, tTO, tTO, tTO, dMD == 2 ? tD1 : tD0, dMD == 2 ? tD1 : tD0, tW1, tS1, tU1, tS1)
+    for i = 0 to 11   // V6.11: วนลูปเรียก f_lv ครั้งเดียว (ลด token)
+        f_lv(aL0.get(i), aB0.get(i), aO0.get(i), aY0.get(i), aT0.get(i), aC0.get(i), aX0.get(i))
 
 // ═══════════════════════════ CRT (Candle Range Theory) ═══════════════════════════
 // แท่ง 1 = ช่วง (H/L) · แท่ง 2 กวาด Low แท่ง 1 แล้วปิดกลับเข้าช่วง = CRT ▲ (เป้า High แท่ง 1)
@@ -1849,12 +1846,15 @@ if barstate.islast and intra
     color cPD = color.new(chart.fg_color, 35)
     color cAD = color.new(#7e57c2, 20)
     float fr  = lvFar > 0 and not na(adr) ? adr * lvFar : na
-    f_lv(lPDH, bPDH, pdOn and pdLn and not (pdHd and sPDH) and (na(fr) or math.abs(close - dPH) <= fr), dPH, "PDH" + (sPDH ? " ✓" : ""), cPD, dSt)
-    f_lv(lPDL, bPDL, pdOn and pdLn and not (pdHd and sPDL) and (na(fr) or math.abs(close - dPL) <= fr), dPL, "PDL" + (sPDL ? " ✓" : ""), cPD, dSt)
-    f_lv(lPWH, bPWH, pdOn and pwLn and not (pdHd and sPWH) and (na(fr) or math.abs(close - wPH) <= fr), wPH, "PWH" + (sPWH ? " ✓" : ""), cPD, dSt)
-    f_lv(lPWL, bPWL, pdOn and pwLn and not (pdHd and sPWL) and (na(fr) or math.abs(close - wPL) <= fr), wPL, "PWL" + (sPWL ? " ✓" : ""), cPD, dSt)
-    f_lv(lAdT, bAdT, adOn and adLn and (na(fr) or math.abs(close - adTop) <= fr), adTop, "ADR↑" + (sAdT ? " ✓" : ""), cAD, dSt)
-    f_lv(lAdB, bAdB, adOn and adLn and (na(fr) or math.abs(close - adBot) <= fr), adBot, "ADR↓" + (sAdB ? " ✓" : ""), cAD, dSt)
+    aL1 = array.from(lPDH, lPDL, lPWH, lPWL, lAdT, lAdB)
+    aB1 = array.from(bPDH, bPDL, bPWH, bPWL, bAdT, bAdB)
+    aO1 = array.from(pdOn and pdLn and not (pdHd and sPDH) and (na(fr) or math.abs(close - dPH) <= fr), pdOn and pdLn and not (pdHd and sPDL) and (na(fr) or math.abs(close - dPL) <= fr), pdOn and pwLn and not (pdHd and sPWH) and (na(fr) or math.abs(close - wPH) <= fr), pdOn and pwLn and not (pdHd and sPWL) and (na(fr) or math.abs(close - wPL) <= fr), adOn and adLn and (na(fr) or math.abs(close - adTop) <= fr), adOn and adLn and (na(fr) or math.abs(close - adBot) <= fr))
+    aY1 = array.from(dPH, dPL, wPH, wPL, adTop, adBot)
+    aT1 = array.from("PDH" + (sPDH ? " ✓" : ""), "PDL" + (sPDL ? " ✓" : ""), "PWH" + (sPWH ? " ✓" : ""), "PWL" + (sPWL ? " ✓" : ""), "ADR↑" + (sAdT ? " ✓" : ""), "ADR↓" + (sAdB ? " ✓" : ""))
+    aC1 = array.from(cPD, cPD, cPD, cPD, cAD, cAD)
+    aX1 = array.from(dSt, dSt, dSt, dSt, dSt, dSt)
+    for i = 0 to 5   // V6.11: วนลูปเรียก f_lv ครั้งเดียว (ลด token)
+        f_lv(aL1.get(i), aB1.get(i), aO1.get(i), aY1.get(i), aT1.get(i), aC1.get(i), aX1.get(i))
     bool aOk = asOn and asBx and chS <= 3600 and not na(asX) and not (asHd and asSH and asSL)
     bAs.set_lefttop(aOk ? asX : na, asH)
     bAs.set_rightbottom(aOk ? bar_index + 8 : na, asL)
@@ -1915,18 +1915,19 @@ f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs,
     bool pfW = dpWn and L >= 2 and t != 0 and rs == 0 and q > 0 and (dpK == 9 or (dpK == 6 and L == 2 and q == 2) or (L == 2 and (dpK == 3 or dpK == 5) and dpDr != 0 and dpDr != (b > 0 ? 1 : -1)))
     if pfW
         v += " ⚠P"
-    // V6.10: QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)
-    if L == 1
-        v := q == 0 ? "Q1 สะสม · รอโครงสร้าง" : pend ? "กวาด " + (fs < 0 ? "High " : "Low ") + rg + " · รอปิด Q" + str.tostring(q + 1) : t == 0 ? (md == 1 and q == 1 ? "รอกวาด Q1 H/L" : "ยังไม่มีโครงสร้าง") : (b > 0 ? "▲ ขาขึ้น" : "▼ ขาลง") + (rs == -1 ? " ✗ เสียแล้ว" : "") + " · " + (close >= tO ? "เหนือ" : "ใต้") + " TWO " + f_m(tO)
-        v += isFri ? " · ศุกร์ ปิดในวัน" : cfW != 0 and q < 3 ? " · ถือข้ามวัน " + (cfW > 0 ? "▲" : "▼") + " ได้" : " · ปิดในวัน"
     string ev = t == 0 ? "" : (t == 1 ? "Judas: กวาด " + (fs > 0 ? "Low " : "High ") + rg + " แล้วปิดกลับ" : "Breakout: ปิดนอกกรอบ " + rg) + "\n"
     string key = "QT " + nm + " · Q" + str.tostring(q + 1) + " " + f_qn(L, q, md) + (md > 0 and q >= 1 ? " · " + mdn : "")
     string tip = (md > 0 ? "โมเดล " + mdn + (md == 2 ? " (Q2 ไม่กวาด Q1 → M = Q3 · TO = Open " + (xTOq2 ? "Q2" : "Q3") + ")" : " (M = Q2 · TO = Open Q2)") + "\n" : "") + ev + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tO) + "\nSL " + f_m(sl) + " · TP " + f_m(tg) + "\nเป้า T25 " + f_m(f_tg(b, tO, e25)) + " · T75 " + f_m(f_tg(b, tO, e75)) + "\nรอบก่อน H " + f_m(pH) + " / L " + f_m(pL) + (dbl ? "\n⚠ ช่วง M กวาดทั้งสองฝั่ง: ทิศนับจากฝั่งที่กวาดล่าสุด เชื่อถือได้น้อยลง" : "") + (wdQ ? "\n⚠ Q1 กว้างผิดปกติ: อาจไม่ใช่ Accumulation" : "") + (wkJ ? "\n⚠ Judas อ่อน: ปิดกลับเข้ากรอบตื้น" : "") + (t == 0 ? "" : "\nสถิติเข้าที่ TO: ถึง TP ก่อน " + f_p(nEn > 0 ? 100.0 * nT / nEn : na) + " · ชน SL ก่อน " + f_p(nEn > 0 ? 100.0 * nS / nEn : na) + " (" + str.tostring(nEn) + " ไม้ · ที่เหลือจบรอบก่อน)" + (na(rr0) ? "" : "\nRR ที่ TO " + str.tostring(rr0, "0.0") + " (คุ้มทุนต้องชนะ > " + f_p(100 / (1 + rr0)) + ")") + "\nปิดรอบถูกฝั่ง TO " + f_p(wr) + " (" + str.tostring(nC) + " รอบ)")
-    if L == 1
-        tip := "QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)\n" + (md > 0 ? "โมเดล " + mdn + "\n" : "") + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTWO " + f_m(tO) + "\nPWH " + f_m(wPH) + (wkH > wPH ? " ✓" : "") + " · PWL " + f_m(wPL) + (wkL < wPL ? " ✓" : "") + "\nถือข้ามวันได้เมื่อ: ทิศ W ยืนยันแล้ว · ยังไม่ถึงพฤหัส · ไม่ใช่วันศุกร์"
     if pfW
         tip += "\n⚠P = ขัดกับ Daily Profile (" + (dpK == 9 ? "Search & Destroy" : dpK == 6 ? "London Ext → NY AM พักตัว" : "Profile ชี้ทิศตรงข้าม") + ")"
-    f_k(r, key, v, q == 0 or t == 0 or (L == 1 ? rs == -1 : rs != 0) ? color.gray : f_dc(b), tip)
+    f_k(r, key, v, q == 0 or t == 0 or rs != 0 ? color.gray : f_dc(b), tip)
+// V6.11: แถว QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP) · ฟังก์ชันแยก (ไม่ใช้ f_qr)
+f_wkr() =>
+    string rg = wMD == 2 ? "Q2" : "Q1"
+    string v = wq == 0 ? "Q1 สะสม · รอโครงสร้าง" : wFS != 0 and wT == 0 ? "กวาด " + (wFS < 0 ? "High " : "Low ") + rg + " · รอปิด Q" + str.tostring(wq + 1) : wT == 0 ? (wMD == 1 and wq == 1 ? "รอกวาด Q1 H/L" : "ยังไม่มีโครงสร้าง") : (wB > 0 ? "▲ ขาขึ้น" : "▼ ขาลง") + (wRS == -1 ? " ✗ เสียแล้ว" : "") + " · " + (close >= wTO ? "เหนือ" : "ใต้") + " TWO " + f_m(wTO)
+    v += isFri ? " · ศุกร์ ปิดในวัน" : cfW != 0 and wq < 3 ? " · ถือข้ามวัน " + (cfW > 0 ? "▲" : "▼") + " ได้" : " · ปิดในวัน"
+    string tip = "QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)\n" + rg + " H " + f_m(wH) + " · L " + f_m(wL) + "\nTWO " + f_m(wTO) + "\nPWH " + f_m(wPH) + (wkH > wPH ? " ✓" : "") + " · PWL " + f_m(wPL) + (wkL < wPL ? " ✓" : "") + "\nถือข้ามวันได้เมื่อ: ทิศ W ยืนยันแล้ว · ยังไม่ถึงพฤหัส · ไม่ใช่วันศุกร์"
+    f_k(4, "QT สัปดาห์ · Q" + str.tostring(wq + 1) + " " + f_qn(1, wq, wMD) + (wMD > 0 and wq >= 1 ? " · " + (wMD == 2 ? "XAMD" : "AMDX") : ""), v, wq == 0 or wT == 0 or wRS == -1 ? color.gray : f_dc(wB), tip)
 
 // ── แผนวันนี้: ใช้ setup QT วัน · ถ้าไม่มี/จบแล้ว → setup 6 ชม. (คำนวณทุกแท่ง เพื่อใช้กับ Alert)
 bool  plDk = dT != 0 and dRS == 0
@@ -2010,7 +2011,7 @@ if showDash and barstate.islast
     f_k(1, "Storyline", f_styT() + (trOn ? " · เทรนด์D " + f_ar(trD) : ""), f_dc(sty), (trOn ? "เทรนด์D = แท่งวันที่ปิดแล้วเทียบ EMA " + str.tostring(trLen) + " (— = ออกข้าง)\n" : "") + "H4 CRT " + f_ar(c4d) + (c4s == 1 ? " ถึงเป้า (ไม่นับ)" : c4s == -1 ? " ล้ม" : "") + " · H1 CRT " + f_ar(c3d) + (c3s == 1 ? " ถึงเป้า (ไม่นับ)" : c3s == -1 ? " ล้ม" : "") + "\nนับเฉพาะ CRT ที่ยังไม่จบ · CRT ล้ม = Storyline กลับฝั่ง")
     f_k(2, "CRT ค้าง", f_crA(), f_dc(crD), f_crI())
     f_k(3, "SSMT · " + syminfo.ticker(ssSym), ssOn ? f_ssTxt() : "ปิด", f_dc(ssD), "SSMT เทียบ " + ssSym + " · 3 ชั้น (Quarter วัน · 6 ชม. · 90 น.)\n… = กำลังเกิด (ตัวหนึ่งทำ HH/LL อีกตัวยังไม่ทำ · อีกตัวทะลุตาม = ยกเลิก)\n✓ = ปิด Quarter แล้วยังไม่ถูกยกเลิก\nขัดกัน = เกิดทั้ง ▲ และ ▼ ใน Quarter เดียว (ไม่นับทิศ)\nคำนวณจาก M5 → ทุก TF กราฟได้ค่าเดียวกัน (เส้นวาดเฉพาะ TF ที่เล็กพอ)\nเส้น: ไส้ Q ก่อน → ไส้ Q นี้ · เฉพาะ Q ปัจจุบัน + Q ก่อน · ทึบ = ช่วง Manipulation · จาง = ช่วงอื่น · เส้นทับรวมป้าย (SSMT D·6h)")
-    f_qr(4, "สัปดาห์", 1, wq, wMD, wTO, wH, wL, wFS, wT, wB, w50, wSL, w25, w75, wWR, wN, wPH, wPL, wRS)
+    f_wkr()
     f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
     if sqOn
         string sqTp = "ลำดับ 6 ขั้น (แท่ง M5 ปิดแล้ว)\n1 บริบทไม่สวน · 2 กวาดกรอบ · 3 SSMT ที่การกวาด · 4 MSS · 5 ได้โซน FVG/OB · 6 ย่อเข้าโซน\nนอกเฟสชั้นใหญ่ = ชั้นใหญ่ไม่ได้อยู่ช่วง M / ต้น D (ไม่ขึ้น ●)\nบริบท = ทิศชั้นใหญ่ที่ยืนยันแล้ว หรือฝั่งที่กวาดแล้วถ้ายังไม่ยืนยัน"
