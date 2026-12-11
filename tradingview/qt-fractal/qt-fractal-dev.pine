@@ -2648,11 +2648,6 @@ if dashCm and showDash and barstate.islast
 // ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
 plot(dpK, "dbg_k", display = display.data_window)
 plot(dpDr, "dbg_d", display = display.data_window)
-plot(asH, "dbg_aH", display = display.data_window)
-plot(asL, "dbg_aL", display = display.data_window)
-plot(lnH, "dbg_lH", display = display.data_window)
-plot(lnL, "dbg_lL", display = display.data_window)
 plot(adr, "dbg_adr", display = display.data_window)
 plot(dpAxE, "dbg_ax", display = display.data_window)
 plot(dpLxE, "dbg_lx", display = display.data_window)
-plot(gM, "dbg_gM", display = display.data_window)
