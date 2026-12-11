@@ -28,12 +28,14 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.17 • Quarterly Theory", "QT FRACTAL V6.17", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.16 • Quarterly Theory", "QT FRACTAL V6.16", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
+tfW = input.timeframe("60", "สัปดาห์ (Q = จ. อ. พ. พฤ.)", group = G1)
 tfD = input.timeframe("60", "วัน (Q = 6 ชม.)", group = G1)
 tfS = input.timeframe("5",  "Session 6 ชม. (Q = 90 นาที)", group = G1)
+tfU = input.timeframe("5",  "90 นาที (Q = 22.5 นาที) · M1 = ตรงเวลากว่าแต่หนักกว่า", group = G1)
 
 G2 = "② CRT (Candle Range Theory)"
 crtIn = input.bool(true, "แท่ง 2 ต้องไม่กวาดทั้งสองฝั่ง (CRT แท้)", group = G2)
@@ -431,12 +433,32 @@ f_ctx2(int L) =>
 
 string tk = syminfo.tickerid
 // TF กราฟเล็กกว่า = lookahead_on (ได้แท่ง TF ใหญ่ปัจจุบันทันทีที่โหลด ไม่ต้องรอ tick) · TF กราฟใหญ่กว่า = off (ได้แท่งย่อยล่าสุด)
+lkW = not rtOn or chS < timeframe.in_seconds(tfW) ? barmerge.lookahead_on : barmerge.lookahead_off
 lkD = not rtOn or chS < timeframe.in_seconds(tfD) ? barmerge.lookahead_on : barmerge.lookahead_off
+// V6.15.1: M5 ใช้ lookahead_off ทุก TF (M1 ย้อนหลังไม่เห็นค่าก่อนแท่ง M5 ปิด · เรียลไทม์ยังอัปเดตทันที)
+lkS = barmerge.lookahead_off
+lkU = barmerge.lookahead_off
+lk5 = barmerge.lookahead_off
 lk30 = chS < 1800 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk60 = chS < 3600 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk240 = chS < 14400 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk1D = chS < 86400 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk1W = chS < 604800 ? barmerge.lookahead_on : barmerge.lookahead_off
+[wq_a, wMD_a, wO2_a, wTO_a, wH_a, wL_a, wFS_a, wT_a, wB_a, w25_a, w50_a, w75_a, wWR_a, wN_a, wPH_a, wPL_a, wRS_a, wSL_a, wq_c, wMD_c, wO2_c, wTO_c, wH_c, wL_c, wFS_c, wT_c, wB_c, w25_c, w50_c, w75_c, wWR_c, wN_c, wPH_c, wPL_c, wRS_c, wSL_c] = request.security(tk, tfW, f_ctx2(1), lookahead = lkW, calc_bars_count = 2000)
+bool Wcf = not rtOn or (chS < timeframe.in_seconds(tfW) and barstate.ishistory and not barstate.islast)
+wq = Wcf ? wq_c : wq_a
+wMD = Wcf ? wMD_c : wMD_a
+wO2 = Wcf ? wO2_c : wO2_a
+wTO = Wcf ? wTO_c : wTO_a
+wH = Wcf ? wH_c : wH_a
+wL = Wcf ? wL_c : wL_a
+wFS = Wcf ? wFS_c : wFS_a
+wT = Wcf ? wT_c : wT_a
+wB = Wcf ? wB_c : wB_a
+wPH = Wcf ? wPH_c : wPH_a
+wPL = Wcf ? wPL_c : wPL_a
+wRS = Wcf ? wRS_c : wRS_a
+wSL = Wcf ? wSL_c : wSL_a
 f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
     float aR = aH - aL
     int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
@@ -554,12 +576,7 @@ f_ctxD() =>
     [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl] = f_level(2)
     [sP, sQ, sW, ax, lx, wB] = f_dpS(t, b, rs)
     [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl, q[1], md[1], o2[1], tOp[1], h[1], l[1], fs[1], t[1], b[1], e25[1], tp[1], e75[1], wr[1], n[1], pH[1], pL[1], rs[1], sl[1], sP, sQ, sW, ax, lx, wB]
-// V6.17: สัปดาห์ + วัน ดึง H1 ครั้งเดียว (เดิม 2 ชุด)
-f_ctxWD() =>
-    [w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15, w16, w17, w18, w19, w20, w21, w22, w23, w24, w25, w26, w27, w28, w29, w30, w31, w32, w33, w34, w35] = f_ctx2(1)
-    [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x29, x30, x31, x32, x33, x34, x35, x36, x37, x38, x39, x40, x41] = f_ctxD()
-    [w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15, w16, w17, w18, w19, w20, w21, w22, w23, w24, w25, w26, w27, w28, w29, w30, w31, w32, w33, w34, w35, x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x29, x30, x31, x32, x33, x34, x35, x36, x37, x38, x39, x40, x41]
-[wq_a, wMD_a, wO2_a, wTO_a, wH_a, wL_a, wFS_a, wT_a, wB_a, w25_a, w50_a, w75_a, wWR_a, wN_a, wPH_a, wPL_a, wRS_a, wSL_a, wq_c, wMD_c, wO2_c, wTO_c, wH_c, wL_c, wFS_c, wT_c, wB_c, w25_c, w50_c, w75_c, wWR_c, wN_c, wPH_c, wPL_c, wRS_c, wSL_c, dq_a, dMD_a, dO2_a, dTO_a, dH_a, dL_a, dFS_a, dT_a, dB_a, d25_a, d50_a, d75_a, dWR_a, dN_a, dPH_a, dPL_a, dRS_a, dSL_a, dq_c, dMD_c, dO2_c, dTO_c, dH_c, dL_c, dFS_c, dT_c, dB_c, d25_c, d50_c, d75_c, dWR_c, dN_c, dPH_c, dPL_c, dRS_c, dSL_c, dpStx, dpPlx, dpWkx, dpAxU, dpLxU, dpWkB] = request.security(tk, tfD, f_ctxWD(), lookahead = lkD, calc_bars_count = 1600)
+[dq_a, dMD_a, dO2_a, dTO_a, dH_a, dL_a, dFS_a, dT_a, dB_a, d25_a, d50_a, d75_a, dWR_a, dN_a, dPH_a, dPL_a, dRS_a, dSL_a, dq_c, dMD_c, dO2_c, dTO_c, dH_c, dL_c, dFS_c, dT_c, dB_c, d25_c, d50_c, d75_c, dWR_c, dN_c, dPH_c, dPL_c, dRS_c, dSL_c, dpStx, dpPlx, dpWkx, dpAxU, dpLxU, dpWkB] = request.security(tk, tfD, f_ctxD(), lookahead = lkD, calc_bars_count = 1600)
 bool Dcf = not rtOn or (chS < timeframe.in_seconds(tfD) and barstate.ishistory and not barstate.islast)
 dq = Dcf ? dq_c : dq_a
 dMD = Dcf ? dMD_c : dMD_a
@@ -579,20 +596,6 @@ dPH = Dcf ? dPH_c : dPH_a
 dPL = Dcf ? dPL_c : dPL_a
 dRS = Dcf ? dRS_c : dRS_a
 dSL = Dcf ? dSL_c : dSL_a
-bool Wcf = Dcf
-wq = Wcf ? wq_c : wq_a
-wMD = Wcf ? wMD_c : wMD_a
-wO2 = Wcf ? wO2_c : wO2_a
-wTO = Wcf ? wTO_c : wTO_a
-wH = Wcf ? wH_c : wH_a
-wL = Wcf ? wL_c : wL_a
-wFS = Wcf ? wFS_c : wFS_a
-wT = Wcf ? wT_c : wT_a
-wB = Wcf ? wB_c : wB_a
-wPH = Wcf ? wPH_c : wPH_a
-wPL = Wcf ? wPL_c : wPL_a
-wRS = Wcf ? wRS_c : wRS_a
-wSL = Wcf ? wSL_c : wSL_a
 // V6.15: Q3 Judas + limit ในไส้ (M5 คงที่ทุก TF) · เวลาไทย (ฤดูหนาว)
 //   Asia Q3 09:00–10:30 · London Q3 15:00–16:30 · NY AM Q3 21:00–22:30 (333 ⚡ · เกรด B) กวาด High/Low ของ Q2
 //   NY PM Q2 01:30–03:00 กวาด Q1 (เกรด B) · กวาดฝั่งเดียวแล้วปิดกลับเข้ากรอบ
@@ -684,6 +687,8 @@ f_ctxS() =>
         ex := na
     [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl, jD, jS, jE, jSL, jT1, jT2, jX, jA, nOk, nAll]
 
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, qjD, qjS, qjE, qjSL, qjT1, qjT2, qjX, qjA, sqOkS, sqAllS] = request.security(tk, tfS, f_ctxS(), lookahead = lkS, calc_bars_count = 2000)
+[uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkU, calc_bars_count = 2000)
 
 // เทรนด์รายวัน: แท่งวันที่ปิดแล้ว เหนือ EMA + EMA ชี้ขึ้น = 1 · ใต้ + ชี้ลง = -1 · นอกนั้น 0 (ออกข้าง)
 f_tr() =>
@@ -1056,13 +1061,10 @@ f_ssqA() =>
 // V6.11: SSMT + ลำดับ 6 ขั้น ดึง M5 + คู่เทียบครั้งเดียว (เดิม 2 ชุด)
 var Ss ss0 = Ss.new()
 var Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
-// V6.17: M5 ดึงครั้งเดียว = Session 6 ชม. + 90 นาที + Q3 Judas + SSMT/ลำดับ 6 ขั้น/DXY (เดิม 3 ชุด)
-f_m5() =>
-    [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27] = f_ctxS()
-    [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17] = f_ctx(4)
-    [c0, c1, c2, c3, c4, c5, c6, c7] = f_ssqA()
-    [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, c0, c1, c2, c3, c4, c5, c6, c7]
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, qjD, qjS, qjE, qjSL, qjT1, qjT2, qjX, qjA, sqOkS, sqAllS, uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL, ssA_, ssB_, ssC_, sqD_, sq6_, sq9_, dxA_, dxB_] = request.security(tk, tfS, f_m5(), lookahead = barmerge.lookahead_off, calc_bars_count = 2000)
+[ssA_, ssB_, ssC_, sqD_, sq6_, sq9_, dxA_, dxB_] = if ssOn or sqOn or dxOn
+    request.security(tk, "5", f_ssqA(), lookahead = lk5, calc_bars_count = 1100)
+else
+    [ss0, ss0, ss0, sq0, sq0, sq0, ss0, ss0]
 Ss sA = not ssOn or na(ssA_) ? ss0 : ssA_
 Ss sS6 = not ssOn or na(ssB_) or not ss6 ? ss0 : ssB_
 Ss sS9 = not ssOn or na(ssC_) or not ss9 ? ss0 : ssC_
@@ -2605,5 +2607,5 @@ plot(dpK * 100 + sq * 10 + dq, "dbg_k", display = display.data_window)
 plot(nz(wq) * 100 + nz(wB) * 10 + nz(wRS), "dbg_w", display = display.data_window)
 plot(nz(wSL) + nz(dSL) + nz(uSL) + nz(sSL), "dbg_sl", display = display.data_window)
 plot(nz(dB) * 10 + nz(dRS) + nz(uq) * 1000 + nz(uB) * 100, "dbg_du", display = display.data_window)
-plot(sA.lv * 100 + sS6.lv * 10 + sS9.lv + nz(sqD_.st) * 1000 + nz(sq6_.st) * 10000, "dbg_ss", display = display.data_window)
-plot(nz(sqD_.lv) + nz(sq9_.zT) + nz(dxA_.lv) * 7, "dbg_sq", display = display.data_window)
+plot(sA.lv * 100 + sS6.lv * 10 + sS9.lv + (na(sqD_) ? 0 : nz(sqD_.st)) * 1000 + (na(sq6_) ? 0 : nz(sq6_.st)) * 10000, "dbg_ss", display = display.data_window)
+plot((na(sqD_) ? 0 : nz(sqD_.lv)) + (na(sq9_) ? 0 : nz(sq9_.zT)) + (na(dxA_) ? 0 : dxA_.lv) * 7, "dbg_sq", display = display.data_window)
