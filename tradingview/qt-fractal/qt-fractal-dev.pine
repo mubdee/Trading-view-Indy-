@@ -598,21 +598,21 @@ dPH = Dcf ? dPH_c : dPH_a
 dPL = Dcf ? dPL_c : dPL_a
 dRS = Dcf ? dRS_c : dRS_a
 dSL = Dcf ? dSL_c : dSL_a
-// V6.13: Q2 Judas (M5 คงที่ทุก TF) · รอบ 90 น. Q2 ของทุก session กวาด High/Low ของ Q1 ฝั่งเดียว (ไม่เกินครึ่งกรอบ Q1)
-//   แล้วแท่ง M5 ปิดกลับเข้ากรอบ Q1 → เข้าที่ราคาปิด · BUY ต้องอยู่ใต้ True Open ของ session และของวัน (SELL อยู่เหนือ)
-//   SL เลยจุดกวาด 0.1 ATR (ขั้นต่ำ 0.3 ATR) · TP1 อีกฝั่งของ Q1 · TP2 = TP1 + ระยะ (เข้า→TP1) · 1 ไม้ต่อ session
-//   สแกนทอง 141 วัน: Judas + ฝั่งถูกของ TO + กวาดตื้น ถึง TP1 ก่อน SL ~69% · ⚡ = Q2 วัน + Q2 90 น. + Q2 22.5 น. ซ้อนกัน
-//   st: 3 เข้าแล้ว · 4 ถึง TP1 · 5 ถึง TP2 · -1 ชน SL · -3 หมดรอบ session
+// V6.13: Q2 Judas (M5 คงที่ทุก TF) · รอบ 90 น. Q2 ของ session กวาด High/Low ของ Q1 ฝั่งเดียว (ไม่เกินครึ่งกรอบ Q1)
+//   และปิด Q2 กลับเข้ากรอบ · จุดกวาดอยู่ฝั่งถูกของ True Open session + วัน (BUY ใต้ / SELL เหนือ)
+//   → พอ Q2 ปิด ตั้ง limit ที่ขอบ Q1 ที่ถูกกวาด (BUY = Low Q1) · SL = จุดกวาดสุดของ Q2 · TP1 อีกฝั่งของ Q1 · TP2 = TP1 + ระยะเดียวกัน
+//   ใช้ได้ใน Q3–Q4 ของ session · ⚡ = London (Q2 วัน + Q2 90 น. ซ้อนกัน)
+//   st: 2 ตั้งรอ · 3 เข้าแล้ว · 4 ถึง TP1 · 5 ถึง TP2 · -1 ชน SL · -2 ไม่ย่อมาเข้า / หมดรอบก่อนเข้า · -3 หมดรอบ (ปิดตามราคา)
 f_q2j() =>
     [nyM, dId, dw] = f_nt(false, time)
     int ss = int(nyM / 360)
     int qi = int((nyM % 360) / 90)
     var float hA = na
     var float lA = na
+    var float hB = na
+    var float lB = na
     var float sO = na
     var float dO = na
-    var float xH = na
-    var float xL = na
     var int   d  = 0
     var int   st = 0
     var int   sx = 0
@@ -621,38 +621,41 @@ f_q2j() =>
     var float sl = na
     var float t1 = na
     var float t2 = na
-    float at = ta.atr(14)
     if ss != ss[1]
-        if st == 3
-            st := -3
+        st := st == 3 ? -3 : st == 2 ? -2 : st
         hA := na
         lA := na
+        hB := na
+        lB := na
         sO := na
-        xH := na
-        xL := na
         if ss == 1
             dO := open
     if qi == 0
         hA := na(hA) ? high : math.max(hA, high)
         lA := na(lA) ? low : math.min(lA, low)
-    if qi == 1 and na(sO)
-        sO := open
-        st := 0
-        d  := 0
-    if qi == 1 and not na(hA) and st == 0
-        xH := high > hA ? math.max(nz(xH, high), high) : xH
-        xL := low < lA ? math.min(nz(xL, low), low) : xL
+    else if qi == 1
+        sO := na(sO) ? open : sO
+        hB := na(hB) ? high : math.max(hB, high)
+        lB := na(lB) ? low : math.min(lB, low)
+    if qi == 2 and qi[1] == 1 and not na(hA) and not na(hB)
         float rg = hA - lA
-        int dd = not na(xL) and na(xH) and close > lA and lA - xL <= 0.5 * rg and close < sO and (ss == 0 or close < dO) ? 1 : not na(xH) and na(xL) and close < hA and xH - hA <= 0.5 * rg and close > sO and (ss == 0 or close > dO) ? -1 : 0
-        if dd != 0
-            d  := dd
-            st := 3
+        float c2 = close[1]
+        bool up = lB < lA and hB <= hA and c2 > lA and lA - lB <= 0.5 * rg and lB < sO and (ss == 0 or lB < dO)
+        bool dn = hB > hA and lB >= lA and c2 < hA and hB - hA <= 0.5 * rg and hB > sO and (ss == 0 or hB > dO)
+        if up or dn
+            d  := up ? 1 : -1
+            st := 2
             sx := ss
-            al := ss == 1 and int((nyM % 90) / 22.5) == 1
-            e  := close
-            sl := dd > 0 ? math.min(xL - 0.1 * at, e - 0.3 * at) : math.max(xH + 0.1 * at, e + 0.3 * at)
-            t1 := dd > 0 ? hA : lA
+            al := ss == 1
+            e  := up ? lA : hA
+            sl := up ? lB : hB
+            t1 := up ? hA : lA
             t2 := t1 + (t1 - e)
+    if st == 2
+        if d > 0 ? low <= e : high >= e
+            st := (d > 0 ? low <= sl : high >= sl) ? -1 : 3
+        else if d > 0 ? high >= t1 : low <= t1
+            st := -2
     else if st == 3 or st == 4
         if st == 3 and (d > 0 ? low <= sl : high >= sl)
             st := -1
@@ -2483,10 +2486,10 @@ if showDash and barstate.islast and intra and qjOn
     float rk = math.abs(qjE - qjSL)
     string sn = qjX == 0 ? "Asia" : qjX == 1 ? "London" : qjX == 2 ? "NY AM" : "NY PM"
     string lv = (qjD < 0 ? "▼ SELL " : "▲ BUY ") + sn + " " + f_m(qjE) + " · SL " + f_m(qjSL) + " · TP1 " + f_m(qjT1) + " · TP2 " + f_m(qjT2) + (rk > 0 ? " · RR " + str.tostring(math.abs(qjT1 - qjE) / rk, "0.0") : "") + (qjA ? " ⚡" : "")
-    string jv = qjS == 0 ? "รอ Q2 (90 น.) กวาด Q1 ฝั่งเดียว แล้วปิดกลับ · ฝั่งถูกของ TO" : qjS == 3 ? "● " + lv : qjS == 4 ? "✓ ถึง TP1 · รอ TP2 " + f_m(qjT2) : qjS == 5 ? "✓✓ ถึง TP2" : qjS == -1 ? "✗ ชน SL" : "หมดรอบ session (ปิดตามราคาตลาด)"
-    jv += qjS == 3 and plD == -qjD ? " · ⚠สวนแผนวัน" : ""
+    string jv = qjS == 0 ? "รอ Q2 (90 น.) กวาด Q1 ฝั่งเดียว แล้วปิดกลับ · ฝั่งถูกของ TO" : qjS == 2 ? "⏳ limit " + lv : qjS == 3 ? "● เข้าแล้ว " + lv : qjS == 4 ? "✓ ถึง TP1 · รอ TP2 " + f_m(qjT2) : qjS == 5 ? "✓✓ ถึง TP2" : qjS == -1 ? "✗ ชน SL" : qjS == -2 ? "ไม่ย่อมาเข้า (ถึง TP1 / หมดรอบก่อน)" : "หมดรอบ session (ปิดตามราคาตลาด)"
+    jv += (qjS == 2 or qjS == 3) and plD == -qjD ? " · ⚠สวนแผนวัน" : ""
     td.cell(0, 22, "Q2 Judas", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
-    td.cell(1, 22, jv, text_color = qjS >= 3 ? f_dc(qjD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "รอบ 90 น. Q2 (London 01:30–03:00 · NY AM 07:30–09:00 · NY PM 13:30–15:00 · Asia 19:30–21:00 เวลา NY)\nกวาด High/Low ของ Q1 ฝั่งเดียว (ไม่เกินครึ่งกรอบ) → แท่ง M5 ปิดกลับเข้ากรอบ = เข้าที่ราคาปิด\nBUY ต้องอยู่ใต้ True Open ของ session และของวัน (SELL อยู่เหนือ)\nSL เลยจุดกวาด · TP1 อีกฝั่งของ Q1 · TP2 = TP1 + ระยะเดียวกัน\n⚡ = Q2 วัน + Q2 90 น. + Q2 22.5 น. ซ้อนกัน · สแกนทอง 141 วัน ~69% ถึง TP1 ก่อน SL")
+    td.cell(1, 22, jv, text_color = qjS >= 2 ? f_dc(qjD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "รอบ 90 น. Q2 (London 01:30–03:00 · NY AM 07:30–09:00 · NY PM 13:30–15:00 · Asia 19:30–21:00 เวลา NY)\nQ2 กวาด High/Low ของ Q1 ฝั่งเดียว (ไม่เกินครึ่งกรอบ) และปิด Q2 กลับเข้ากรอบ · จุดกวาดอยู่ใต้ TO session + วัน (BUY) / เหนือ (SELL)\nพอ Q2 ปิด → ตั้ง limit ที่ขอบ Q1 ที่ถูกกวาด · SL = จุดกวาดสุดของ Q2 · TP1 อีกฝั่งของ Q1 · TP2 = TP1 + ระยะเดียวกัน\nใช้ได้ใน Q3–Q4 · ⚡ = London (Q2 วัน + Q2 90 น.) · ทดสอบ M5 18 วัน: 7 ไม้ +4.8R (ตัวอย่างน้อย)")
 // ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
 // รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
 // เรียงตรงกัน (111 · 222 · 333 · 444) = ⚡ · 444 → 111 = ทุกชั้นจบรอบพร้อมกัน · กลุ่ม 369 = ผลรวมเลข 3 / 6 / 9
@@ -2567,7 +2570,8 @@ if alOn and barstate.isconfirmed
     string am = ""
     if alEn
         am += f_al(rdy and not rdy[1], "● พร้อมเข้า " + f_bs(plD) + " · QT " + (plDk ? "วัน" : "6 ชม.") + " · SL " + f_m(plSLx) + " · TP " + f_m(plTP) + (na(plRR) ? "" : " · RR " + str.tostring(plRR, "0.0")))
-        am += f_al(qjOn and qjS == 3 and nz(qjS[1]) != 3, "● Q2 Judas " + (qjD > 0 ? "BUY " : "SELL ") + f_m(qjE) + " · SL " + f_m(qjSL) + " · TP1 " + f_m(qjT1) + " · TP2 " + f_m(qjT2) + (qjA ? " ⚡" : ""))
+        am += f_al(qjOn and qjS == 2 and nz(qjS[1]) != 2, "⏳ Q2 Judas ตั้ง limit " + (qjD > 0 ? "BUY " : "SELL ") + f_m(qjE) + " · SL " + f_m(qjSL) + " · TP1 " + f_m(qjT1))
+        am += f_al(qjOn and qjS == 3 and nz(qjS[1]) != 3, "● Q2 Judas เข้าแล้ว " + (qjD > 0 ? "BUY " : "SELL ") + f_m(qjE) + " · SL " + f_m(qjSL) + " · TP1 " + f_m(qjT1) + " · TP2 " + f_m(qjT2) + (qjA ? " ⚡" : ""))
         am += f_al(eaR and not eaR[1], "○ ล่วงหน้า " + f_bs(eaO.d) + " · SL " + f_m(eaO.sl) + " · TP " + f_m(eaT))
     if alQt
         am += f_al(dT != 0 and nz(dT[1]) == 0, "QT วัน ยืนยัน " + f_bs(dB) + " · TO " + f_m(dTO))
@@ -2591,3 +2595,9 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 26, 1, 28)
 
 
+
+// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
+plot(qjS * 10 + qjD, "dbg_s", display = display.data_window)
+plot(qjE, "dbg_e", display = display.data_window)
+plot(qjSL, "dbg_sl", display = display.data_window)
+plot(qjT1, "dbg_t1", display = display.data_window)
