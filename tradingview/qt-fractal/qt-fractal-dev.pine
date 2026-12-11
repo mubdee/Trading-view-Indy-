@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.9 • Quarterly Theory", "QT FRACTAL V6.9", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.10 • Quarterly Theory", "QT FRACTAL V6.10", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -132,6 +132,9 @@ G13 = "⑬ Daily Profile (V6.9)"
 dpOn  = input.bool(true, "Daily Profile (Dashboard · ⚠ อย่างเดียว ไม่บล็อกแผน)", group = G13)
 dpAx  = input.float(0.45, "Asia ขยายตัว เมื่อกรอบ Asia ≥ (x ADR)", 0.1, 2, 0.05, group = G13)
 dpLx  = input.float(0.6, "London ไปไกล (Extended) เมื่อกรอบ London ≥ (x ADR)", 0.1, 2, 0.05, group = G13)
+dpPk  = input.float(1.3, "เตือนเสี่ยง S&D เมื่อเมื่อวานวิ่ง ≥ (x ADR) · 0 = ปิด", 0, 3, 0.1, group = G13)
+dpWn  = input.bool(true, "⚠P ในแผน QT เมื่อแผนขัดกับ Profile", group = G13)
+dpSt  = input.bool(true, "สถิติ Profile ย้อนหลัง (H1 ~3 สัปดาห์)", group = G13)
 
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY  = "America/New_York"
@@ -850,11 +853,8 @@ f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
 int bxL  = chS <= 60 ? 4 : chS <= 300 ? 3 : chS <= 1800 ? 2 : 1
 int bxMD = bxL == 4 ? uMD : bxL == 3 ? sMD : bxL == 2 ? dMD : wMD
 [bxQ, bxC] = f_qx(bxL, gM, gD, gW)
-// V6.9: ชื่อกล่อง = ชื่อเดียวกับแถว QT ใน Dashboard (เช่น "QT 6 ชม. · Q2 M")
-f_bn(int L, int q, int md) =>
-    string nm = L == 1 ? "สัปดาห์" : L == 2 ? "วัน" : L == 3 ? "6 ชม." : "90 น."
-    string sb = L == 1 ? (q == 0 ? " จันทร์" : q == 1 ? " อังคาร" : q == 2 ? " พุธ" : " พฤหัส-ศุกร์") : L == 2 ? " " + f_dn(q) : ""
-    "QT " + nm + " · Q" + str.tostring(q + 1) + sb + (md > 0 ? " " + f_ph(md, q) : "")
+// V6.10: ชื่อกล่อง = ชื่อระดับเดียวกับแถว QT ใน Dashboard เท่านั้น (สีกล่องบอก Q)
+string bxNm = "QT " + (bxL == 1 ? "สัปดาห์" : bxL == 2 ? "วัน" : bxL == 3 ? "6 ชม." : "90 น.")
 var array<box> qBoxes = array.new<box>()
 var float qbH = na
 var float qbL = na
@@ -864,7 +864,7 @@ if showDB and last_bar_index - bar_index <= bxN
         qbH := high
         qbL := low
         color c = f_cq(bxQ)
-        qBoxes.push(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = color.new(c, 55), bgcolor = color.new(c, 93), text = f_bn(bxL, bxQ, bxMD), text_color = color.new(c, 20), text_size = size.tiny, text_halign = text.align_left, text_valign = text.align_top))
+        qBoxes.push(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = color.new(c, 55), bgcolor = color.new(c, 93), text = bxNm, text_color = color.new(c, 20), text_size = size.tiny, text_halign = text.align_left, text_valign = text.align_top))
         if qBoxes.size() > nDays * 4
             qBoxes.shift().delete()
     else if qBoxes.size() > 0
@@ -874,8 +874,6 @@ if showDB and last_bar_index - bar_index <= bxN
         bx.set_top(qbH)
         bx.set_bottom(qbL)
         bx.set_right(time)
-        if bxMD != bxMD[1]
-            bx.set_text(f_bn(bxL, bxQ, bxMD))
 
 // ═══════════════════════════ เส้น TRUE OPEN / กรอบ / SL / เป้า ═══════════════════════════
 int xb = int(chS * 1000 * 40)
@@ -1495,7 +1493,7 @@ Sq sqD = na(sqD_) ? sq0 : sqD_
 Sq sq6 = na(sq6_) ? sq0 : sq6_
 Sq sq9 = na(sq9_) ? sq0 : sq9_
 // ทิศ setup QT ที่ยืนยันแล้วและยังไม่จบ
-int cfW = wT != 0 and wRS == 0 ? (wB > 0 ? 1 : -1) : 0
+int cfW = wT != 0 and wRS != -1 ? (wB > 0 ? 1 : -1) : 0
 int cfD = dT != 0 and dRS == 0 ? (dB > 0 ? 1 : -1) : 0
 int cf6 = sT != 0 and sRS == 0 ? (sB > 0 ? 1 : -1) : 0
 // ขั้น 1 บริบท: ไม่สวนเทรนด์วัน + ไม่สวนชั้นใหญ่ · ชั้นใหญ่ยังอยู่ Q1 = เกรดรอง
@@ -1649,12 +1647,21 @@ bool trgD = lvD and f_sqN(sqD) and f_cf(sqD, true) and cxD and not iv3D
 bool trg6 = lv6 and f_sqN(sq6) and f_cf(sq6, false) and cx6 and not mn6 and not iv36
 bool trg9 = lv9 and f_sqN(sq9) and f_cf(sq9, false) and cx9 and not mn9 and not iv39
 // ADR: ค่าเฉลี่ยกรอบวันย้อนหลัง (แท่ง D ที่ปิดแล้ว) · ขอบ ADR = Low วันนี้ + ADR / High วันนี้ − ADR
-float adr   = adOn and intra ? request.security(tk, "D", ta.sma(high - low, adN)[1], lookahead = barmerge.lookahead_on) : na
+[adr, pdR] = adOn and intra ? request.security(tk, "D", [ta.sma(high - low, adN)[1], (high - low)[1]], lookahead = barmerge.lookahead_on) : [float(na), float(na)]
 float adTop = tdL + adr
 float adBot = tdH - adr
 float adU   = na(adr) or adr == 0 ? na : (tdH - tdL) / adr * 100
 // V6.9 Daily Profile: Asia 20–00 (Asian Range) · London 00–06 (gM 360–720) · NY 06–18 (gM ≥ 720) เวลา NY
 // 1 Asia ขยายตัว · 2 Asia สร้างกรอบ · 3 Trend (NY ไปต่อทาง Asia) · 4 Asia ขยาย แต่ London สวน · 5 Classic (NY กลับตัว) · 6 London Ext · 7 London ยังในกรอบ · 9 Search & Destroy
+f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad) =>
+    float aR = aH - aL
+    int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
+    bool  aX = aR >= dpAx * ad
+    bool  lU = lH > aH
+    bool  lD = lL < aL
+    int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (aD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= dpLx * ad ? 6 : 5) : 7
+    int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
+    [k, d]
 var float asO = na
 var float asC = na
 var float lnH = na
@@ -1679,13 +1686,81 @@ else if gM >= 720
     nyL := na(nyL) ? low : math.min(nyL, low)
 float asR  = asH - asL
 float lnR  = lnH - lnL
-int   asDr = asC > asO ? 1 : asC < asO ? -1 : 0
-bool  asEx = asR >= dpAx * adr
 bool  lnUp = lnH > asH
 bool  lnDn = lnL < asL
-bool  nyBo = nyH > lnH and nyL < lnL
-int   dpK  = not dpOn or not intra or na(asH) or na(adr) ? 0 : nyBo or (lnUp and lnDn) ? 9 : na(lnH) ? (asEx ? 1 : 2) : asEx ? (lnR < asR and not (asDr > 0 ? lnDn : lnUp) ? 3 : 4) : lnUp or lnDn ? (lnR >= dpLx * adr ? 6 : 5) : 7
-int   dpDr = dpK == 1 or dpK == 3 ? asDr : dpK == 5 ? (lnDn ? 1 : -1) : dpK == 6 ? (lnDn ? -1 : 1) : 0
+[dpK0, dpD0] = f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, adr)
+int   dpK  = dpOn and intra ? dpK0 : 0
+int   dpDr = dpOn and intra ? dpD0 : 0
+// เป้าตาม Profile: Classic = Asia H/L ฝั่งตรงข้าม (เลยแล้ว → PDH/PDL) · Trend = ขอบ ADR · London Ext = กลางกรอบ London
+float dpTg = dpK == 5 ? (dpDr > 0 ? (close < asH ? asH : dPH) : (close > asL ? asL : dPL)) : dpK == 3 ? (dpDr > 0 ? tdL + adr : tdH - adr) : dpK == 6 ? (lnH + lnL) / 2 : na
+bool  dpRk = dpPk > 0 and pdR >= dpPk * adr
+// สถิติ: แบบที่เห็นตอน NY เปิด (06:00 NY) → จบวันเป็นไปตามคาดไหม (คำนวณบน H1 คงที่ทุก TF)
+f_dpf(array<int> n, array<int> h, int k, string nm) =>
+    n.get(k) > 0 ? nm + " " + str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) + "  " : ""
+f_dpS() =>
+    [nyM, dId, dw] = f_nt(false, time)
+    var float aH = na
+    var float aL = na
+    var float aO = na
+    var float aC = na
+    var float lH = na
+    var float lL = na
+    var float nH = na
+    var float nL = na
+    var float dH = na
+    var float dL = na
+    var float nO = na
+    var int   k0 = 0
+    var int   d0 = 0
+    var float a0 = na
+    var int   nD = 0
+    var array<float> dr = array.new<float>()
+    var array<int>   nK = array.new<int>(10, 0)
+    var array<int>   hK = array.new<int>(10, 0)
+    if dId != dId[1] and not na(dH)
+        if (k0 == 3 or k0 == 5 or k0 == 6 or k0 == 9) and not na(nO)
+            float nc = close[1]
+            bool hit = k0 == 6 ? nH - nL <= lH - lL : k0 == 9 ? math.abs(nc - nO) < 0.3 * a0 : (nc - nO) * d0 > 0
+            nK.set(k0, nK.get(k0) + 1)
+            hK.set(k0, hK.get(k0) + (hit ? 1 : 0))
+        dr.push(dH - dL)
+        if dr.size() > adN
+            dr.shift()
+        nD += 1
+        aH := na
+        aL := na
+        aO := na
+        aC := na
+        lH := na
+        lL := na
+        nH := na
+        nL := na
+        dH := na
+        dL := na
+        nO := na
+        k0 := 0
+    dH := na(dH) ? high : math.max(dH, high)
+    dL := na(dL) ? low : math.min(dL, low)
+    float ad = dr.size() >= 5 ? dr.avg() : na
+    if nyM >= 120 and nyM < 360
+        aH := na(aH) ? high : math.max(aH, high)
+        aL := na(aL) ? low : math.min(aL, low)
+        aO := na(aO) ? open : aO
+        aC := close
+    else if nyM >= 360 and nyM < 720
+        lH := na(lH) ? high : math.max(lH, high)
+        lL := na(lL) ? low : math.min(lL, low)
+    else if nyM >= 720
+        if na(nO)
+            [k, d] = f_dpk(aH, aL, aO, aC, lH, lL, na, na, ad)
+            k0 := k
+            d0 := d
+            a0 := ad
+            nO := open
+        nH := na(nH) ? high : math.max(nH, high)
+        nL := na(nL) ? low : math.min(nL, low)
+    f_dpf(nK, hK, 5, "Classic") + f_dpf(nK, hK, 3, "Trend") + f_dpf(nK, hK, 6, "Ext") + f_dpf(nK, hK, 9, "S&D") + "(" + str.tostring(nD) + " วัน)"
+string dpStx = dpOn and dpSt and intra ? request.security(tk, "60", f_dpS(), lookahead = barmerge.lookahead_off, calc_bars_count = 500) : ""
 // PWH/PWL กวาดแล้วหรือยัง (ใช้ที่แท่งล่าสุดเท่านั้น)
 [wkH, wkL] = if pdOn and intra
     request.security(tk, "W", [high, low], lookahead = barmerge.lookahead_on)
@@ -1740,7 +1815,7 @@ if barstate.islast and intra
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 26, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 28, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 // แถวข้อมูล 0–11 → แถวจริงในตาราง (เว้นแถวเส้นคั่นก่อนแต่ละ QT และก่อน PSP)
 f_rw(int r) =>
     r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0) + (r >= 12 ? 1 : 0)
@@ -1788,17 +1863,29 @@ f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs,
         v := "ชน SL ✗ · รอรอบใหม่ (" + f_nx(L) + ")"
     else
         v := (b > 0 ? "▲ BUY ใต้ " : "▼ SELL เหนือ ") + f_m(tO) + (math.abs(b) == 1 ? " ✓" : " รอ " + f_m(math.abs(close - tO))) + (na(tg) ? "" : " · TP " + f_m(tg)) + (na(rr0) ? "" : " · RR " + str.tostring(rr0, "0.0") + (rrMin > 0 and rr0 < rrMin ? "⚠" : "")) + (dbl or wdQ or wkJ ? " ⚠" : "")
+    // V6.10: แผนขัดกับ Daily Profile → ⚠P (เตือนอย่างเดียว)
+    bool pfW = dpWn and L >= 2 and t != 0 and rs == 0 and q > 0 and (dpK == 9 or (dpK == 6 and L == 2 and q == 2) or (L == 2 and (dpK == 3 or dpK == 5) and dpDr != 0 and dpDr != (b > 0 ? 1 : -1)))
+    if pfW
+        v += " ⚠P"
+    // V6.10: QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)
+    if L == 1
+        v := q == 0 ? "Q1 สะสม · รอโครงสร้าง" : pend ? "กวาด " + (fs < 0 ? "High " : "Low ") + rg + " · รอปิด Q" + str.tostring(q + 1) : t == 0 ? (md == 1 and q == 1 ? "รอกวาด Q1 H/L" : "ยังไม่มีโครงสร้าง") : (b > 0 ? "▲ ขาขึ้น" : "▼ ขาลง") + (rs == -1 ? " ✗ เสียแล้ว" : "") + " · " + (close >= tO ? "เหนือ" : "ใต้") + " TWO " + f_m(tO)
+        v += isFri ? " · ศุกร์ ปิดในวัน" : cfW != 0 and q < 3 ? " · ถือข้ามวัน " + (cfW > 0 ? "▲" : "▼") + " ได้" : " · ปิดในวัน"
     string ev = t == 0 ? "" : (t == 1 ? "Judas: กวาด " + (fs > 0 ? "Low " : "High ") + rg + " แล้วปิดกลับ" : "Breakout: ปิดนอกกรอบ " + rg) + "\n"
     string key = "QT " + nm + " · Q" + str.tostring(q + 1) + " " + f_qn(L, q, md) + (md > 0 and q >= 1 ? " · " + mdn : "")
     string tip = (md > 0 ? "โมเดล " + mdn + (md == 2 ? " (Q2 ไม่กวาด Q1 → M = Q3 · TO = Open " + (xTOq2 ? "Q2" : "Q3") + ")" : " (M = Q2 · TO = Open Q2)") + "\n" : "") + ev + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tO) + "\nSL " + f_m(sl) + " · TP " + f_m(tg) + "\nเป้า T25 " + f_m(f_tg(b, tO, e25)) + " · T75 " + f_m(f_tg(b, tO, e75)) + "\nรอบก่อน H " + f_m(pH) + " / L " + f_m(pL) + (dbl ? "\n⚠ ช่วง M กวาดทั้งสองฝั่ง: ทิศนับจากฝั่งที่กวาดล่าสุด เชื่อถือได้น้อยลง" : "") + (wdQ ? "\n⚠ Q1 กว้างผิดปกติ: อาจไม่ใช่ Accumulation" : "") + (wkJ ? "\n⚠ Judas อ่อน: ปิดกลับเข้ากรอบตื้น" : "") + (t == 0 ? "" : "\nสถิติเข้าที่ TO: ถึง TP ก่อน " + f_p(nEn > 0 ? 100.0 * nT / nEn : na) + " · ชน SL ก่อน " + f_p(nEn > 0 ? 100.0 * nS / nEn : na) + " (" + str.tostring(nEn) + " ไม้ · ที่เหลือจบรอบก่อน)" + (na(rr0) ? "" : "\nRR ที่ TO " + str.tostring(rr0, "0.0") + " (คุ้มทุนต้องชนะ > " + f_p(100 / (1 + rr0)) + ")") + "\nปิดรอบถูกฝั่ง TO " + f_p(wr) + " (" + str.tostring(nC) + " รอบ)")
-    f_k(r, key, v, q == 0 or t == 0 or rs != 0 ? color.gray : f_dc(b), tip)
+    if L == 1
+        tip := "QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)\n" + (md > 0 ? "โมเดล " + mdn + "\n" : "") + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTWO " + f_m(tO) + "\nPWH " + f_m(wPH) + (wkH > wPH ? " ✓" : "") + " · PWL " + f_m(wPL) + (wkL < wPL ? " ✓" : "") + "\nถือข้ามวันได้เมื่อ: ทิศ W ยืนยันแล้ว · ยังไม่ถึงพฤหัส · ไม่ใช่วันศุกร์"
+    if pfW
+        tip += "\n⚠P = ขัดกับ Daily Profile (" + (dpK == 9 ? "Search & Destroy" : dpK == 6 ? "London Ext → NY AM พักตัว" : "Profile ชี้ทิศตรงข้าม") + ")"
+    f_k(r, key, v, q == 0 or t == 0 or (L == 1 ? rs == -1 : rs != 0) ? color.gray : f_dc(b), tip)
 
 // ── แผนวันนี้: ใช้ setup QT วัน · ถ้าไม่มี/จบแล้ว → setup 6 ชม. (คำนวณทุกแท่ง เพื่อใช้กับ Alert)
 bool  plDk = dT != 0 and dRS == 0
 bool  plSk = sT != 0 and sRS == 0
 int   plB  = plDk ? dB : plSk ? sB : 0
 int   plD  = plB > 0 ? 1 : plB < 0 ? -1 : 0
-int   plW  = wT != 0 and wRS == 0 ? (wB > 0 ? 1 : -1) : 0
+int   plW  = wT != 0 and wRS != -1 ? (wB > 0 ? 1 : -1) : 0
 int   plS  = plSk ? (sB > 0 ? 1 : -1) : 0
 float plTO = plDk ? dTO : sTO
 float plSL = plDk ? dSL : sSL
@@ -1911,6 +1998,9 @@ if showDash and barstate.islast
         string dpV = dpK == 0 ? (not intra ? "ใช้ TF ≤ H1" : na(adr) ? "ต้องเปิด ADR" : "รอ Asia 20:00 NY") : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM พักตัว เลี่ยง" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
         td.cell(0, 24, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
         td.cell(1, 24, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+        dpV += (na(dpTg) ? "" : " · เป้า " + f_m(dpTg)) + (dpRk and dpK != 9 ? " · ⚠เสี่ยง S&D" : "")
+        if dpSt and dpStx != ""
+            f_k(20, "Profile สถิติ", dpStx, color.new(chart.fg_color, 20), "แบบที่เห็นตอน NY เปิด (06:00 NY) → จบวันตามคาดกี่ครั้ง/ทั้งหมด\nClassic/Trend = NY ปิดไปทางที่คาด · Ext = NY กรอบไม่เกิน London · S&D = NY ไม่ไปไหน (< 0.3 ADR)\nใช้ปรับเกณฑ์ ⑬ แยกทอง / NQ")
         f_k(19, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (20–00 NY) กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAx) + ")\nLondon (00–06 NY) กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLx) + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
@@ -2034,6 +2124,7 @@ type ObZone
     string tf
 
 var array<ObZone> obZones = array.new<ObZone>()
+var array<int>    obV     = array.from(0)   // V6.10: เลขรุ่นโซน (เปลี่ยนเมื่อเพิ่ม/ลบ) → สร้างรายการ OB M15+ ใหม่เฉพาะตอนเปลี่ยน
 
 ob_color(ObZone z) =>
     z.isSup ? (z.mitigated ? obCSupM : obCSupF) : (z.mitigated ? obCDemM : obCDemF)
@@ -2045,9 +2136,11 @@ ob_create(bool isSup, float top, float bot, int t1, string tx) =>
             if o.isSup == isSup and o.tf == tx and bot <= o.top and top >= o.bot
                 o.bx.delete()
                 obZones.remove(i)
+                obV.set(0, obV.get(0) + 1)
     ObZone z = ObZone.new(na, isSup, false, top, bot, bar_index, tx)
     z.bx := box.new(left = t1, top = top, right = time + obExtMs, bottom = bot, xloc = xloc.bar_time, border_color = tx == obTxt ? color(na) : color.new(isSup ? color.red : color.green, 50), border_width = 1, border_style = line.style_dotted, bgcolor = ob_color(z), text = obShowLbl ? tx + (isSup ? " Supply OB" : " Demand OB") : "", text_color = isSup ? color.red : color.green, text_size = size.tiny, text_halign = text.align_right, text_valign = text.align_center)
     obZones.push(z)
+    obV.set(0, obV.get(0) + 1)
     if obZones.size() > 80
         obZones.shift().bx.delete()
 
@@ -2082,6 +2175,7 @@ if o2A.size() > 0
                     if z.createdBar == bar_index and z.tf == ob2Tx and ob_hit(z, z2.h, z2.l, z2.c)
                         z.bx.delete()
                         obZones.remove(i)
+                        obV.set(0, obV.get(0) + 1)
 
 if obZones.size() > 0
     for i = obZones.size() - 1 to 0
@@ -2089,6 +2183,7 @@ if obZones.size() > 0
         if bar_index > z.createdBar and ob_hit(z, high, low, close)
             z.bx.delete()
             obZones.remove(i)
+            obV.set(0, obV.get(0) + 1)
         else if barstate.islast
             z.bx.set_right(time + obExtMs)
 
@@ -2116,14 +2211,16 @@ if barstate.islast and obZones.size() > 0
     if ob2Tx != obTxt
         ob_vis(ob2Tx, obOn and ob2On)
 // V6.4: OB M15+ ที่ยัง Active → ใช้เช็กโซนเข้าลำดับ (แท่งถัดไป)
-obHT.clear()
-obHB.clear()
-obHS.clear()
-for z in obZones
-    if (z.tf == ob2Tx and ob2S >= 900) or (z.tf == obTxt and chS >= 900)
-        obHT.push(z.top)
-        obHB.push(z.bot)
-        obHS.push(z.isSup)
+int obVn = obV.get(0)
+if obVn != nz(obVn[1], -1)
+    obHT.clear()
+    obHB.clear()
+    obHS.clear()
+    for z in obZones
+        if (z.tf == ob2Tx and ob2S >= 900) or (z.tf == obTxt and chS >= 900)
+            obHT.push(z.top)
+            obHB.push(z.bot)
+            obHS.push(z.isSup)
 
 // ════════════════════════════════════════════════════════════════
 // ███ Sweep (TF กราฟ ปิดไว้ · M15 · M30 · H1 · H4) — จาก sweep-mss v6 · แสดงเฉพาะ Sweep ███
