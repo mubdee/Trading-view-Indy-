@@ -732,9 +732,8 @@ f_q2j() =>
         lA := na(lA) ? low : math.min(lA, low)
     if qi == 1 and na(sO)
         sO := open
-        if st != 3 and st != 4
-            st := 0
-            d  := 0
+        st := 0
+        d  := 0
     if qi == 1 and not na(hA) and st == 0
         xH := high > hA ? math.max(nz(xH, high), high) : xH
         xL := low < lA ? math.min(nz(xL, low), low) : xL
