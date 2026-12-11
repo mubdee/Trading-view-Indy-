@@ -471,8 +471,10 @@ f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, floa
     int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (aD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= lx * ad ? 6 : 5) : 7
     int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
     [k, d]
-// V6.11: เวลาเปิด NY ของ Profile (gM: 06:00 NY = 720 · 09:30 NY = 930) · อัตโนมัติ: ฟิวเจอร์ส/ดัชนี (เช่น NQ) = 09:30 · อื่น ๆ (ทอง/FX) = 06:00
-int dpNyM = dpNy == "09:30 (ดัชนี)" ? 930 : dpNy == "06:00 (ทอง/FX)" ? 720 : (syminfo.type == "futures" or syminfo.type == "index") ? 930 : 720
+// V6.11: เวลาเปิด NY ของ Profile (gM: 06:00 NY = 720 · 09:30 NY = 930) · อัตโนมัติ: ดัชนี (NAS100 / US100 / NQ / SPX / US30) = 09:30 · อื่น ๆ (ทอง/FX) = 06:00
+string dpTk = syminfo.ticker
+bool dpIx = syminfo.type == "index" or str.contains(dpTk, "NAS") or str.contains(dpTk, "US100") or str.contains(dpTk, "NDX") or str.contains(dpTk, "NQ") or str.contains(dpTk, "US500") or str.contains(dpTk, "SPX") or str.contains(dpTk, "US30")
+int dpNyM = dpNy == "09:30 (ดัชนี)" ? 930 : dpNy == "06:00 (ทอง/FX)" ? 720 : dpIx ? 930 : 720
 f_wr(array<int> n, array<int> h, int k, string nm) =>
     nm + (n.get(k) > 0 ? str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) : "–") + " "
 // คำนวณบน H1 (~3 สัปดาห์) คงที่ทุก TF: สถิติ Profile · สถิติแผน QT วัน แยกตาม Profile และตามวัน · เกณฑ์อัตโนมัติ
@@ -2642,3 +2644,15 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 15, 1, 16)
     td.clear(0, 19, 1, 23)
     td.clear(0, 26, 1, 28)
+
+// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
+plot(dpK, "dbg_k", display = display.data_window)
+plot(dpDr, "dbg_d", display = display.data_window)
+plot(asH, "dbg_aH", display = display.data_window)
+plot(asL, "dbg_aL", display = display.data_window)
+plot(lnH, "dbg_lH", display = display.data_window)
+plot(lnL, "dbg_lL", display = display.data_window)
+plot(adr, "dbg_adr", display = display.data_window)
+plot(dpAxE, "dbg_ax", display = display.data_window)
+plot(dpLxE, "dbg_lx", display = display.data_window)
+plot(gM, "dbg_gM", display = display.data_window)
