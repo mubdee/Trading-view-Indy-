@@ -2614,7 +2614,3 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 19, 1, 20)
     td.clear(0, 23, 1, 23)
     td.clear(0, 26, 1, 28)
-
-plot(qjS * 100 + qjX * 10 + qjD, "dbg_j", display = display.data_window)
-plot(sA.lv * 100 + sS6.lv * 10 + sS9.lv + (na(sqD_) ? 0 : nz(sqD_.st)) * 1000 + (na(sq6_) ? 0 : nz(sq6_.st)) * 10000, "dbg_ss", display = display.data_window)
-plot((na(sqD_) ? 0 : nz(sqD_.lv)) + (na(sq9_) ? 0 : nz(sq9_.zT)) + (na(dxA_) ? 0 : dxA_.lv) * 7, "dbg_sq", display = display.data_window)
