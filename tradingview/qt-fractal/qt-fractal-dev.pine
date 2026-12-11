@@ -1072,7 +1072,7 @@ var Ss hS5 = na
 var Sq hQ1 = na
 var Sq hQ2 = na
 var Sq hQ3 = na
-if chS >= 300 or time_close % 300000 == 0
+if chS >= 300 or time_close >= time - time % 300000 + 300000
     hS1 := ssA_
     hS2 := ssB_
     hS3 := ssC_
