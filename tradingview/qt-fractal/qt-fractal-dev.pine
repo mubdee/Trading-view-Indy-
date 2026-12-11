@@ -1740,10 +1740,10 @@ if barstate.islast and intra
 // ═══════════════════════════ DASHBOARD (9 แถว · มือถือ) ═══════════════════════════
 pos = dashPos == "Top Right" ? position.top_right : dashPos == "Bottom Right" ? position.bottom_right : dashPos == "Top Left" ? position.top_left : position.bottom_left
 tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
-var table td = table.new(pos, 2, 24, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(pos, 2, 26, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 // แถวข้อมูล 0–11 → แถวจริงในตาราง (เว้นแถวเส้นคั่นก่อนแต่ละ QT และก่อน PSP)
 f_rw(int r) =>
-    r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0) + (r >= 12 ? 1 : 0) + (r >= 15 ? 1 : 0)
+    r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0) + (r >= 12 ? 1 : 0)
 f_sep(int r) =>
     int y = f_rw(r) - 1
     td.cell(0, y, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
@@ -1909,8 +1909,9 @@ if showDash and barstate.islast
         string ar = dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : ""
         string fm = gM < 360 ? " (Asia กำลังสร้าง)" : gM < 720 ? " (London กำลังก่อตัว)" : ""
         string dpV = dpK == 0 ? (not intra ? "ใช้ TF ≤ H1" : na(adr) ? "ต้องเปิด ADR" : "รอ Asia 20:00 NY") : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM พักตัว เลี่ยง" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
-        f_sep(15)
-        f_k(15, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (20–00 NY) กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAx) + ")\nLondon (00–06 NY) กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLx) + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
+        td.cell(0, 24, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+        td.cell(1, 24, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+        f_k(19, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (20–00 NY) กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAx) + ")\nLondon (00–06 NY) กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLx) + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(rdyB and not rdyB[1], "พร้อมเข้า ● BUY", "QT FRACTAL: พร้อมเข้า BUY | {{ticker}} {{close}}")
