@@ -473,8 +473,6 @@ f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, floa
     [k, d]
 // V6.11: เวลาเปิด NY ของ Profile (gM: 06:00 NY = 720 · 09:30 NY = 930) · อัตโนมัติ: ฟิวเจอร์ส/ดัชนี (เช่น NQ) = 09:30 · อื่น ๆ (ทอง/FX) = 06:00
 int dpNyM = dpNy == "09:30 (ดัชนี)" ? 930 : dpNy == "06:00 (ทอง/FX)" ? 720 : (syminfo.type == "futures" or syminfo.type == "index") ? 930 : 720
-f_dpf(array<int> n, array<int> h, int k, string nm) =>
-    n.get(k) > 0 ? nm + " " + str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) + "  " : ""
 f_wr(array<int> n, array<int> h, int k, string nm) =>
     nm + (n.get(k) > 0 ? str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) : "–") + " "
 // คำนวณบน H1 (~3 สัปดาห์) คงที่ทุก TF: สถิติ Profile · สถิติแผน QT วัน แยกตาม Profile และตามวัน · เกณฑ์อัตโนมัติ
@@ -570,8 +568,8 @@ f_dpS(int t2, int b2, int rs2) =>
             nO := open
         nH := na(nH) ? high : math.max(nH, high)
         nL := na(nL) ? low : math.min(nL, low)
-    string sP = f_dpf(nK, hK, 5, "Classic") + f_dpf(nK, hK, 3, "Trend") + f_dpf(nK, hK, 6, "Ext") + f_dpf(nK, hK, 9, "S&D") + "(" + str.tostring(nD) + " วัน)"
-    string sQ = "ตรง " + (nP.get(0) > 0 ? str.tostring(hP.get(0)) + "/" + str.tostring(nP.get(0)) : "–") + " · ⚠P " + (nP.get(1) > 0 ? str.tostring(hP.get(1)) + "/" + str.tostring(nP.get(1)) : "–") + " · ไม่ชัด " + (nP.get(2) > 0 ? str.tostring(hP.get(2)) + "/" + str.tostring(nP.get(2)) : "–")
+    string sP = f_wr(nK, hK, 5, "Classic ") + f_wr(nK, hK, 3, "Trend ") + f_wr(nK, hK, 6, "Ext ") + f_wr(nK, hK, 9, "S&D ") + "(" + str.tostring(nD) + " วัน)"
+    string sQ = f_wr(nP, hP, 0, "ตรง ") + f_wr(nP, hP, 1, "⚠P ") + f_wr(nP, hP, 2, "ไม่ชัด ")
     string sW = f_wr(nW, hW, 2, "จ") + f_wr(nW, hW, 3, "อ") + f_wr(nW, hW, 4, "พ") + f_wr(nW, hW, 5, "พฤ") + f_wr(nW, hW, 6, "ศ")
     bool   wB = nW.get(dw) >= 2 and hW.get(dw) * 1.0 / nW.get(dw) < 0.34
     [sP, sQ, sW, ax, lx, wB]
@@ -1040,14 +1038,20 @@ f_ssqA() =>
         sa := f_seq(qa, ca, 4, xh, xl, at)
         sb := f_seq(qb, cb, 2, xh, xl, at)
         se := f_seq(qe, ce, 1, xh, xl, at)
-    [a, b, e, sa, sb, se]
+    Ss da = na
+    Ss db = na
+    if dxOn
+        [dh, dl] = request.security(dxSym, timeframe.period, [high, low], ignore_invalid_symbol = true, calc_bars_count = 1100)
+        da := f_ss(qa, ca, cb, 1010, dh, dl, dxInv)
+        db := f_ss(qb, cb, cb, 146, dh, dl, dxInv)
+    [a, b, e, sa, sb, se, da, db]
 // V6.11: SSMT + ลำดับ 6 ขั้น ดึง M5 + คู่เทียบครั้งเดียว (เดิม 2 ชุด)
 var Ss ss0 = Ss.new()
 var Sq sq0 = Sq.new(0, 0, false, na, na, na, na, na, na, false)
-[ssA_, ssB_, ssC_, sqD_, sq6_, sq9_] = if ssOn or sqOn
+[ssA_, ssB_, ssC_, sqD_, sq6_, sq9_, dxA_, dxB_] = if ssOn or sqOn or dxOn
     request.security(tk, "5", f_ssqA(), lookahead = lk5, calc_bars_count = 1100)
 else
-    [ss0, ss0, ss0, sq0, sq0, sq0]
+    [ss0, ss0, ss0, sq0, sq0, sq0, ss0, ss0]
 Ss sA = not ssOn or na(ssA_) ? ss0 : ssA_
 Ss sS6 = not ssOn or na(ssB_) or not ss6 ? ss0 : ssB_
 Ss sS9 = not ssOn or na(ssC_) or not ss9 ? ss0 : ssC_
@@ -1079,18 +1083,6 @@ f_ssTxt() => f_st("วัน", ssLD, ssDd) + " · " + f_st("6ชม.", ssL6, ssD
 int    ssD0  = ssDd != 0 ? ssDd : ssD6
 int    ssD   = ssD0 == 2 ? 0 : ssD0   // ขัดกัน = ไม่นับเป็นทั้งสอดคล้องและสวน
 // V6.2: SMT คู่ที่ 2 (ค่าเริ่ม DXY สวนทางกับทอง) · Quarter วัน + 6 ชม. · ใช้ใน Dashboard + ตัวกรองแผน (ไม่วาดเส้น)
-f_ssX() =>
-    [xh, xl] = request.security(dxSym, timeframe.period, [high, low], ignore_invalid_symbol = true, calc_bars_count = 1100)
-    [nyM, dId, dw] = f_nt(false, time)
-    [qa, ca] = f_qx(2, nyM, dId, dw)
-    [qb, cb] = f_qx(3, nyM, dId, dw)
-    Ss a = f_ss(qa, ca, cb, 1010, xh, xl, dxInv)
-    Ss b = f_ss(qb, cb, cb, 146, xh, xl, dxInv)
-    [a, b]
-[dxA_, dxB_] = if dxOn
-    request.security(tk, "5", f_ssX(), lookahead = lk5, calc_bars_count = 1100)
-else
-    [ss0, ss0]
 Ss dxA = na(dxA_) ? ss0 : dxA_
 Ss dxB = na(dxB_) ? ss0 : dxB_
 int dxDd = f_sv(dxA.lv, dxA.last, dxA.age, 3)
@@ -1125,6 +1117,11 @@ f_cd(array<int> X1, array<float> Y1, array<int> X2, array<float> Y2, array<int> 
         D.push(d)
         T.push(tg)
         M.push(m)
+f_c4(array<int> X1, array<float> Y1, array<int> X2, array<float> Y2, array<int> D, array<string> T, array<bool> M, Ss s, bool o, bool p, string tg, bool m, bool pm) =>
+    f_cd(X1, Y1, X2, Y2, D, T, M, o and s.be, s.bx1, s.by1, s.bx2, s.by2, -1, tg, m)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o and s.bu, s.ux1, s.uy1, s.ux2, s.uy2, 1, tg, m)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o and p and s.pbe, s.pbx1, s.pby1, s.pbx2, s.pby2, -1, tg, pm)
+    f_cd(X1, Y1, X2, Y2, D, T, M, o and p and s.pbu, s.pux1, s.puy1, s.pux2, s.puy2, 1, tg, pm)
 var array<line>  ssLn = array.new<line>()
 var array<label> ssLb = array.new<label>()
 if barstate.islast
@@ -1142,18 +1139,9 @@ if barstate.islast
     bool oD = ssOn and okD
     bool o6 = ssOn and ss6 and ok6
     bool o9 = ssOn and ss9 and ok9
-    f_cd(X1, Y1, X2, Y2, D, T, M, oD and sA.be, sA.bx1, sA.by1, sA.bx2, sA.by2, -1, "D", mD)
-    f_cd(X1, Y1, X2, Y2, D, T, M, oD and sA.bu, sA.ux1, sA.uy1, sA.ux2, sA.uy2, 1, "D", mD)
-    f_cd(X1, Y1, X2, Y2, D, T, M, oD and sA.pbe, sA.pbx1, sA.pby1, sA.pbx2, sA.pby2, -1, "D", pmD)
-    f_cd(X1, Y1, X2, Y2, D, T, M, oD and sA.pbu, sA.pux1, sA.puy1, sA.pux2, sA.puy2, 1, "D", pmD)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and sS6.be, sS6.bx1, sS6.by1, sS6.bx2, sS6.by2, -1, "6h", m6)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and sS6.bu, sS6.ux1, sS6.uy1, sS6.ux2, sS6.uy2, 1, "6h", m6)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and sS6.pbe, sS6.pbx1, sS6.pby1, sS6.pbx2, sS6.pby2, -1, "6h", pm6)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o6 and sS6.pbu, sS6.pux1, sS6.puy1, sS6.pux2, sS6.puy2, 1, "6h", pm6)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and sS9.be, sS9.bx1, sS9.by1, sS9.bx2, sS9.by2, -1, "90", m9)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and sS9.bu, sS9.ux1, sS9.uy1, sS9.ux2, sS9.uy2, 1, "90", m9)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and sS9.pbe and (not ss9Ses or sS9.pS == cIS), sS9.pbx1, sS9.pby1, sS9.pbx2, sS9.pby2, -1, "90", pm9)
-    f_cd(X1, Y1, X2, Y2, D, T, M, o9 and sS9.pbu and (not ss9Ses or sS9.pS == cIS), sS9.pux1, sS9.puy1, sS9.pux2, sS9.puy2, 1, "90", pm9)
+    f_c4(X1, Y1, X2, Y2, D, T, M, sA, oD, true, "D", mD, pmD)
+    f_c4(X1, Y1, X2, Y2, D, T, M, sS6, o6, true, "6h", m6, pm6)
+    f_c4(X1, Y1, X2, Y2, D, T, M, sS9, o9, not ss9Ses or sS9.pS == cIS, "90", m9, pm9)
     int n = X1.size()
     array<bool> used = array.new<bool>(n, false)
     float tol = syminfo.mintick * 3
@@ -1188,7 +1176,6 @@ if barstate.islast
 f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
 // ระดับกล่อง = สูงกว่า TF กราฟ 1 ระดับ
 int bxL  = chS <= 60 ? 4 : chS <= 300 ? 3 : chS <= 1800 ? 2 : 1
-int bxMD = bxL == 4 ? uMD : bxL == 3 ? sMD : bxL == 2 ? dMD : wMD
 [bxQ, bxC] = f_qx(bxL, gM, gD, gW)
 // V6.10: ชื่อกล่อง = ชื่อระดับเดียวกับแถว QT ใน Dashboard เท่านั้น (สีกล่องบอก Q)
 string bxNm = "QT " + (bxL == 1 ? "สัปดาห์" : bxL == 2 ? "วัน" : bxL == 3 ? "6 ชม." : "90 น.")
@@ -1436,12 +1423,6 @@ f_tf(int i, string tf) =>
         f_put(i, b1, b2, b3, b4, b5, dur)
     psEt.get(i) != px0
 
-// V6.11: H4/H1 ใช้ request.security อย่างเดียว (กราฟเทรด ≤ H1) · ลด token
-f_tfS(int i, string tf) =>
-    int px0 = psEt.get(i)
-    [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 250)
-    f_put(i, b1, b2, b3, b4, b5, int(timeframe.in_seconds(tf) * 1000))
-    psEt.get(i) != px0
 // ปิด TF ไหน = ไม่ดึงข้อมูล TF นั้นเลย
 bool hq0 = false
 bool hq1 = false
@@ -1449,9 +1430,9 @@ bool hq2 = false
 bool hq3 = false
 bool hq4 = false
 if psOn and ps0
-    hq0 := f_tfS(0, "240")
+    hq0 := f_tf(0, "240")
 if psOn and ps1
-    hq1 := f_tfS(1, "60")
+    hq1 := f_tf(1, "60")
 if psOn and ps2
     hq2 := f_tf(2, "30")
 if psOn and ps3
@@ -1917,7 +1898,7 @@ f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs,
         v += " ⚠P"
     string ev = t == 0 ? "" : (t == 1 ? "Judas: กวาด " + (fs > 0 ? "Low " : "High ") + rg + " แล้วปิดกลับ" : "Breakout: ปิดนอกกรอบ " + rg) + "\n"
     string key = "QT " + nm + " · Q" + str.tostring(q + 1) + " " + f_qn(L, q, md) + (md > 0 and q >= 1 ? " · " + mdn : "")
-    string tip = (md > 0 ? "โมเดล " + mdn + (md == 2 ? " (Q2 ไม่กวาด Q1 → M = Q3 · TO = Open " + (xTOq2 ? "Q2" : "Q3") + ")" : " (M = Q2 · TO = Open Q2)") + "\n" : "") + ev + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tO) + "\nSL " + f_m(sl) + " · TP " + f_m(tg) + "\nเป้า T25 " + f_m(f_tg(b, tO, e25)) + " · T75 " + f_m(f_tg(b, tO, e75)) + "\nรอบก่อน H " + f_m(pH) + " / L " + f_m(pL) + (dbl ? "\n⚠ ช่วง M กวาดทั้งสองฝั่ง: ทิศนับจากฝั่งที่กวาดล่าสุด เชื่อถือได้น้อยลง" : "") + (wdQ ? "\n⚠ Q1 กว้างผิดปกติ: อาจไม่ใช่ Accumulation" : "") + (wkJ ? "\n⚠ Judas อ่อน: ปิดกลับเข้ากรอบตื้น" : "") + (t == 0 ? "" : "\nสถิติเข้าที่ TO: ถึง TP ก่อน " + f_p(nEn > 0 ? 100.0 * nT / nEn : na) + " · ชน SL ก่อน " + f_p(nEn > 0 ? 100.0 * nS / nEn : na) + " (" + str.tostring(nEn) + " ไม้ · ที่เหลือจบรอบก่อน)" + (na(rr0) ? "" : "\nRR ที่ TO " + str.tostring(rr0, "0.0") + " (คุ้มทุนต้องชนะ > " + f_p(100 / (1 + rr0)) + ")") + "\nปิดรอบถูกฝั่ง TO " + f_p(wr) + " (" + str.tostring(nC) + " รอบ)")
+    string tip = (md > 0 ? "โมเดล " + mdn + (md == 2 ? " (Q2 ไม่กวาด Q1 → M = Q3 · TO = Open " + (xTOq2 ? "Q2" : "Q3") + ")" : " (M = Q2 · TO = Open Q2)") + "\n" : "") + ev + rg + " H " + f_m(h) + " · L " + f_m(l) + "\nTrue Open " + f_m(tO) + "\nSL " + f_m(sl) + " · TP " + f_m(tg)  + (dbl ? "\n⚠ ช่วง M กวาดทั้งสองฝั่ง: ทิศนับจากฝั่งที่กวาดล่าสุด เชื่อถือได้น้อยลง" : "") + (wdQ ? "\n⚠ Q1 กว้างผิดปกติ: อาจไม่ใช่ Accumulation" : "") + (wkJ ? "\n⚠ Judas อ่อน: ปิดกลับเข้ากรอบตื้น" : "") + (t == 0 ? "" : "\nสถิติเข้าที่ TO: ถึง TP ก่อน " + f_p(nEn > 0 ? 100.0 * nT / nEn : na) + " · ชน SL ก่อน " + f_p(nEn > 0 ? 100.0 * nS / nEn : na) + " (" + str.tostring(nEn) + " ไม้ · ที่เหลือจบรอบก่อน)" + (na(rr0) ? "" : "\nRR ที่ TO " + str.tostring(rr0, "0.0") + " (คุ้มทุนต้องชนะ > " + f_p(100 / (1 + rr0)) + ")") + "\nปิดรอบถูกฝั่ง TO " + f_p(wr) + " (" + str.tostring(nC) + " รอบ)")
     if pfW
         tip += "\n⚠P = ขัดกับ Daily Profile (" + (dpK == 9 ? "Search & Destroy" : dpK == 6 ? "London Ext → NY AM พักตัว" : "Profile ชี้ทิศตรงข้าม") + ")"
     f_k(r, key, v, q == 0 or t == 0 or rs != 0 ? color.gray : f_dc(b), tip)
@@ -2576,7 +2557,6 @@ bool sqTurn = sqV and sA1 == 1 and sB1 == 1 and sC1 == 1 and nz(dq[1]) == 3 and 
 var int sqSsT = na
 if ssConf
     sqSsT := time
-var int   sqT0 = na
 var int   sqStart = na
 if sqNew
     sqStart := time
