@@ -468,7 +468,125 @@ wPH = Wcf ? wPH_c : wPH_a
 wPL = Wcf ? wPL_c : wPL_a
 wRS = Wcf ? wRS_c : wRS_a
 wSL = Wcf ? wSL_c : wSL_a
-[dq_a, dMD_a, dO2_a, dTO_a, dH_a, dL_a, dFS_a, dT_a, dB_a, d25_a, d50_a, d75_a, dWR_a, dN_a, dPH_a, dPL_a, dRS_a, dSL_a, dq_c, dMD_c, dO2_c, dTO_c, dH_c, dL_c, dFS_c, dT_c, dB_c, d25_c, d50_c, d75_c, dWR_c, dN_c, dPH_c, dPL_c, dRS_c, dSL_c] = request.security(tk, tfD, f_ctx2(2), lookahead = lkD, calc_bars_count = 1600)
+f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
+    float aR = aH - aL
+    int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
+    bool  aX = aR >= ax * ad
+    bool  lU = lH > aH
+    bool  lD = lL < aL
+    int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (aD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= lx * ad ? 6 : 5) : 7
+    int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
+    [k, d]
+// V6.11: เวลาเปิด NY ของ Profile (gM: 06:00 NY = 720 · 09:30 NY = 930) · อัตโนมัติ: ฟิวเจอร์ส/ดัชนี (เช่น NQ) = 09:30 · อื่น ๆ (ทอง/FX) = 06:00
+int dpNyM = dpNy == "09:30 (ดัชนี)" ? 930 : dpNy == "06:00 (ทอง/FX)" ? 720 : (syminfo.type == "futures" or syminfo.type == "index") ? 930 : 720
+f_dpf(array<int> n, array<int> h, int k, string nm) =>
+    n.get(k) > 0 ? nm + " " + str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) + "  " : ""
+f_wr(array<int> n, array<int> h, int k, string nm) =>
+    nm + (n.get(k) > 0 ? str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) : "–") + " "
+// คำนวณบน H1 (~3 สัปดาห์) คงที่ทุก TF: สถิติ Profile · สถิติแผน QT วัน แยกตาม Profile และตามวัน · เกณฑ์อัตโนมัติ
+f_dpS(int t2, int b2, int rs2) =>
+    [nyM, dId, dw] = f_nt(true, time)
+    var float aH = na
+    var float aL = na
+    var float aO = na
+    var float aC = na
+    var float lH = na
+    var float lL = na
+    var float nH = na
+    var float nL = na
+    var float yH = na
+    var float yL = na
+    var float nO = na
+    var int   k0 = 0
+    var int   d0 = 0
+    var float a0 = na
+    var int   nD = 0
+    var array<float> dr = array.new<float>()
+    var array<float> aR = array.new<float>()
+    var array<float> lR = array.new<float>()
+    var array<int>   nK = array.new<int>(10, 0)
+    var array<int>   hK = array.new<int>(10, 0)
+    var array<int>   nP = array.new<int>(3, 0)
+    var array<int>   hP = array.new<int>(3, 0)
+    var array<int>   nW = array.new<int>(8, 0)
+    var array<int>   hW = array.new<int>(8, 0)
+    bool rec = time >= timenow - 1814400000   // นับเฉพาะ 3 สัปดาห์ล่าสุด
+    float axA = aR.size() >= 5 ? aR.percentile_nearest_rank(dpPct) : na
+    float lxA = lR.size() >= 5 ? lR.percentile_nearest_rank(dpPct) : na
+    float ax = dpAuto and not na(axA) ? axA : dpAx
+    float lx = dpAuto and not na(lxA) ? lxA : dpLx
+    if dId != dId[1] and not na(yH)
+        if rec and (k0 == 3 or k0 == 5 or k0 == 6 or k0 == 9) and not na(nO)
+            float nc = close[1]
+            bool hit = k0 == 6 ? nH - nL <= lH - lL : k0 == 9 ? math.abs(nc - nO) < 0.3 * a0 : (nc - nO) * d0 > 0
+            nK.set(k0, nK.get(k0) + 1)
+            hK.set(k0, hK.get(k0) + (hit ? 1 : 0))
+        // แผน QT วันของเมื่อวาน: ถึง TP (1) / ชน SL (-1) เท่านั้นที่นับ
+        int r1 = nz(rs2[1])
+        if rec and nz(t2[1]) != 0 and (r1 == 1 or r1 == -1)
+            int bd = nz(b2[1]) > 0 ? 1 : -1
+            int g  = k0 == 9 or k0 == 6 or ((k0 == 3 or k0 == 5) and d0 == -bd) ? 1 : (k0 == 3 or k0 == 5) and d0 == bd ? 0 : 2
+            nP.set(g, nP.get(g) + 1)
+            hP.set(g, hP.get(g) + (r1 == 1 ? 1 : 0))
+            int wd = nz(dw[1])
+            nW.set(wd, nW.get(wd) + 1)
+            hW.set(wd, hW.get(wd) + (r1 == 1 ? 1 : 0))
+        if not na(a0) and not na(aH)
+            aR.push((aH - aL) / a0)
+            if not na(lH)
+                lR.push((lH - lL) / a0)
+            if aR.size() > 15
+                aR.shift()
+            if lR.size() > 15
+                lR.shift()
+        dr.push(yH - yL)
+        if dr.size() > adN
+            dr.shift()
+        nD += rec ? 1 : 0
+        aH := na
+        aL := na
+        aO := na
+        aC := na
+        lH := na
+        lL := na
+        nH := na
+        nL := na
+        yH := na
+        yL := na
+        nO := na
+        k0 := 0
+        a0 := na
+    yH := na(yH) ? high : math.max(yH, high)
+    yL := na(yL) ? low : math.min(yL, low)
+    float ad = dr.size() >= 5 ? dr.avg() : na
+    a0 := na(a0) ? ad : a0
+    if nyM >= 120 and nyM < 360
+        aH := na(aH) ? high : math.max(aH, high)
+        aL := na(aL) ? low : math.min(aL, low)
+        aO := na(aO) ? open : aO
+        aC := close
+    else if nyM >= 360 and nyM < dpNyM
+        lH := na(lH) ? high : math.max(lH, high)
+        lL := na(lL) ? low : math.min(lL, low)
+    else if nyM >= dpNyM
+        if na(nO)
+            [k, d] = f_dpk(aH, aL, aO, aC, lH, lL, na, na, ad, ax, lx)
+            k0 := k
+            d0 := d
+            nO := open
+        nH := na(nH) ? high : math.max(nH, high)
+        nL := na(nL) ? low : math.min(nL, low)
+    string sP = f_dpf(nK, hK, 5, "Classic") + f_dpf(nK, hK, 3, "Trend") + f_dpf(nK, hK, 6, "Ext") + f_dpf(nK, hK, 9, "S&D") + "(" + str.tostring(nD) + " วัน)"
+    string sQ = "ตรง " + (nP.get(0) > 0 ? str.tostring(hP.get(0)) + "/" + str.tostring(nP.get(0)) : "–") + " · ⚠P " + (nP.get(1) > 0 ? str.tostring(hP.get(1)) + "/" + str.tostring(nP.get(1)) : "–") + " · ไม่ชัด " + (nP.get(2) > 0 ? str.tostring(hP.get(2)) + "/" + str.tostring(nP.get(2)) : "–")
+    string sW = f_wr(nW, hW, 2, "จ") + f_wr(nW, hW, 3, "อ") + f_wr(nW, hW, 4, "พ") + f_wr(nW, hW, 5, "พฤ") + f_wr(nW, hW, 6, "ศ")
+    bool   wB = nW.get(dw) >= 2 and hW.get(dw) * 1.0 / nW.get(dw) < 0.34
+    [sP, sQ, sW, ax, lx, wB]
+// V6.11: QT วัน + สถิติ Daily Profile ใน context เดียว (ใช้ f_level(2) ชุดเดียว · ประหยัด token/ความหนัก)
+f_ctxD() =>
+    [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl] = f_level(2)
+    [sP, sQ, sW, ax, lx, wB] = f_dpS(t, b, rs)
+    [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl, q[1], md[1], o2[1], tOp[1], h[1], l[1], fs[1], t[1], b[1], e25[1], tp[1], e75[1], wr[1], n[1], pH[1], pL[1], rs[1], sl[1], sP, sQ, sW, ax, lx, wB]
+[dq_a, dMD_a, dO2_a, dTO_a, dH_a, dL_a, dFS_a, dT_a, dB_a, d25_a, d50_a, d75_a, dWR_a, dN_a, dPH_a, dPL_a, dRS_a, dSL_a, dq_c, dMD_c, dO2_c, dTO_c, dH_c, dL_c, dFS_c, dT_c, dB_c, d25_c, d50_c, d75_c, dWR_c, dN_c, dPH_c, dPL_c, dRS_c, dSL_c, dpStx, dpPlx, dpWkx, dpAxU, dpLxU, dpWkB] = request.security(tk, tfD, f_ctxD(), lookahead = lkD, calc_bars_count = 1600)
 bool Dcf = not rtOn or (chS < timeframe.in_seconds(tfD) and barstate.ishistory and not barstate.islast)
 dq = Dcf ? dq_c : dq_a
 dMD = Dcf ? dMD_c : dMD_a
@@ -1657,124 +1775,6 @@ float adBot = tdH - adr
 float adU   = na(adr) or adr == 0 ? na : (tdH - tdL) / adr * 100
 // V6.9 Daily Profile: Asia 20–00 (Asian Range) · London 00–06 (gM 360–720) · NY 06–18 (gM ≥ 720) เวลา NY
 // 1 Asia ขยายตัว · 2 Asia สร้างกรอบ · 3 Trend (NY ไปต่อทาง Asia) · 4 Asia ขยาย แต่ London สวน · 5 Classic (NY กลับตัว) · 6 London Ext · 7 London ยังในกรอบ · 9 Search & Destroy
-f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
-    float aR = aH - aL
-    int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
-    bool  aX = aR >= ax * ad
-    bool  lU = lH > aH
-    bool  lD = lL < aL
-    int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (aD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= lx * ad ? 6 : 5) : 7
-    int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
-    [k, d]
-// V6.11: เวลาเปิด NY ของ Profile (gM: 06:00 NY = 720 · 09:30 NY = 930) · อัตโนมัติ: ฟิวเจอร์ส/ดัชนี (เช่น NQ) = 09:30 · อื่น ๆ (ทอง/FX) = 06:00
-int dpNyM = dpNy == "09:30 (ดัชนี)" ? 930 : dpNy == "06:00 (ทอง/FX)" ? 720 : (syminfo.type == "futures" or syminfo.type == "index") ? 930 : 720
-f_dpf(array<int> n, array<int> h, int k, string nm) =>
-    n.get(k) > 0 ? nm + " " + str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) + "  " : ""
-f_wr(array<int> n, array<int> h, int k, string nm) =>
-    nm + (n.get(k) > 0 ? str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) : "–") + " "
-// คำนวณบน H1 (~3 สัปดาห์) คงที่ทุก TF: สถิติ Profile · สถิติแผน QT วัน แยกตาม Profile และตามวัน · เกณฑ์อัตโนมัติ
-f_dpS() =>
-    [nyM, dId, dw] = f_nt(true, time)
-    [q2, md2, o22, tO2, h2, l2, fs2, t2, b2, e252, tp2, e752, wr2, n2, pH2, pL2, rs2, sl2] = f_level(2)
-    var float aH = na
-    var float aL = na
-    var float aO = na
-    var float aC = na
-    var float lH = na
-    var float lL = na
-    var float nH = na
-    var float nL = na
-    var float yH = na
-    var float yL = na
-    var float nO = na
-    var int   k0 = 0
-    var int   d0 = 0
-    var float a0 = na
-    var int   nD = 0
-    var array<float> dr = array.new<float>()
-    var array<float> aR = array.new<float>()
-    var array<float> lR = array.new<float>()
-    var array<int>   nK = array.new<int>(10, 0)
-    var array<int>   hK = array.new<int>(10, 0)
-    var array<int>   nP = array.new<int>(3, 0)
-    var array<int>   hP = array.new<int>(3, 0)
-    var array<int>   nW = array.new<int>(8, 0)
-    var array<int>   hW = array.new<int>(8, 0)
-    bool rec = time >= timenow - 1814400000   // นับเฉพาะ 3 สัปดาห์ล่าสุด
-    float axA = aR.size() >= 5 ? aR.percentile_nearest_rank(dpPct) : na
-    float lxA = lR.size() >= 5 ? lR.percentile_nearest_rank(dpPct) : na
-    float ax = dpAuto and not na(axA) ? axA : dpAx
-    float lx = dpAuto and not na(lxA) ? lxA : dpLx
-    if dId != dId[1] and not na(yH)
-        if rec and (k0 == 3 or k0 == 5 or k0 == 6 or k0 == 9) and not na(nO)
-            float nc = close[1]
-            bool hit = k0 == 6 ? nH - nL <= lH - lL : k0 == 9 ? math.abs(nc - nO) < 0.3 * a0 : (nc - nO) * d0 > 0
-            nK.set(k0, nK.get(k0) + 1)
-            hK.set(k0, hK.get(k0) + (hit ? 1 : 0))
-        // แผน QT วันของเมื่อวาน: ถึง TP (1) / ชน SL (-1) เท่านั้นที่นับ
-        int r1 = nz(rs2[1])
-        if rec and nz(t2[1]) != 0 and (r1 == 1 or r1 == -1)
-            int bd = nz(b2[1]) > 0 ? 1 : -1
-            int g  = k0 == 9 or k0 == 6 or ((k0 == 3 or k0 == 5) and d0 == -bd) ? 1 : (k0 == 3 or k0 == 5) and d0 == bd ? 0 : 2
-            nP.set(g, nP.get(g) + 1)
-            hP.set(g, hP.get(g) + (r1 == 1 ? 1 : 0))
-            int wd = nz(dw[1])
-            nW.set(wd, nW.get(wd) + 1)
-            hW.set(wd, hW.get(wd) + (r1 == 1 ? 1 : 0))
-        if not na(a0) and not na(aH)
-            aR.push((aH - aL) / a0)
-            if not na(lH)
-                lR.push((lH - lL) / a0)
-            if aR.size() > 15
-                aR.shift()
-            if lR.size() > 15
-                lR.shift()
-        dr.push(yH - yL)
-        if dr.size() > adN
-            dr.shift()
-        nD += rec ? 1 : 0
-        aH := na
-        aL := na
-        aO := na
-        aC := na
-        lH := na
-        lL := na
-        nH := na
-        nL := na
-        yH := na
-        yL := na
-        nO := na
-        k0 := 0
-        a0 := na
-    yH := na(yH) ? high : math.max(yH, high)
-    yL := na(yL) ? low : math.min(yL, low)
-    float ad = dr.size() >= 5 ? dr.avg() : na
-    a0 := na(a0) ? ad : a0
-    if nyM >= 120 and nyM < 360
-        aH := na(aH) ? high : math.max(aH, high)
-        aL := na(aL) ? low : math.min(aL, low)
-        aO := na(aO) ? open : aO
-        aC := close
-    else if nyM >= 360 and nyM < dpNyM
-        lH := na(lH) ? high : math.max(lH, high)
-        lL := na(lL) ? low : math.min(lL, low)
-    else if nyM >= dpNyM
-        if na(nO)
-            [k, d] = f_dpk(aH, aL, aO, aC, lH, lL, na, na, ad, ax, lx)
-            k0 := k
-            d0 := d
-            nO := open
-        nH := na(nH) ? high : math.max(nH, high)
-        nL := na(nL) ? low : math.min(nL, low)
-    string sP = f_dpf(nK, hK, 5, "Classic") + f_dpf(nK, hK, 3, "Trend") + f_dpf(nK, hK, 6, "Ext") + f_dpf(nK, hK, 9, "S&D") + "(" + str.tostring(nD) + " วัน)"
-    string sQ = "ตรง " + (nP.get(0) > 0 ? str.tostring(hP.get(0)) + "/" + str.tostring(nP.get(0)) : "–") + " · ⚠P " + (nP.get(1) > 0 ? str.tostring(hP.get(1)) + "/" + str.tostring(nP.get(1)) : "–") + " · ไม่ชัด " + (nP.get(2) > 0 ? str.tostring(hP.get(2)) + "/" + str.tostring(nP.get(2)) : "–")
-    string sW = f_wr(nW, hW, 2, "จ") + f_wr(nW, hW, 3, "อ") + f_wr(nW, hW, 4, "พ") + f_wr(nW, hW, 5, "พฤ") + f_wr(nW, hW, 6, "ศ")
-    bool   wB = nW.get(dw) >= 2 and hW.get(dw) * 1.0 / nW.get(dw) < 0.34
-    [sP, sQ, sW, ax, lx, wB]
-[dpStx, dpPlx, dpWkx, dpAxU, dpLxU, dpWkB] = if dpOn and intra and (dpSt or dpAuto)
-    request.security(tk, "60", f_dpS(), lookahead = barmerge.lookahead_off, calc_bars_count = 600)
-else
-    ["", "", "", float(na), float(na), false]
 float dpAxE = na(dpAxU) ? dpAx : dpAxU
 float dpLxE = na(dpLxU) ? dpLx : dpLxU
 var float asO = na
