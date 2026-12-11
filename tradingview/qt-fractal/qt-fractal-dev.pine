@@ -2490,7 +2490,7 @@ if showDash and barstate.islast and intra and qjOn
 // V6.16: Protected Swing (QT) แสดงราคาในแดชบอร์ดอย่างเดียว · W สัปดาห์ · D วัน · S จุดกวาด Q3 Judas (= SL ของแต่ละชั้น)
 // rs: 0 ยังทำงาน · 1 ถึงเป้า · -1 ชน SL · 3 จบแบบอื่น (ไม่ย่อมาเข้า / หมดวัน)
 f_ps(string n, float b, float p, int rs) =>
-    na(p) or nz(b) == 0 ? "" : n + (b > 0 ? "▲" : "▼") + f_m(p) + (rs == -1 ? "✗จบ" : rs == 1 or rs == 2 ? "✓จบ" : rs == 3 ? "–จบ" : math.abs(close - p) < 0.3 * nz(adr, 1e9) ? "⚠" : "") + " "
+    na(p) or nz(b) == 0 ? "" : n + (b > 0 ? "▲" : "▼") + f_m(p) + (rs == -1 ? "✗จบ" : rs == 1 ? "✓จบ" : rs == 2 or rs == 3 ? "–จบ" : math.abs(close - p) < 0.3 * nz(adr, 1e9) ? "⚠" : "") + " "
 // Q3 Judas: แสดงถึงสิ้นวันที่สถานะเปลี่ยนล่าสุด
 var int qjDy = na
 if qjS != qjS[1]
@@ -2499,7 +2499,7 @@ if showDash and barstate.islast and intra
     int qjR = qjS == 5 ? 1 : qjS == -1 ? -1 : qjS == -2 or qjS == -3 ? 3 : 0
     string psV = f_ps("W", wB, wSL, int(nz(wRS))) + f_ps("D", dB, dSL, int(nz(dRS))) + f_ps("6", sB, sSL, int(nz(sRS))) + f_ps("9", uB, uSL, int(nz(uRS))) + f_ps("S", qjS != 0 and qjDy == gD ? qjD : 0, qjSL, qjR)
     td.cell(0, 21, "Protected Swing", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
-    td.cell(1, 21, psV == "" ? "–" : psV, text_color = chart.fg_color, text_size = tsz, text_halign = text.align_right, tooltip = "ปลายไส้ช่วง Manipulation ฝั่งตรงข้ามทิศ = SL ของชั้นนั้น · ราคาย่อมารีเทสได้แต่ไม่ควรทะลุ\nW สัปดาห์ · D วัน · 6 Session 6 ชม. · 9 รอบ 90 นาที · S Q3 Judas (ถึงสิ้นวัน)\n⚠ ห่างราคา < 0.3 ADR · ✓จบ ไม้ถึงเป้าแล้ว · ✗จบ ชน SL (แผนล้ม) · –จบ ไม่ย่อมาเข้า/หมดวัน")
+    td.cell(1, 21, psV == "" ? "–" : psV, text_color = chart.fg_color, text_size = tsz, text_halign = text.align_right, tooltip = "ปลายไส้ช่วง Manipulation ฝั่งตรงข้ามทิศ = SL ของชั้นนั้น · ราคาย่อมารีเทสได้แต่ไม่ควรทะลุ\nW สัปดาห์ · D วัน · 6 Session 6 ชม. · 9 รอบ 90 นาที · S Q3 Judas (ถึงสิ้นวัน)\n⚠ ห่างราคา < 0.3 ADR · ✓จบ ไม้ถึงเป้าแล้ว · ✗จบ ชน SL (แผนล้ม) · –จบ ถึงเป้าโดยไม่ย่อมาเข้า / หมดวัน")
 
 // ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
 // รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
