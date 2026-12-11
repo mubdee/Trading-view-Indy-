@@ -459,15 +459,9 @@ wL = Wcf ? wL_c : wL_a
 wFS = Wcf ? wFS_c : wFS_a
 wT = Wcf ? wT_c : wT_a
 wB = Wcf ? wB_c : wB_a
-w25 = Wcf ? w25_c : w25_a
-w50 = Wcf ? w50_c : w50_a
-w75 = Wcf ? w75_c : w75_a
-wWR = Wcf ? wWR_c : wWR_a
-wN = Wcf ? wN_c : wN_a
 wPH = Wcf ? wPH_c : wPH_a
 wPL = Wcf ? wPL_c : wPL_a
 wRS = Wcf ? wRS_c : wRS_a
-wSL = Wcf ? wSL_c : wSL_a
 f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
     float aR = aH - aL
     int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
@@ -1442,6 +1436,12 @@ f_tf(int i, string tf) =>
         f_put(i, b1, b2, b3, b4, b5, dur)
     psEt.get(i) != px0
 
+// V6.11: H4/H1 ใช้ request.security อย่างเดียว (กราฟเทรด ≤ H1) · ลด token
+f_tfS(int i, string tf) =>
+    int px0 = psEt.get(i)
+    [b1, b2, b3, b4, b5] = request.security(tk, tf, f_ev(), lookahead = barmerge.lookahead_off, calc_bars_count = 250)
+    f_put(i, b1, b2, b3, b4, b5, int(timeframe.in_seconds(tf) * 1000))
+    psEt.get(i) != px0
 // ปิด TF ไหน = ไม่ดึงข้อมูล TF นั้นเลย
 bool hq0 = false
 bool hq1 = false
@@ -1449,9 +1449,9 @@ bool hq2 = false
 bool hq3 = false
 bool hq4 = false
 if psOn and ps0
-    hq0 := f_tf(0, "240")
+    hq0 := f_tfS(0, "240")
 if psOn and ps1
-    hq1 := f_tf(1, "60")
+    hq1 := f_tfS(1, "60")
 if psOn and ps2
     hq2 := f_tf(2, "30")
 if psOn and ps3
@@ -1961,8 +1961,6 @@ float plRR = plD != 0 and plRk > 0 and plRw > 0 ? plRw / plRk : na
 // พร้อมเข้า ● = ราคาอยู่ฝั่ง ✓ + QT 90 น. ยืนยันทิศเดียวกัน + ไม่มี ⚠ + RR ถึงเกณฑ์
 bool  plRo = rrMin <= 0 or (not na(plRR) and plRR >= rrMin)
 bool  rdy  = plIn and plU and not plX and plRo
-bool  rdyB = rdy and plD > 0
-bool  rdyS = rdy and plD < 0
 // ○ ล่วงหน้า: ยังไม่มีแผนที่ยืนยัน แต่ลำดับของวัน / 6 ชม. ได้ MSS แล้ว · เป้า = อีกฝั่งของกรอบที่ถูกกวาด
 int   eaK  = not sqOn or plD != 0 ? 0 : lvD and cxD and (sqD.st == 5 or f_sqN(sqD)) ? 1 : lv6 and cx6 and (sq6.st == 5 or f_sqN(sq6)) ? 2 : 0
 Sq    eaO  = eaK == 1 ? sqD : eaK == 2 ? sq6 : sq0
@@ -1971,8 +1969,6 @@ float eaRk = eaO.d > 0 ? close - eaO.sl : eaO.sl - close
 float eaRw = eaO.d > 0 ? eaT - close : close - eaT
 float eaRR = eaK != 0 and eaRk > 0 and eaRw > 0 ? eaRw / eaRk : na
 bool  eaR  = eaK != 0 and not (eaK == 1 ? iv3D : iv36) and not (eaK == 2 and mn6) and f_sqN(eaO) and f_cf(eaO, eaK == 1) and ssD != -eaO.d and (rrMin <= 0 or (not na(eaRR) and eaRR >= rrMin))
-bool  eaB  = eaR and eaO.d > 0
-bool  eaS  = eaR and eaO.d < 0
 
 if showDash and barstate.islast
     string agr = ""
