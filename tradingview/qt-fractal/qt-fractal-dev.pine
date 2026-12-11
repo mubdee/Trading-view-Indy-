@@ -2055,17 +2055,7 @@ if showDash and barstate.islast
         f_k(19, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (20–00 NY) กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAxE, "0.00") + (dpAuto ? " อัตโนมัติ" : "") + ")\nLondon (00–06 NY) กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLxE, "0.00") + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
-alertcondition(rdyB and not rdyB[1], "พร้อมเข้า ● BUY", "QT FRACTAL: พร้อมเข้า BUY | {{ticker}} {{close}}")
-alertcondition(rdyS and not rdyS[1], "พร้อมเข้า ● SELL", "QT FRACTAL: พร้อมเข้า SELL | {{ticker}} {{close}}")
-alertcondition(eaB and not eaB[1], "เข้าได้ ○ BUY (ล่วงหน้า)", "QT FRACTAL: ล่วงหน้า BUY | {{ticker}} {{close}}")
-alertcondition(eaS and not eaS[1], "เข้าได้ ○ SELL (ล่วงหน้า)", "QT FRACTAL: ล่วงหน้า SELL | {{ticker}} {{close}}")
-alertcondition(dT != 0 and nz(dT[1]) == 0, "QT วัน ยืนยัน", "QT FRACTAL: setup QT วันยืนยันแล้ว (Judas/Breakout)")
-alertcondition(sT != 0 and nz(sT[1]) == 0, "QT 6 ชม. ยืนยัน", "QT FRACTAL: setup QT 6 ชม. ยืนยันแล้ว")
-alertcondition(dpK == 9 and nz(dpK[1]) != 9, "Daily Profile: Search & Destroy", "QT FRACTAL: ⚠ Search & Destroy (กวาดสองฝั่ง) · งด/ลดความเสี่ยง | {{ticker}}")
-alertcondition(dpK == 6 and nz(dpK[1]) != 6, "Daily Profile: London Extended", "QT FRACTAL: ⚠ London Extended · NY AM มักพักตัว | {{ticker}}")
-alertcondition(psNew, "PSP", "QT FRACTAL: PSP ใหม่ (H4–M5)")
-alertcondition(ssConf, "QT SSMT ยืนยัน", "QT FRACTAL: SSMT ยืนยัน (ปิด Quarter วัน / 6 ชม.)")
-alertcondition(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่", "QT FRACTAL: CRT ใหม่ (M30–W)")
+// V6.11: ย้ายทั้งหมดไปเป็น Alert รวมตัวเดียว (ท้ายไฟล์) · ลด token
 
 // ════════════════════════════════════════════════════════════════
 // ███ OB PRO (TF กราฟ) — จาก MSNR&OB&QT Super · Supply & Demand / Orderblocks 3 แท่ง ███
@@ -2498,8 +2488,6 @@ bool be1 = o1 and n1 and not na(x1d) and f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), 
 bool c0  = swOn and u0 and barstate.isconfirmed
 bool bu0 = swOn and u0 and f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe.period), false, chS * 1000)
 bool be0 = swOn and u0 and f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false, chS * 1000)
-alertcondition(bu0 or bu1 or bu2 or bu3 or bu4, "Sweep Low (TF ใหญ่)", "Sweep Low | {{ticker}}")
-alertcondition(be0 or be1 or be2 or be3 or be4, "Sweep High (TF ใหญ่)", "Sweep High | {{ticker}}")
 // ███ V6.2 X4: แผน Q4 (X) ของ AMDX ต่อทางเดียวกับ D · คาดการณ์ Q1 (ไซด์ / วิ่ง) ███
 // แผน X4: โมเดล AMDX + setup ยืนยันแล้ว + Q3 (D) ปิดไปทางเดียวกับแผน → Q4 เข้าต่อทางเดิม
 //   SELL เหนือ Open Q4 / BUY ใต้ Open Q4 · SL = เลย High/Low ของ Q3 (+5% กรอบ) · TP = ขยาย 50% ของกรอบ Q3 เลยอีกฝั่ง · หมดอายุเมื่อจบ Q4
@@ -2570,8 +2558,6 @@ if showDash and barstate.islast and intra
     td.cell(0, 22, "คาด Q1", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, 22, qv, text_color = color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_right, tooltip = "คาดการณ์ตอนเริ่ม Q1 ของรอบปัจจุบัน\nQ4ก่อน = กรอบ Q4 รอบก่อน ÷ ค่ากลางกรอบ Q4 ย้อนหลัง (< 0.7 = วิ่ง · > 1.5 = ไซด์)\nชั้นใหญ่ = ช่วงของ QT ชั้นที่ใหญ่กว่า (D/X = วิ่ง · A = ไซด์ · M = หลอก)\nถูก % = เทียบกับกรอบ Q1 จริง (≥ ค่ากลางกรอบ Q1 ย้อนหลัง = วิ่ง) ในข้อมูลที่โหลด · ตัวอย่างน้อย = ยังเชื่อไม่ได้")
 
-alertcondition((xdSt == 1 and nz(xdSt[1]) != 1) or (xsSt == 1 and nz(xsSt[1]) != 1), "Q4 X ต่อทาง: แผนใหม่", "QT FRACTAL: แผน Q4 (X) ต่อทาง | {{ticker}} {{close}}")
-alertcondition((xdSt == 2 and nz(xdSt[1]) == 1) or (xsSt == 2 and nz(xsSt[1]) == 1), "Q4 X ต่อทาง: ราคาเข้า", "QT FRACTAL: แผน Q4 (X) ราคาเข้าแล้ว | {{ticker}} {{close}}")
 // ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
 // รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
 // เรียงตรงกัน (111 · 222 · 333 · 444) = ⚡ · 444 → 111 = ทุกชั้นจบรอบพร้อมกัน · กลุ่ม 369 = ผลรวมเลข 3 / 6 / 9
@@ -2644,9 +2630,6 @@ if showDash and barstate.islast and intra
     td.cell(0, 23, "Sequence", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, 23, sqTx, text_color = sqAl ? color.new(#ff9800, 0) : color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_right, tooltip = "รหัส = Q วัน (Session 6 ชม.) - Q รอบ 90 น. - Q รอบย่อย 22.5 น. (เวลา NY)\n⚡ = ทุกชั้นอยู่ Q เดียวกัน (111/222/333/444) · 444 → 111 = จบรอบพร้อมกัน\nกลุ่ม 3/6/9 = ผลรวมเลข (แนวคิด 369 · ยังไม่มีหลักฐานทางสถิติ)\nSSMT ✓ = มี SSMT ยืนยันในช่วง ⚡ นี้\nกลับตัว % = ทิศ 90 น. หลังเริ่ม ⚡ สวนกับ 90 น. ก่อนหน้า (นับในข้อมูลที่โหลด)")
 
-alertcondition(sqNew, "Sequence ⚡ เรียงตรงกัน", "QT FRACTAL: Sequence เรียงตรงกัน (111/222/333/444) | {{ticker}} {{close}}")
-alertcondition(sqTurn, "Sequence 444 → 111", "QT FRACTAL: Sequence 444 → 111 | {{ticker}} {{close}}")
-alertcondition(sqSs and not sqSs[1], "Sequence ⚡ + SSMT", "QT FRACTAL: SSMT ในช่วง Sequence เรียงตรงกัน | {{ticker}} {{close}}")
 
 // ═══════════════════════════ V6.11: ALERT รวมตัวเดียว ═══════════════════════════
 // ตั้ง Alert เดียว: Condition = QT FRACTAL → "Any alert() function call" · ข้อความบอกเหตุการณ์ + ราคา
@@ -2667,6 +2650,8 @@ if alOn and barstate.isconfirmed
         am += f_al(sqNew, "Sequence ⚡ เรียงตรงกัน")
         am += f_al(sqTurn, "Sequence 444 → 111")
         am += f_al((xdSt == 1 and nz(xdSt[1]) != 1) or (xsSt == 1 and nz(xsSt[1]) != 1), "Q4 X ต่อทาง: แผนใหม่")
+        am += f_al((xdSt == 2 and nz(xdSt[1]) == 1) or (xsSt == 2 and nz(xsSt[1]) == 1), "Q4 X ต่อทาง: ราคาเข้า")
+        am += f_al(sqSs and not sqSs[1], "Sequence ⚡ + SSMT")
     if alPs
         am += f_al(psNew, "PSP ใหม่")
         am += f_al(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่")
