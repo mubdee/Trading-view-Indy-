@@ -2638,6 +2638,3 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 19, 1, 23)
     td.clear(0, 26, 1, 28)
 
-
-// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
-plot(plD * 10 + (rdy ? 1 : eaR ? (eaO.d > 0 ? 2 : 3) : 0) + (dRS == -1 ? 100 : dRS == 1 ? 200 : 0), "dbg_e", display = display.data_window)
