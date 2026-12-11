@@ -2493,6 +2493,16 @@ if showDash and barstate.islast and intra and qjOn
     td.cell(0, 22, "Q3 Judas", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, 22, jv, text_color = qjS >= 2 ? f_dc(qjD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "เวลาไทย · Asia Q3 " + f_th(21, 0) + "–" + f_th(22, 30) + " · London Q3 " + f_th(3, 0) + "–" + f_th(4, 30) + " · NY AM Q3 " + f_th(9, 0) + "–" + f_th(10, 30) + " (333 ⚡ · B) กวาด High/Low ของ Q2\nNY PM Q2 " + f_th(13, 30) + "–" + f_th(15, 0) + " กวาด Q1 (B) · ต้องกวาดฝั่งเดียวแล้วปิดกลับเข้ากรอบ\nตั้ง limit ที่ " + str.tostring(qjF * 100, "#.#") + "% ของไส้ (Asia 50%) · SL จุดกวาดสุด · TP1 อีกฝั่งของรอบก่อน · TP2 = TP1 + ระยะเดียวกัน\nไม่ย่อมาเข้าภายใน session = ยกเลิก · สแกนทอง 204 วัน: London 61.8% +71.5R / 41 ไม้ (ชนะ ~24% · RR สูง)")
 
+// ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
+// รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
+// เรียงตรงกัน (111 · 222 · 333 · 444) = ⚡ · 444 → 111 = ทุกชั้นจบรอบพร้อมกัน · กลุ่ม 369 = ผลรวมเลข 3 / 6 / 9
+// SSMT ยืนยันในช่วงที่เรียงตรงกัน = ⚡ SSMT · สถิติกลับตัว: ทิศ 90 น. หลังเริ่มช่วง ⚡ สวนกับทิศ 90 น. ก่อนหน้า
+// ════════════════════════════════════════════════════════════════
+string SQG = "⑭ QT Sequence (V6.2 SEQ)"
+bool   sqOn2 = input.bool(true, "QT Sequence", group = SQG)
+bool   sqBg  = input.bool(true, "ไฮไลต์พื้นหลังช่วงเรียงตรงกัน", group = SQG)
+color  sqCol = input.color(color.new(#ffd600, 88), "สีไฮไลต์", group = SQG)
+
 int  sA1 = nz(dq) + 1
 int  sB1 = nz(sq) + 1
 int  sC1 = nz(uq) + 1
