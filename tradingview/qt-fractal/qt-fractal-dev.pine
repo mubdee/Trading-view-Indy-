@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.17.1 • Quarterly Theory", "QT FRACTAL V6.17.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.17.2 • Quarterly Theory", "QT FRACTAL V6.17.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -1063,6 +1063,33 @@ f_m5() =>
     [c0, c1, c2, c3, c4, c5, c6, c7] = f_ssqA()
     [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, c0, c1, c2, c3, c4, c5, c6, c7]
 [sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, qjD, qjS, qjE, qjSL, qjT1, qjT2, qjX, qjA, sqOkS, sqAllS, uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL, ssA_, ssB_, ssC_, sqD_, sq6_, sq9_, dxA_, dxB_] = request.security(tk, tfS, f_m5(), lookahead = barmerge.lookahead_off, calc_bars_count = 2000)
+// V6.17.2: TF กราฟเล็กกว่า M5 → object (SSMT · ลำดับ 6 ขั้น · DXY) ใช้ค่าตอนแท่ง M5 ปิดเท่านั้น (เดิมย้อนหลังขึ้นก่อนแท่ง M5 ปิด ≤4 นาที)
+var Ss hS1 = na
+var Ss hS2 = na
+var Ss hS3 = na
+var Ss hS4 = na
+var Ss hS5 = na
+var Sq hQ1 = na
+var Sq hQ2 = na
+var Sq hQ3 = na
+if chS >= 300 or time_close % 300000 == 0
+    hS1 := ssA_
+    hS2 := ssB_
+    hS3 := ssC_
+    hS4 := dxA_
+    hS5 := dxB_
+    hQ1 := sqD_
+    hQ2 := sq6_
+    hQ3 := sq9_
+else
+    ssA_ := hS1
+    ssB_ := hS2
+    ssC_ := hS3
+    dxA_ := hS4
+    dxB_ := hS5
+    sqD_ := hQ1
+    sq6_ := hQ2
+    sq9_ := hQ3
 Ss sA = not ssOn or na(ssA_) ? ss0 : ssA_
 Ss sS6 = not ssOn or na(ssB_) or not ss6 ? ss0 : ssB_
 Ss sS9 = not ssOn or na(ssC_) or not ss9 ? ss0 : ssC_
