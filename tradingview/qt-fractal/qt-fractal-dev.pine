@@ -2585,6 +2585,3 @@ if dashCm and showDash and barstate.islast
 
 
 
-// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
-plot(qjS * 10 + qjD, "dbg_s", display = display.data_window)
-plot(qjE, "dbg_e", display = display.data_window)
