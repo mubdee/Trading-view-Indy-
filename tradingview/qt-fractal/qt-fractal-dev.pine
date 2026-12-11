@@ -145,7 +145,6 @@ alEn  = input.bool(true, "● / ○ เข้าได้", inline = "a1", group
 alQt  = input.bool(true, "QT ยืนยัน", inline = "a1", group = G14)
 alPf  = input.bool(true, "Daily Profile", inline = "a1", group = G14)
 alSs  = input.bool(true, "SSMT · Sequence · Q4 X", inline = "a2", group = G14)
-alPs  = input.bool(false, "PSP · CRT · Sweep", inline = "a2", group = G14)
 
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY  = "America/New_York"
@@ -1908,7 +1907,7 @@ f_wkr() =>
     string rg = wMD == 2 ? "Q2" : "Q1"
     string v = wq == 0 ? "Q1 สะสม · รอโครงสร้าง" : wFS != 0 and wT == 0 ? "กวาด " + (wFS < 0 ? "High " : "Low ") + rg + " · รอปิด Q" + str.tostring(wq + 1) : wT == 0 ? (wMD == 1 and wq == 1 ? "รอกวาด Q1 H/L" : "ยังไม่มีโครงสร้าง") : (wB > 0 ? "▲ ขาขึ้น" : "▼ ขาลง") + (wRS == -1 ? " ✗ เสียแล้ว" : "") + " · " + (close >= wTO ? "เหนือ" : "ใต้") + " TWO " + f_m(wTO)
     v += isFri ? " · ศุกร์ ปิดในวัน" : cfW != 0 and wq < 3 ? " · ถือข้ามวัน " + (cfW > 0 ? "▲" : "▼") + " ได้" : " · ปิดในวัน"
-    string tip = "QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)\n" + rg + " H " + f_m(wH) + " · L " + f_m(wL) + "\nTWO " + f_m(wTO) + "\nPWH " + f_m(wPH) + (wkH > wPH ? " ✓" : "") + " · PWL " + f_m(wPL) + (wkL < wPL ? " ✓" : "") + "\nถือข้ามวันได้เมื่อ: ทิศ W ยืนยันแล้ว · ยังไม่ถึงพฤหัส · ไม่ใช่วันศุกร์"
+    string tip = "QT สัปดาห์ = ดูโครงสร้างอย่างเดียว (ไม่มี Entry/SL/TP)\n" + rg + " H " + f_m(wH) + " · L " + f_m(wL) + "\nTWO " + f_m(wTO) + "\nถือข้ามวันได้เมื่อ: ทิศ W ยืนยันแล้ว · ยังไม่ถึงพฤหัส · ไม่ใช่วันศุกร์"
     f_k(4, "QT สัปดาห์ · Q" + str.tostring(wq + 1) + " " + f_qn(1, wq, wMD) + (wMD > 0 and wq >= 1 ? " · " + (wMD == 2 ? "XAMD" : "AMDX") : ""), v, wq == 0 or wT == 0 or wRS == -1 ? color.gray : f_dc(wB), tip)
 
 // ── แผนวันนี้: ใช้ setup QT วัน · ถ้าไม่มี/จบแล้ว → setup 6 ชม. (คำนวณทุกแท่ง เพื่อใช้กับ Alert)
@@ -2621,7 +2620,7 @@ if alOn and barstate.isconfirmed
         am += f_al(dT != 0 and nz(dT[1]) == 0, "QT วัน ยืนยัน " + f_bs(dB) + " · TO " + f_m(dTO))
         am += f_al(sT != 0 and nz(sT[1]) == 0, "QT 6 ชม. ยืนยัน " + f_bs(sB) + " · TO " + f_m(sTO))
     if alPf
-        am += f_al(dpK != nz(dpK[1]) and (dpK == 3 or dpK == 5 or dpK == 6 or dpK == 9), "Profile: " + (dpK == 3 ? "Trend " : dpK == 5 ? "Classic " : dpK == 6 ? "⚠ London Ext " : "⚠ Search & Destroy ") + (dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : "") + (na(dpTg) ? "" : " · เป้า " + f_m(dpTg)))
+        am += f_al(dpK != nz(dpK[1]) and (dpK == 3 or dpK == 5 or dpK == 6 or dpK == 9), "Profile: " + (dpK == 3 ? "Trend " : dpK == 5 ? "Classic " : dpK == 6 ? "⚠ London Ext " : "⚠ Search & Destroy ") + (dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : "")
     if alSs
         am += f_al(ssConf, "SSMT ยืนยัน")
         am += f_al(sqNew, "Sequence ⚡ เรียงตรงกัน")
@@ -2629,11 +2628,6 @@ if alOn and barstate.isconfirmed
         am += f_al((xdSt == 1 and nz(xdSt[1]) != 1) or (xsSt == 1 and nz(xsSt[1]) != 1), "Q4 X ต่อทาง: แผนใหม่")
         am += f_al((xdSt == 2 and nz(xdSt[1]) == 1) or (xsSt == 2 and nz(xsSt[1]) == 1), "Q4 X ต่อทาง: ราคาเข้า")
         am += f_al(sqSs and not sqSs[1], "Sequence ⚡ + SSMT")
-    if alPs
-        am += f_al(psNew, "PSP ใหม่")
-        am += f_al(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่")
-        am += f_al(bu0 or bu1 or bu2 or bu3 or bu4, "Sweep Low")
-        am += f_al(be0 or be1 or be2 or be3 or be4, "Sweep High")
     if am != ""
         alert("QT FRACTAL · " + syminfo.ticker + " " + f_m(close) + "\n" + am, alert.freq_once_per_bar_close)
 
