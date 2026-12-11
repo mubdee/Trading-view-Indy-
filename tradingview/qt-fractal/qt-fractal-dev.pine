@@ -1720,8 +1720,9 @@ f_dpS() =>
     var array<float> dr = array.new<float>()
     var array<int>   nK = array.new<int>(10, 0)
     var array<int>   hK = array.new<int>(10, 0)
+    bool rec = time >= timenow - 1814400000   // นับเฉพาะ 3 สัปดาห์ล่าสุด
     if dId != dId[1] and not na(dH)
-        if (k0 == 3 or k0 == 5 or k0 == 6 or k0 == 9) and not na(nO)
+        if rec and (k0 == 3 or k0 == 5 or k0 == 6 or k0 == 9) and not na(nO)
             float nc = close[1]
             bool hit = k0 == 6 ? nH - nL <= lH - lL : k0 == 9 ? math.abs(nc - nO) < 0.3 * a0 : (nc - nO) * d0 > 0
             nK.set(k0, nK.get(k0) + 1)
@@ -1729,7 +1730,7 @@ f_dpS() =>
         dr.push(dH - dL)
         if dr.size() > adN
             dr.shift()
-        nD += 1
+        nD += rec ? 1 : 0
         aH := na
         aL := na
         aO := na
