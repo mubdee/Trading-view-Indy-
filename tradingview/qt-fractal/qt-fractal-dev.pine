@@ -1647,7 +1647,10 @@ bool trgD = lvD and f_sqN(sqD) and f_cf(sqD, true) and cxD and not iv3D
 bool trg6 = lv6 and f_sqN(sq6) and f_cf(sq6, false) and cx6 and not mn6 and not iv36
 bool trg9 = lv9 and f_sqN(sq9) and f_cf(sq9, false) and cx9 and not mn9 and not iv39
 // ADR: ค่าเฉลี่ยกรอบวันย้อนหลัง (แท่ง D ที่ปิดแล้ว) · ขอบ ADR = Low วันนี้ + ADR / High วันนี้ − ADR
-[adr, pdR] = adOn and intra ? request.security(tk, "D", [ta.sma(high - low, adN)[1], (high - low)[1]], lookahead = barmerge.lookahead_on) : [float(na), float(na)]
+[adr, pdR] = if adOn and intra
+    request.security(tk, "D", [ta.sma(high - low, adN)[1], (high - low)[1]], lookahead = barmerge.lookahead_on)
+else
+    [float(na), float(na)]
 float adTop = tdL + adr
 float adBot = tdH - adr
 float adU   = na(adr) or adr == 0 ? na : (tdH - tdL) / adr * 100
