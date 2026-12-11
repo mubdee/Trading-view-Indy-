@@ -2620,7 +2620,7 @@ if alOn and barstate.isconfirmed
         am += f_al(dT != 0 and nz(dT[1]) == 0, "QT วัน ยืนยัน " + f_bs(dB) + " · TO " + f_m(dTO))
         am += f_al(sT != 0 and nz(sT[1]) == 0, "QT 6 ชม. ยืนยัน " + f_bs(sB) + " · TO " + f_m(sTO))
     if alPf
-        am += f_al(dpK != nz(dpK[1]) and (dpK == 3 or dpK == 5 or dpK == 6 or dpK == 9), "Profile: " + (dpK == 3 ? "Trend " : dpK == 5 ? "Classic " : dpK == 6 ? "⚠ London Ext " : "⚠ Search & Destroy ") + (dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : "")
+        am += f_al(dpK != nz(dpK[1]) and (dpK == 3 or dpK == 5 or dpK == 6 or dpK == 9), "Profile: " + (dpK == 3 ? "Trend " : dpK == 5 ? "Classic " : dpK == 6 ? "⚠ London Ext " : "⚠ Search & Destroy ") + (dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : ""))
     if alSs
         am += f_al(ssConf, "SSMT ยืนยัน")
         am += f_al(sqNew, "Sequence ⚡ เรียงตรงกัน")
