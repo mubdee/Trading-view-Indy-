@@ -1,4 +1,4 @@
-# QT FRACTAL PRO — RULES (V6.8.2)
+# QT FRACTAL PRO — RULES (V6.9)
 
 > AI ทุกตัวต้องอ่านไฟล์นี้ก่อนแก้โค้ด และถ้ากฎข้อไหนไม่ชัด ให้ถามก่อนเขียน
 
@@ -35,12 +35,15 @@
 - PSP / SSMT: เส้นบาง wick-to-wick, ไม่มี label ใหญ่, เก็บเฉพาะเส้นสำคัญ, TF แสดงใน dashboard
 - MSNR: A/V, SBR/RBS
 - ADR, Asian Range + Killzone, DXY SMT, RR ต่อแผน, PDH/PDL·PWH/PWL, VWAP ±SD
+- Daily Profile (V6.9): Classic / Trend / London Ext / Search & Destroy จาก Asia (20–00 NY) · London (00–06) · NY · ⚠ อย่างเดียว ไม่บล็อกแผน · alert S&D + London Ext
 
 ## 5. Dashboard (ลำดับห้ามเปลี่ยน ถ้าไม่ได้สั่ง)
 - แสดงแผนครบทั้ง 4 ระดับ QT (ไม่ย่อเหลือแถวเดียว)
 - แต่ละแผน: Q ไหนของ TF ไหน, buy ใต้ / sell เหนือ TO ไหน, TP, RR
 - คั่นกลุ่ม QT ด้วยเส้นแบ่งธรรมดา
 - ลำดับ 6 ขั้น ICT/QT แสดงใต้แถว QT
+- แถว Daily Profile อยู่ล่างสุด (ใต้ Sequence)
+- ชื่อกล่อง Quarter บนกราฟต้องตรงกับชื่อแถว QT ใน dashboard (เช่น "QT 6 ชม. · Q2 M")
 
 ## 6. สิ่งที่ลองแล้วไม่เอา (ห้ามเสนอซ้ำ ถ้าไม่ได้ถาม)
 - สัญญาณ entry บนชาร์ต และระบบคะแนน
