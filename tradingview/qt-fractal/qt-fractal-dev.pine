@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.11 • Quarterly Theory", "QT FRACTAL V6.11", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.12 • Quarterly Theory", "QT FRACTAL V6.12", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -144,7 +144,7 @@ alOn  = input.bool(true, "Alert รวมตัวเดียว (ตั้ง 
 alEn  = input.bool(true, "● / ○ เข้าได้", inline = "a1", group = G14)
 alQt  = input.bool(true, "QT ยืนยัน", inline = "a1", group = G14)
 alPf  = input.bool(true, "Daily Profile", inline = "a1", group = G14)
-alSs  = input.bool(true, "SSMT · Sequence · Q4 X", inline = "a2", group = G14)
+alSs  = input.bool(true, "SSMT · Sequence · NY Raid", inline = "a2", group = G14)
 
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY  = "America/New_York"
@@ -598,54 +598,100 @@ dPH = Dcf ? dPH_c : dPH_a
 dPL = Dcf ? dPL_c : dPL_a
 dRS = Dcf ? dRS_c : dRS_a
 dSL = Dcf ? dSL_c : dSL_a
-// V6.3.1: สถิติ คาด Q1 + Sequence คิดในบริบท M5 (tfS) เดียวกันทุก TF กราฟ · ตัวอย่างคงที่ (calc_bars_count)
-f_ph2(int q, int md) =>
-    md == 1 ? (q == 0 ? "A" : q == 1 ? "M" : q == 2 ? "D" : "X") : md == 2 ? (q == 0 ? "X" : q == 1 ? "A" : q == 2 ? "M" : "D") : "?"
-
-f_q1(int q, int pq, int pmd) =>
-    var float qH  = na
-    var float qL  = na
-    var array<float> R1 = array.new<float>()   // กรอบ Q1 ย้อนหลัง
-    var array<float> R4 = array.new<float>()   // กรอบ Q4 ย้อนหลัง
-    var float p4R = na
-    var int   pr  = 0
-    var float rr  = na
-    var string ph = "?"
-    var int   nOk = 0
-    var int   nAll = 0
-    bool nq = q != q[1]
-    if nq and not na(qH)
-        float rg = qH - qL
-        if q[1] == 3
-            p4R := rg
-            R4.push(rg)
-            if R4.size() > 20
-                R4.shift()
-        if q[1] == 0
-            if pr != 0 and R1.size() >= 4
-                int act = rg >= R1.median() ? 1 : -1
-                nAll += 1
-                nOk  += act == pr ? 1 : 0
-            R1.push(rg)
-            if R1.size() > 20
-                R1.shift()
-    if nq
-        qH := high
-        qL := low
-        if q == 0
-            float av = R4.size() >= 4 ? R4.median() : na
-            rr := na(av) or av == 0 or na(p4R) ? na : p4R / av
-            ph := f_ph2(pq, pmd)
-            int sc = (na(rr) ? 0 : rr < 0.7 ? 1 : rr > 1.5 ? -1 : 0) + (ph == "D" or ph == "X" ? 1 : ph == "A" ? -1 : 0)
-            pr := sc > 0 ? 1 : sc < 0 ? -1 : 0
-    else
-        qH := math.max(nz(qH, high), high)
-        qL := math.min(nz(qL, low), low)
-    [pr, rr, ph, nOk, nAll]
-
-f_mdD() =>
-    [q2, md2, o2, tO, h2, l2, fs2, t2, b2, a25, a50, a75, wr2, n2, ph2, pl2, rs2, sl2] = f_ctx(2)
-    md2
+// V6.12: NY Raid (M5 คงที่ทุก TF) · Asia ไซด์ → London กวาด Asia H (L) ฝั่งเดียว → NY กวาด London H (L) → MSS M5
+//   → ตั้งรอที่ FVG (ถ้ามี) / OB ของขา MSS · SL เหนือ (ใต้) OB · TP1 = London L (H) · TP2 = Asia L (H) · วันละ 1 ไม้
+//   st: 1 Raid รอ MSS · 2 ตั้งรอ · 3 เข้าแล้ว · 4 ถึง TP1 · 5 ถึง TP2 · -1 ชน SL · -2 ยกเลิก (เลย SL ก่อนเข้า / ถึง TP1 ก่อนย่อ)
+f_nyr() =>
+    [nyM, dId, dw] = f_nt(false, time)
+    var float aH = na
+    var float aL = na
+    var float lH = na
+    var float lL = na
+    var float yH = na
+    var float yL = na
+    var array<float> dr = array.new<float>()
+    var int   d  = 0
+    var int   st = 0
+    var float xX = na
+    var float ms = na
+    var float e  = na
+    var float sl = na
+    var float uH = na
+    var float uL = na
+    var float wH = na
+    var float wL = na
+    var float oH = na
+    var float oL = na
+    var float fv = na
+    var float pL = na
+    var float pH = na
+    float at  = ta.atr(14)
+    float pvL = ta.pivotlow(low, 2, 2)
+    float pvH = ta.pivothigh(high, 2, 2)
+    pL := na(pvL) ? pL : pvL
+    pH := na(pvH) ? pH : pvH
+    if close > open
+        uH := high
+        uL := low
+    if close < open
+        wH := high
+        wL := low
+    if dId != dId[1]
+        if not na(yH)
+            dr.push(yH - yL)
+            if dr.size() > adN
+                dr.shift()
+        aH := na
+        aL := na
+        lH := na
+        lL := na
+        yH := na
+        yL := na
+        d  := 0
+        st := 0
+    yH := na(yH) ? high : math.max(yH, high)
+    yL := na(yL) ? low : math.min(yL, low)
+    if nyM >= 120 and nyM < 360
+        aH := na(aH) ? high : math.max(aH, high)
+        aL := na(aL) ? low : math.min(aL, low)
+    else if nyM >= 360 and nyM < dpNyM
+        lH := na(lH) ? high : math.max(lH, high)
+        lL := na(lL) ? low : math.min(lL, low)
+    float ad = dr.size() >= 5 ? dr.avg() : na
+    int ld = not na(lH) and not na(ad) and aH - aL < dpAx * ad ? (lH > aH and lL >= aL ? -1 : lL < aL and lH <= aH ? 1 : 0) : 0
+    float t1 = d < 0 ? lL : lH
+    float t2 = d < 0 ? aL : aH
+    bool hSL = d < 0 ? high >= sl : low <= sl
+    if st == 0 and nyM >= dpNyM and ld != 0 and (ld < 0 ? high > lH : low < lL)
+        d  := ld
+        st := 1
+        xX := na
+    if st == 1
+        if na(xX) or (d < 0 ? high > xX : low < xX)
+            xX := d < 0 ? high : low
+            ms := d < 0 ? pL : pH
+            oH := d < 0 ? uH : wH
+            oL := d < 0 ? uL : wL
+            fv := na
+        else if na(fv) and (d < 0 ? high < low[2] : low > high[2])
+            fv := d < 0 ? high : low
+        if not na(ms) and (d < 0 ? close < ms : close > ms)
+            e  := na(fv) ? (d < 0 ? oL : oH) : fv
+            sl := d < 0 ? oH + 0.1 * at : oL - 0.1 * at
+            st := (d < 0 ? e > t1 and sl > e : e < t1 and sl < e) ? 2 : -2
+    else if st == 2
+        if d < 0 ? high >= e : low <= e
+            st := hSL ? -1 : 3
+        else if d < 0 ? low <= t1 : high >= t1
+            st := -2
+    else if st == 3 or st == 4
+        if st == 3 and hSL
+            st := -1
+        else if d < 0 ? low <= t2 : high >= t2
+            st := 5
+        else if d < 0 ? low <= t1 : high >= t1
+            st := 4
+    [d, st, e, sl, t1, t2]
 
 f_ctxS() =>
     [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl] = f_ctx(3)
@@ -653,9 +699,7 @@ f_ctxS() =>
     [qD, iD] = f_qx(2, nyM, dId, dw)
     [qS, iS] = f_qx(3, nyM, dId, dw)
     [qU, iU] = f_qx(4, nyM, dId, dw)
-    int mdD = request.security(tk, tfD, f_mdD(), lookahead = barmerge.lookahead_on, calc_bars_count = 1600)
-    [a6, b6, c6, d6, e6] = f_q1(qS, qD, mdD)
-    [a9, b9, c9, d9, e9] = f_q1(qU, qS, md)
+    [rD, rS, rE, rSL, rT1, rT2] = f_nyr()
     // Sequence: ทิศ 90 น. หลังเริ่มช่วงเรียงตรงกัน สวนกับ 90 น. ก่อนหน้า
     bool  al = qD == qS and qS == qU
     int   nb = math.max(1, int(5400 / timeframe.in_seconds()))
@@ -674,9 +718,9 @@ f_ctxS() =>
             nAll += 1
             nOk  += math.sign(post) != math.sign(pre) ? 1 : 0
         ex := na
-    [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl, a6, b6, c6, d6, e6, a9, b9, c9, d9, e9, nOk, nAll]
+    [q, md, o2, tOp, h, l, fs, t, b, e25, tp, e75, wr, n, pH, pL, rs, sl, rD, rS, rE, rSL, rT1, rT2, nOk, nAll]
 
-[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, p6, r6, h6, qk6, n6, p9, r9, h9, qk9, n9, sqOkS, sqAllS] = request.security(tk, tfS, f_ctxS(), lookahead = lkS, calc_bars_count = 2000)
+[sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, nrD, nrS, nrE, nrSL, nrT1, nrT2, sqOkS, sqAllS] = request.security(tk, tfS, f_ctxS(), lookahead = lkS, calc_bars_count = 2000)
 [uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL] = request.security(tk, tfU, f_ctx(4), lookahead = lkU, calc_bars_count = 2000)
 
 // เทรนด์รายวัน: แท่งวันที่ปิดแล้ว เหนือ EMA + EMA ชี้ขึ้น = 1 · ใต้ + ชี้ลง = -1 · นอกนั้น 0 (ออกข้าง)
@@ -2465,75 +2509,17 @@ bool be1 = o1 and n1 and not na(x1d) and f_dsw(o1, n1, x1d, f_at(k1, h1, x1dT), 
 bool c0  = swOn and u0 and barstate.isconfirmed
 bool bu0 = swOn and u0 and f_dsw(c0, true, c0u, c0uT, time, 1, f_tfStr(timeframe.period), false, chS * 1000)
 bool be0 = swOn and u0 and f_dsw(c0, true, c0d, c0dT, time, -1, f_tfStr(timeframe.period), false, chS * 1000)
-// ███ V6.2 X4: แผน Q4 (X) ของ AMDX ต่อทางเดียวกับ D · คาดการณ์ Q1 (ไซด์ / วิ่ง) ███
-// แผน X4: โมเดล AMDX + setup ยืนยันแล้ว + Q3 (D) ปิดไปทางเดียวกับแผน → Q4 เข้าต่อทางเดิม
-//   SELL เหนือ Open Q4 / BUY ใต้ Open Q4 · SL = เลย High/Low ของ Q3 (+5% กรอบ) · TP = ขยาย 50% ของกรอบ Q3 เลยอีกฝั่ง · หมดอายุเมื่อจบ Q4
-// คาด Q1: กรอบ Q4 รอบก่อนเทียบค่าเฉลี่ยกรอบ Quarter (แคบ < 0.7 = มีแรงเก็บ → วิ่ง · กว้าง > 1.5 = ใช้แรงไปแล้ว → ไซด์)
-//   + ช่วงของ QT ชั้นใหญ่ (D / X = วิ่ง · A = ไซด์) · ผลจริง = กรอบ Q1 ≥ ค่าเฉลี่ย → วิ่ง · สถิติถูก % นับย้อนหลังในข้อมูลที่โหลด
-// ════════════════════════════════════════════════════════════════
-string XG  = "⑬ Q4 X ต่อทาง + คาด Q1 (V6.2 X4)"
-bool   x4On = input.bool(true, "แผน Q4 (X) ของ AMDX ต่อทางเดียวกับ D", group = XG)
-bool   q1On = input.bool(true, "คาด Q1 ไซด์ / วิ่ง (6 ชม. · 90 น.)", group = XG)
-
-f_x4(int q, int md, int t, int b) =>
-    var float q3O = na
-    var float q3H = na
-    var float q3L = na
-    var int   dr  = 0
-    var float e   = na
-    var float sl  = na
-    var float tp  = na
-    var int   st  = 0     // 0 ไม่มี · 1 รอราคาเข้า · 2 เข้าแล้ว · 3 ถึง TP · 4 ถึงเป้าโดยไม่ได้เข้า · -1 ชน SL · -2 หมดเวลา
-    bool nq = q != q[1]
-    if nq and q == 2
-        q3O := open
-        q3H := high
-        q3L := low
-    else if q == 2
-        q3H := math.max(nz(q3H, high), high)
-        q3L := math.min(nz(q3L, low), low)
-    if nq and q != 3 and (st == 1 or st == 2)
-        st := -2
-    if nq and q == 3
-        st := 0
-        dr := 0
-        int bd = b > 0 ? 1 : b < 0 ? -1 : 0
-        float q3C = close[1]
-        int dd = q3C < q3O ? -1 : q3C > q3O ? 1 : 0
-        if md == 1 and t != 0 and bd != 0 and dd == bd and not na(q3H) and q3H > q3L
-            float rg = q3H - q3L
-            dr := bd
-            e  := open
-            sl := bd < 0 ? q3H + 0.05 * rg : q3L - 0.05 * rg
-            tp := bd < 0 ? q3L - 0.5 * rg : q3H + 0.5 * rg
-            st := 1
-    if st == 1 or st == 2
-        if st == 2 and (dr < 0 ? high >= sl : low <= sl)
-            st := -1
-        else if dr < 0 ? low <= tp : high >= tp
-            st := st == 2 ? 3 : 4
-        else if st == 1 and (dr < 0 ? high >= e : low <= e)
-            st := 2
-    [dr, e, sl, tp, st]
-
-[xdD, xdE, xdSL, xdTP, xdSt] = f_x4(dq, dMD, dT, dB)
-[xsD, xsE, xsSL, xsTP, xsSt] = f_x4(sq, sMD, sT, sB)
-
-f_x4t(string nm, int d, float e, float sl, float tp, int st) =>
-    float rk = math.abs(sl - e)
-    string rrs = rk > 0 ? " · RR " + str.tostring(math.abs(tp - e) / rk, "0.0") : ""
-    st == 1 ? nm + (d < 0 ? " ▼ SELL เหนือ " : " ▲ BUY ใต้ ") + f_m(e) + " · SL " + f_m(sl) + " · TP " + f_m(tp) + rrs : st == 2 ? nm + (d < 0 ? " ▼ SELL " : " ▲ BUY ") + f_m(e) + " ✓ เข้าแล้ว · SL " + f_m(sl) + " · TP " + f_m(tp) + rrs : st == 3 ? nm + " ถึง TP ✓" : st == 4 ? nm + " ถึงเป้าโดยไม่ได้เข้า" : st == -1 ? nm + " ชน SL ✗" : st == -2 ? nm + " หมดเวลา (จบ Q4)" : ""
-f_q1t(string nm, int p, float r, string h, int ok, int n) =>
-    nm + " " + (p > 0 ? "วิ่ง" : p < 0 ? "ไซด์" : "กลาง ๆ") + " (Q4ก่อน " + (na(r) ? "—" : str.tostring(r, "0.0") + "x") + " · ชั้นใหญ่ " + h + (n > 0 ? " · ถูก " + str.tostring(100.0 * ok / n, "0") + "%/" + str.tostring(n) : "") + ")"
-
-if showDash and barstate.islast and intra
-    string xv = not x4On ? "ปิด" : xdSt != 0 ? f_x4t("วัน", xdD, xdE, xdSL, xdTP, xdSt) : xsSt != 0 ? f_x4t("6ชม.", xsD, xsE, xsSL, xsTP, xsSt) : "ไม่มี (ใช้เฉพาะ AMDX ช่วง Q4 ที่ Q3 วิ่งตามแผน)"
-    int   xd = xdSt == 1 or xdSt == 2 ? xdD : xsSt == 1 or xsSt == 2 ? xsD : 0
-    td.cell(0, 21, "Q4 X ต่อทาง", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
-    td.cell(1, 21, xv, text_color = f_dc(xd), text_size = tsz, text_halign = text.align_right, tooltip = "AMDX: Q4 (X) วิ่งต่อทางเดียวกับ D\nเงื่อนไข: setup ยืนยันแล้ว + Q3 ปิดไปทางเดียวกับแผน\nเข้า: SELL เหนือ / BUY ใต้ Open Q4 · SL เลยกรอบ Q3 · TP ขยาย 50% ของกรอบ Q3 · หมดอายุเมื่อจบ Q4")
-    string qv = not q1On ? "ปิด" : f_q1t("6ชม.", p6, r6, h6, qk6, n6) + " · " + f_q1t("90น.", p9, r9, h9, qk9, n9)
-    td.cell(0, 22, "คาด Q1", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
-    td.cell(1, 22, qv, text_color = color.new(chart.fg_color, 20), text_size = tsz, text_halign = text.align_right, tooltip = "คาดการณ์ตอนเริ่ม Q1 ของรอบปัจจุบัน\nQ4ก่อน = กรอบ Q4 รอบก่อน ÷ ค่ากลางกรอบ Q4 ย้อนหลัง (< 0.7 = วิ่ง · > 1.5 = ไซด์)\nชั้นใหญ่ = ช่วงของ QT ชั้นที่ใหญ่กว่า (D/X = วิ่ง · A = ไซด์ · M = หลอก)\nถูก % = เทียบกับกรอบ Q1 จริง (≥ ค่ากลางกรอบ Q1 ย้อนหลัง = วิ่ง) ในข้อมูลที่โหลด · ตัวอย่างน้อย = ยังเชื่อไม่ได้")
+// ███ V6.12 NY Raid: แสดงผล (แทน Q4 X ต่อทาง + คาด Q1) ███
+nyOn = input.bool(true, "NY Raid (Asia ไซด์ → London กวาด → NY กวาด London → MSS M5)", group = G14)
+if showDash and barstate.islast and intra and nyOn
+    float rk = math.abs(nrE - nrSL)
+    string rr = rk > 0 ? " · RR " + str.tostring(math.abs(nrT1 - nrE) / rk, "0.0") + "/" + str.tostring(math.abs(nrT2 - nrE) / rk, "0.0") : ""
+    string bs = nrD < 0 ? "▼ SELL" : "▲ BUY"
+    string lv = " · SL " + f_m(nrSL) + " · TP1 " + f_m(nrT1) + " · TP2 " + f_m(nrT2)
+    string nv = nrS == 0 ? "รอ Asia ไซด์ → London กวาดฝั่งเดียว → NY กวาด London" : nrS == 1 ? "NY กวาด London " + (nrD < 0 ? "High" : "Low") + " · รอ MSS M5" : nrS == 2 ? bs + " limit " + f_m(nrE) + lv + rr : nrS == 3 ? "● " + bs + " เข้าแล้ว " + f_m(nrE) + lv : nrS == 4 ? "✓ ถึง TP1 · รอ TP2 " + f_m(nrT2) : nrS == 5 ? "✓✓ ถึง TP2" : nrS == -1 ? "✗ ชน SL" : "ยกเลิก (เลย SL ก่อนเข้า / ถึง TP1 ก่อนย่อ)"
+    nv += nrS >= 1 and nrS <= 3 ? (ssD == nrD ? " · ✓SSMT" : "") + (plD == -nrD ? " · ⚠สวนแผนวัน" : "") : ""
+    td.cell(0, 21, "NY Raid", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
+    td.cell(1, 21, nv, text_color = nrS >= 2 and nrS <= 5 ? f_dc(nrD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "SELL: Asia ไซด์ (กรอบ < " + str.tostring(dpAx) + "x ADR) → London ขึ้นกวาด Asia High (ไม่แตะ Asia Low) → NY ขึ้นกวาด London High → MSS ลงบน M5\nเข้า: ตั้งรอที่ FVG ของขา MSS (ไม่มี → ขอบล่าง OB) · SL เหนือ OB · TP1 London Low · TP2 Asia Low\nBUY = กลับด้าน · วันละ 1 ไม้ · คำนวณบน M5 ค่าเท่ากันทุก TF\n✓SSMT = มี SSMT ทิศเดียวกัน · ⚠ = สวนแผน QT วัน (เตือนอย่างเดียว)")
 
 // ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
 // รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
@@ -2625,8 +2611,8 @@ if alOn and barstate.isconfirmed
         am += f_al(ssConf, "SSMT ยืนยัน")
         am += f_al(sqNew, "Sequence ⚡ เรียงตรงกัน")
         am += f_al(sqTurn, "Sequence 444 → 111")
-        am += f_al((xdSt == 1 and nz(xdSt[1]) != 1) or (xsSt == 1 and nz(xsSt[1]) != 1), "Q4 X ต่อทาง: แผนใหม่")
-        am += f_al((xdSt == 2 and nz(xdSt[1]) == 1) or (xsSt == 2 and nz(xsSt[1]) == 1), "Q4 X ต่อทาง: ราคาเข้า")
+        am += f_al(nyOn and nrS == 2 and nz(nrS[1]) != 2, "NY Raid: ตั้ง " + (nrD < 0 ? "SELL" : "BUY") + " limit " + f_m(nrE) + " · SL " + f_m(nrSL) + " · TP1 " + f_m(nrT1) + " · TP2 " + f_m(nrT2))
+        am += f_al(nyOn and nrS == 3 and nz(nrS[1]) == 2, "● NY Raid เข้าแล้ว " + (nrD < 0 ? "SELL " : "BUY ") + f_m(nrE))
         am += f_al(sqSs and not sqSs[1], "Sequence ⚡ + SSMT")
     if am != ""
         alert("QT FRACTAL · " + syminfo.ticker + " " + f_m(close) + "\n" + am, alert.freq_once_per_bar_close)
@@ -2635,6 +2621,7 @@ if alOn and barstate.isconfirmed
 if dashCm and showDash and barstate.islast
     td.clear(0, 1, 1, 5)
     td.clear(0, 15, 1, 16)
-    td.clear(0, 19, 1, 23)
+    td.clear(0, 19, 1, 20)
+    td.clear(0, 22, 1, 23)
     td.clear(0, 26, 1, 28)
 
