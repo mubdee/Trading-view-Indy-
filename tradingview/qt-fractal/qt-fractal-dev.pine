@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.8.2 • Quarterly Theory", "QT FRACTAL V6.8.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.9 • Quarterly Theory", "QT FRACTAL V6.9", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -128,6 +128,10 @@ dxOn  = input.bool(false, "SMT คู่ที่ 2", inline = "dx", group = G12
 dxSym = input.symbol("TVC:DXY", "", inline = "dx", group = G12)
 dxInv = input.bool(true, "สวนทาง", inline = "dx", group = G12)
 dxX   = input.bool(true, "SMT คู่ที่ 2 สวนแผน = ⚠", group = G12)
+G13 = "⑬ Daily Profile (V6.9)"
+dpOn  = input.bool(true, "Daily Profile (Dashboard · ⚠ อย่างเดียว ไม่บล็อกแผน)", group = G13)
+dpAx  = input.float(0.45, "Asia ขยายตัว เมื่อกรอบ Asia ≥ (x ADR)", 0.1, 2, 0.05, group = G13)
+dpLx  = input.float(0.6, "London ไปไกล (Extended) เมื่อกรอบ London ≥ (x ADR)", 0.1, 2, 0.05, group = G13)
 
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY  = "America/New_York"
@@ -846,8 +850,11 @@ f_cq(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
 int bxL  = chS <= 60 ? 4 : chS <= 300 ? 3 : chS <= 1800 ? 2 : 1
 int bxMD = bxL == 4 ? uMD : bxL == 3 ? sMD : bxL == 2 ? dMD : wMD
 [bxQ, bxC] = f_qx(bxL, gM, gD, gW)
-f_bn(int L, int q) =>
-    L == 1 ? (q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส-ศุกร์") : L == 2 ? f_dn(q) : L == 3 ? "90 น." : "22.5 น."
+// V6.9: ชื่อกล่อง = ชื่อเดียวกับแถว QT ใน Dashboard (เช่น "QT 6 ชม. · Q2 M")
+f_bn(int L, int q, int md) =>
+    string nm = L == 1 ? "สัปดาห์" : L == 2 ? "วัน" : L == 3 ? "6 ชม." : "90 น."
+    string sb = L == 1 ? (q == 0 ? " จันทร์" : q == 1 ? " อังคาร" : q == 2 ? " พุธ" : " พฤหัส-ศุกร์") : L == 2 ? " " + f_dn(q) : ""
+    "QT " + nm + " · Q" + str.tostring(q + 1) + sb + (md > 0 ? " " + f_ph(md, q) : "")
 var array<box> qBoxes = array.new<box>()
 var float qbH = na
 var float qbL = na
@@ -857,8 +864,7 @@ if showDB and last_bar_index - bar_index <= bxN
         qbH := high
         qbL := low
         color c = f_cq(bxQ)
-        string ph = bxQ >= 2 and bxMD > 0 ? " " + f_ph(bxMD, bxQ) : ""
-        qBoxes.push(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = color.new(c, 55), bgcolor = color.new(c, 93), text = "Q" + str.tostring(bxQ + 1) + ph + " · " + f_bn(bxL, bxQ), text_color = color.new(c, 20), text_size = size.tiny, text_halign = text.align_left, text_valign = text.align_top))
+        qBoxes.push(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = color.new(c, 55), bgcolor = color.new(c, 93), text = f_bn(bxL, bxQ, bxMD), text_color = color.new(c, 20), text_size = size.tiny, text_halign = text.align_left, text_valign = text.align_top))
         if qBoxes.size() > nDays * 4
             qBoxes.shift().delete()
     else if qBoxes.size() > 0
@@ -868,6 +874,8 @@ if showDB and last_bar_index - bar_index <= bxN
         bx.set_top(qbH)
         bx.set_bottom(qbL)
         bx.set_right(time)
+        if bxMD != bxMD[1]
+            bx.set_text(f_bn(bxL, bxQ, bxMD))
 
 // ═══════════════════════════ เส้น TRUE OPEN / กรอบ / SL / เป้า ═══════════════════════════
 int xb = int(chS * 1000 * 40)
@@ -1645,6 +1653,39 @@ float adr   = adOn and intra ? request.security(tk, "D", ta.sma(high - low, adN)
 float adTop = tdL + adr
 float adBot = tdH - adr
 float adU   = na(adr) or adr == 0 ? na : (tdH - tdL) / adr * 100
+// V6.9 Daily Profile: Asia 20–00 (Asian Range) · London 00–06 (gM 360–720) · NY 06–18 (gM ≥ 720) เวลา NY
+// 1 Asia ขยายตัว · 2 Asia สร้างกรอบ · 3 Trend (NY ไปต่อทาง Asia) · 4 Asia ขยาย แต่ London สวน · 5 Classic (NY กลับตัว) · 6 London Ext · 7 London ยังในกรอบ · 9 Search & Destroy
+var float asO = na
+var float asC = na
+var float lnH = na
+var float lnL = na
+var float nyH = na
+var float nyL = na
+if nDay
+    asO := na
+    asC := na
+    lnH := na
+    lnL := na
+    nyH := na
+    nyL := na
+if inAs
+    asO := na(asO) ? open : asO
+    asC := close
+if gM >= 360 and gM < 720
+    lnH := na(lnH) ? high : math.max(lnH, high)
+    lnL := na(lnL) ? low : math.min(lnL, low)
+else if gM >= 720
+    nyH := na(nyH) ? high : math.max(nyH, high)
+    nyL := na(nyL) ? low : math.min(nyL, low)
+float asR  = asH - asL
+float lnR  = lnH - lnL
+int   asDr = asC > asO ? 1 : asC < asO ? -1 : 0
+bool  asEx = asR >= dpAx * adr
+bool  lnUp = lnH > asH
+bool  lnDn = lnL < asL
+bool  nyBo = nyH > lnH and nyL < lnL
+int   dpK  = not dpOn or not intra or na(asH) or na(adr) ? 0 : nyBo or (lnUp and lnDn) ? 9 : na(lnH) ? (asEx ? 1 : 2) : asEx ? (lnR < asR and not (asDr > 0 ? lnDn : lnUp) ? 3 : 4) : lnUp or lnDn ? (lnR >= dpLx * adr ? 6 : 5) : 7
+int   dpDr = dpK == 1 or dpK == 3 ? asDr : dpK == 5 ? (lnDn ? 1 : -1) : dpK == 6 ? (lnDn ? -1 : 1) : 0
 // PWH/PWL กวาดแล้วหรือยัง (ใช้ที่แท่งล่าสุดเท่านั้น)
 [wkH, wkL] = if pdOn and intra
     request.security(tk, "W", [high, low], lookahead = barmerge.lookahead_on)
@@ -1702,7 +1743,7 @@ tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.sma
 var table td = table.new(pos, 2, 24, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 // แถวข้อมูล 0–11 → แถวจริงในตาราง (เว้นแถวเส้นคั่นก่อนแต่ละ QT และก่อน PSP)
 f_rw(int r) =>
-    r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0) + (r >= 12 ? 1 : 0)
+    r + (r >= 4 ? 1 : 0) + (r >= 5 ? 1 : 0) + (r >= 7 ? 1 : 0) + (r >= 9 ? 1 : 0) + (r >= 11 ? 1 : 0) + (r >= 12 ? 1 : 0) + (r >= 15 ? 1 : 0)
 f_sep(int r) =>
     int y = f_rw(r) - 1
     td.cell(0, y, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
@@ -1712,7 +1753,7 @@ f_k(int r0, string k, string v, color c, string tip) =>
     td.cell(0, r, k, text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, r, v, text_color = c, text_size = tsz, text_halign = text.align_right, tooltip = tip)
 f_qn(int L, int q, int md) =>
-    L == 1 ? (isFri ? "ศุกร์" : q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส") : L == 2 ? f_dn(q) : f_ph(md, q)
+    L == 1 ? (isFri ? "ศุกร์" : q == 0 ? "จันทร์" : q == 1 ? "อังคาร" : q == 2 ? "พุธ" : "พฤหัส") : L == 2 ? f_dn(q) : md > 0 ? f_ph(md, q) : ""
 // เวลาที่เหลือของ Quarter ปัจจุบัน / ถึงรอบใหม่
 f_left(int L, int q) =>
     f_tm(L == 1 ? 1440 - nyMin : L == 2 ? 360 - nyMin % 360 : L == 3 ? 90 - nyMin % 90 : math.max(22.5 * (q + 1) - nyMin % 90, 0))
@@ -1864,6 +1905,12 @@ if showDash and barstate.islast
     string dxT = dxOn ? f_st(syminfo.ticker(dxSym) + " วัน", dxA.lv, dxDd) + " · " + f_st("6ชม.", dxB.lv, dxD6) : ""
     string vwT = vwOn and not na(vw) ? (dxOn ? " · " : "") + "VWAP " + (na(vwS) ? (close >= vw ? "เหนือ" : "ใต้") : (vwS >= 0 ? "+" : "") + str.tostring(vwS, "0.0") + "σ") : ""
     f_k(14, "SMT2 · VWAP", dxT + vwT, f_dc(dxD), "SMT กับ " + dxSym + (dxInv ? " (สวนทาง)" : "") + " · ▲/▼ = ทิศของกราฟนี้\nVWAP วัน " + f_m(vw) + (vwM > 0 ? " · +SD " + f_m(vwU) + " · −SD " + f_m(vwL) : "") + "\nBUY ใต้ VWAP / SELL เหนือ VWAP = ได้เปรียบ (discount/premium)")
+    if dpOn
+        string ar = dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : ""
+        string fm = gM < 360 ? " (Asia กำลังสร้าง)" : gM < 720 ? " (London กำลังก่อตัว)" : ""
+        string dpV = dpK == 0 ? (not intra ? "ใช้ TF ≤ H1" : na(adr) ? "ต้องเปิด ADR" : "รอ Asia 20:00 NY") : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM พักตัว เลี่ยง" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
+        f_sep(15)
+        f_k(15, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (20–00 NY) กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAx) + ")\nLondon (00–06 NY) กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLx) + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 alertcondition(rdyB and not rdyB[1], "พร้อมเข้า ● BUY", "QT FRACTAL: พร้อมเข้า BUY | {{ticker}} {{close}}")
@@ -1872,6 +1919,8 @@ alertcondition(eaB and not eaB[1], "เข้าได้ ○ BUY (ล่วง�
 alertcondition(eaS and not eaS[1], "เข้าได้ ○ SELL (ล่วงหน้า)", "QT FRACTAL: ล่วงหน้า SELL | {{ticker}} {{close}}")
 alertcondition(dT != 0 and nz(dT[1]) == 0, "QT วัน ยืนยัน", "QT FRACTAL: setup QT วันยืนยันแล้ว (Judas/Breakout)")
 alertcondition(sT != 0 and nz(sT[1]) == 0, "QT 6 ชม. ยืนยัน", "QT FRACTAL: setup QT 6 ชม. ยืนยันแล้ว")
+alertcondition(dpK == 9 and nz(dpK[1]) != 9, "Daily Profile: Search & Destroy", "QT FRACTAL: ⚠ Search & Destroy (กวาดสองฝั่ง) · งด/ลดความเสี่ยง | {{ticker}}")
+alertcondition(dpK == 6 and nz(dpK[1]) != 6, "Daily Profile: London Extended", "QT FRACTAL: ⚠ London Extended · NY AM มักพักตัว | {{ticker}}")
 alertcondition(psNew, "PSP", "QT FRACTAL: PSP ใหม่ (H4–M5)")
 alertcondition(ssConf, "QT SSMT ยืนยัน", "QT FRACTAL: SSMT ยืนยัน (ปิด Quarter วัน / 6 ชม.)")
 alertcondition(c2t != nz(c2t[1]) or c3t != nz(c3t[1]) or c4t != nz(c4t[1]) or c5t != nz(c5t[1]) or c6t != nz(c6t[1]), "CRT ใหม่", "QT FRACTAL: CRT ใหม่ (M30–W)")
