@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.15.1 • Quarterly Theory", "QT FRACTAL V6.15.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.16 • Quarterly Theory", "QT FRACTAL V6.16", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -92,7 +92,6 @@ nrOn  = input.bool(true, "เป้า T25/T50/T75 ปรับตามคว�
 mnSw  = input.float(5, "กวาดต้องเลยกรอบอย่างน้อย (% ของกรอบ) · 0 = 1 tick", 0, 50, 1, group = G10)
 mnJd  = input.float(25, "Judas ปิดกลับลึกน้อยกว่า (% ของกรอบ) = อ่อน ⚠ · 0 = ปิด", 0, 90, 5, group = G10)
 mxQ1  = input.float(1.5, "AMDX: Q1 กว้างกว่าปกติ (เท่าของค่ากลาง) = ⚠ · 0 = ปิด", 0, 5, 0.1, group = G10)
-mnSL  = input.float(1.0, "SL ห่าง TO อย่างน้อย (x ATR ของระดับนั้น) · 0 = ปิด", 0, 5, 0.1, group = G10)
 
 G11 = "⑪ ลำดับ 6 ขั้น (ICT / QT)"
 sqOn = input.bool(true, "เปิดลำดับ 6 ขั้น (ปิด = Dashboard และ ● แบบ V5)", group = G11)
@@ -221,7 +220,6 @@ f_level(int L) =>
     var float rH  = na
     var float rL  = na
     var int   fs  = 0
-    var float mx  = na
     var int   typ = 0
     var int   res = 0
     var bool  vld = false
@@ -296,7 +294,6 @@ f_level(int L) =>
         rH  := na
         rL  := na
         fs  := 0
-        mx  := na
         typ := 0
         res := 0
         ds  := false
@@ -376,8 +373,6 @@ f_level(int L) =>
         if nH or nL
             fs := nH and nL ? (close >= open ? -1 : 1) : nH ? -1 : 1
         ds := mHi > rH + sm and mLo < rL - sm
-        if fs != 0
-            mx := fs == -1 ? mHi : mLo
     if typ != 0
         aH := na(aH) ? high : math.max(aH, high)
         aL := na(aL) ? low : math.min(aL, low)
@@ -400,11 +395,8 @@ f_level(int L) =>
         float e50 = k < 0 ? na : pT.get(k1 * 3 + 1) * uv
         e75 := k < 0 ? na : pT.get(k1 * 3 + 2) * uv
         tgt := f_tp(b, tOp, e50, lqT)
-        // SL: Judas = ปลายไส้ Manipulation · Breakout = ครึ่งกรอบจาก TO (ไม่เกินอีกฝั่งของกรอบ)
-        float hr  = (rH - rL) * 0.5
-        float slA = dr == 0 ? na : typ == 1 ? mx : dr > 0 ? math.max(rL, tOp - hr) : math.min(rH, tOp + hr)
-        float slD = mnSL * nz(av)
-        float sl0 = dr == 0 or slD <= 0 ? slA : dr > 0 ? math.min(slA, tOp - slD) : math.max(slA, tOp + slD)
+        // V6.16 SL = Protected Swing (QT): จุดสุดของช่วง Manipulation ฝั่งตรงข้ามทิศ (Judas = ปลายไส้ที่กวาด · Breakout = ขอบอีกฝั่งของช่วง M)
+        float sl0 = dr == 0 ? na : dr > 0 ? mLo : mHi
         sl  := na(sl0) or na(tOp) ? na : dr > 0 ? (sl0 < tOp ? sl0 : na) : (sl0 > tOp ? sl0 : na)
         // ผล setup หลังยืนยัน: 1 ถึง TP · -1 ชน SL (เช็ก SL ก่อน = ระมัดระวัง)
         // ไม้ในสถิติ = เข้าที่ TO หลังยืนยัน · แท่งเดียวแตะทั้ง TO และ TP โดยไม่รู้ลำดับ = ไม่นับ
@@ -466,6 +458,7 @@ wB = Wcf ? wB_c : wB_a
 wPH = Wcf ? wPH_c : wPH_a
 wPL = Wcf ? wPL_c : wPL_a
 wRS = Wcf ? wRS_c : wRS_a
+wSL = Wcf ? wSL_c : wSL_a
 f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
     float aR = aH - aL
     int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
@@ -2496,6 +2489,14 @@ if showDash and barstate.islast and intra and qjOn
     td.cell(0, 22, "Q3 Judas", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
     td.cell(1, 22, jv, text_color = qjS >= 2 ? f_dc(qjD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "เวลาไทย · Asia Q3 " + f_th(21, 0) + "–" + f_th(22, 30) + " · London Q3 " + f_th(3, 0) + "–" + f_th(4, 30) + " · NY AM Q3 " + f_th(9, 0) + "–" + f_th(10, 30) + " (333 ⚡ · B) กวาด High/Low ของ Q2\nNY PM Q2 " + f_th(13, 30) + "–" + f_th(15, 0) + " กวาด Q1 (B) · ต้องกวาดฝั่งเดียวแล้วปิดกลับเข้ากรอบ\nตั้ง limit ที่ " + str.tostring(qjF * 100, "#.#") + "% ของไส้ (Asia 50%) · SL จุดกวาดสุด · TP1 อีกฝั่งของรอบก่อน · TP2 = TP1 + ระยะเดียวกัน\nไม่ย่อมาเข้าภายใน session = ยกเลิก · สแกนทอง 204 วัน: London 61.8% +71.5R / 41 ไม้ (ชนะ ~24% · RR สูง)")
 
+// V6.16: Protected Swing (QT) แสดงราคาในแดชบอร์ดอย่างเดียว · W สัปดาห์ · D วัน · S จุดกวาด Q3 Judas (= SL ของแต่ละชั้น)
+f_ps(string n, float b, float p, bool br) =>
+    na(p) or nz(b) == 0 ? "" : n + (b > 0 ? "▲" : "▼") + f_m(p) + (br ? "✗" : math.abs(close - p) < 0.3 * nz(adr, 1e9) ? "⚠" : "") + " "
+if showDash and barstate.islast and intra
+    string psV = f_ps("W", wB, wSL, wRS == -1) + f_ps("D", dB, dSL, dRS == -1) + f_ps("S", qjS >= 2 and qjS <= 4 ? qjD : 0, qjSL, false)
+    td.cell(0, 21, "Protected Swing", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
+    td.cell(1, 21, psV == "" ? "–" : psV, text_color = chart.fg_color, text_size = tsz, text_halign = text.align_right, tooltip = "ปลายไส้ช่วง Manipulation ฝั่งตรงข้ามทิศ = SL ของชั้นนั้น · ราคาย่อมารีเทสได้แต่ไม่ควรทะลุ\nW สัปดาห์ · D วัน · S Q3 Judas\n⚠ ห่างราคา < 0.3 ADR · ✗ ทะลุแล้ว (แผนชั้นนั้นล้ม)")
+
 // ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
 // รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
 // เรียงตรงกัน (111 · 222 · 333 · 444) = ⚡ · 444 → 111 = ทุกชั้นจบรอบพร้อมกัน · กลุ่ม 369 = ผลรวมเลข 3 / 6 / 9
@@ -2596,6 +2597,6 @@ if alOn and barstate.isconfirmed
 if dashCm and showDash and barstate.islast
     td.clear(0, 1, 1, 5)
     td.clear(0, 15, 1, 16)
-    td.clear(0, 19, 1, 21)
+    td.clear(0, 19, 1, 20)
     td.clear(0, 23, 1, 23)
     td.clear(0, 26, 1, 28)
