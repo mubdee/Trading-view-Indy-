@@ -2699,3 +2699,10 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 23, 1, 23)
     td.clear(0, 26, 1, 28)
 
+
+// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
+plot(qjS * 10 + qjD, "dbg_s", display = display.data_window)
+plot(qjE, "dbg_e", display = display.data_window)
+plot(qjSL, "dbg_sl", display = display.data_window)
+plot(qjT1, "dbg_t1", display = display.data_window)
+plot(qjT2, "dbg_t2", display = display.data_window)
