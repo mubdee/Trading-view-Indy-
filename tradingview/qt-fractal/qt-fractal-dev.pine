@@ -472,8 +472,7 @@ f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, floa
     int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
     [k, d]
 // V6.11: เวลาเปิด NY ของ Profile (gM: 06:00 NY = 720 · 09:30 NY = 930) · อัตโนมัติ: ดัชนี (NAS100 / US100 / NQ / SPX / US30) = 09:30 · อื่น ๆ (ทอง/FX) = 06:00
-string dpTk = syminfo.ticker
-bool dpIx = syminfo.type == "index" or str.contains(dpTk, "NAS") or str.contains(dpTk, "US100") or str.contains(dpTk, "NDX") or str.contains(dpTk, "NQ") or str.contains(dpTk, "US500") or str.contains(dpTk, "SPX") or str.contains(dpTk, "US30")
+bool dpIx = syminfo.type == "index" or str.match(syminfo.ticker, "NAS|US100|NDX|NQ|US500|SPX|US30") != ""
 int dpNyM = dpNy == "09:30 (ดัชนี)" ? 930 : dpNy == "06:00 (ทอง/FX)" ? 720 : dpIx ? 930 : 720
 f_wr(array<int> n, array<int> h, int k, string nm) =>
     nm + (n.get(k) > 0 ? str.tostring(h.get(k)) + "/" + str.tostring(n.get(k)) : "–") + " "
@@ -1867,7 +1866,7 @@ f_nx(int L) =>
     L == 1 ? "สัปดาห์หน้า" : "อีก " + f_tm(L == 2 ? 1440 - nyMin : L == 3 ? 360 - nyMin % 360 : 90 - nyMin % 90)
 
 // QT: Q ไหน · โมเดล · BUY ใต้ / SELL เหนือ TO (✓ = ราคาอยู่ฝั่งเข้าแล้ว · รอ = ห่างอีกเท่าไหร่) · TP
-f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs, int t, int b, float tg, float sl, float e25, float e75, float wr, int n, float pH, float pL, int rs) =>
+f_qr(int r, string nm, int L, int q, int md, float tO, float h, float l, int fs, int t, int b, float tg, float sl, float wr, int n, int rs) =>
     string rg  = md == 2 ? "Q2" : "Q1"
     string mdn = md == 2 ? "XAMD" : md == 1 ? "AMDX" : ""
     bool   pend = fs != 0 and t == 0
@@ -1991,14 +1990,14 @@ if showDash and barstate.islast
     f_k(2, "CRT ค้าง", f_crA(), f_dc(crD), f_crI())
     f_k(3, "SSMT · " + syminfo.ticker(ssSym), ssOn ? f_ssTxt() : "ปิด", f_dc(ssD), "SSMT เทียบ " + ssSym + " · 3 ชั้น (Quarter วัน · 6 ชม. · 90 น.)\n… = กำลังเกิด (ตัวหนึ่งทำ HH/LL อีกตัวยังไม่ทำ · อีกตัวทะลุตาม = ยกเลิก)\n✓ = ปิด Quarter แล้วยังไม่ถูกยกเลิก\nขัดกัน = เกิดทั้ง ▲ และ ▼ ใน Quarter เดียว (ไม่นับทิศ)\nคำนวณจาก M5 → ทุก TF กราฟได้ค่าเดียวกัน (เส้นวาดเฉพาะ TF ที่เล็กพอ)\nเส้น: ไส้ Q ก่อน → ไส้ Q นี้ · เฉพาะ Q ปัจจุบัน + Q ก่อน · ทึบ = ช่วง Manipulation · จาง = ช่วงอื่น · เส้นทับรวมป้าย (SSMT D·6h)")
     f_wkr()
-    f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, d25, d75, dWR, dN, dPH, dPL, dRS)
+    f_qr(5, "วัน", 2, dq, dMD, dTO, dH, dL, dFS, dT, dB, d50, dSL, dWR, dN, dRS)
     if sqOn
         string sqTp = "ลำดับ 6 ขั้น (แท่ง M5 ปิดแล้ว)\n1 บริบทไม่สวน · 2 กวาดกรอบ · 3 SSMT ที่การกวาด · 4 MSS · 5 ได้โซน FVG/OB · 6 ย่อเข้าโซน\nนอกเฟสชั้นใหญ่ = ชั้นใหญ่ไม่ได้อยู่ช่วง M / ต้น D (ไม่ขึ้น ●)\nบริบท = ทิศชั้นใหญ่ที่ยืนยันแล้ว หรือฝั่งที่กวาดแล้วถ้ายังไม่ยืนยัน"
         f_k(6, " └ ลำดับวัน", f_sqT(sqD, cxD, false, dq, dRS, owD, true, iv3D), #2962ff, sqTp)
         f_k(8, " └ ลำดับ 6 ชม.", f_sqT(sq6, cx6, mn6, sq, sRS, ow6, false, iv36), #2962ff, sqTp)
         f_k(10, " └ ลำดับ 90 น.", f_sqT(sq9, cx9, mn9, uq, uRS, ow9, false, iv39), #2962ff, sqTp)
-    f_qr(7, "6 ชม.", 3, sq, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, s25, s75, sWR, sN, sPH, sPL, sRS)
-    f_qr(9, "90 น.", 4, uq, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, u25, u75, uWR, uN, uPH, uPL, uRS)
+    f_qr(7, "6 ชม.", 3, sq, sMD, sTO, sH, sL, sFS, sT, sB, s50, sSL, sWR, sN, sRS)
+    f_qr(9, "90 น.", 4, uq, uMD, uTO, uH, uL, uFS, uT, uB, u50, uSL, uWR, uN, uRS)
     string pBu = ""
     string pBe = ""
     for i = 0 to 4
@@ -2648,6 +2647,3 @@ if dashCm and showDash and barstate.islast
 // ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
 plot(dpK, "dbg_k", display = display.data_window)
 plot(dpDr, "dbg_d", display = display.data_window)
-plot(adr, "dbg_adr", display = display.data_window)
-plot(dpAxE, "dbg_ax", display = display.data_window)
-plot(dpLxE, "dbg_lx", display = display.data_window)
