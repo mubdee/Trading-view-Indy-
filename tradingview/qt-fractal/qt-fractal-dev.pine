@@ -80,7 +80,6 @@ cBe = input.color(#f23645, "Bear", inline = "c", group = G5)
 cTO = input.color(color.orange, "True Open", inline = "c", group = G5)
 cQ1 = input.color(color.gray, "Q1", inline = "c", group = G5)
 rtOn = input.bool(true, "เรียลไทม์ (QT ไม่รอแท่ง TF ใหญ่ปิด)", group = G5)
-int RO = rtOn ? 0 : 1
 rrMin = input.float(1.5, "พร้อมเข้า ●: RR ณ ราคาปัจจุบันอย่างน้อย (0 = ไม่กรอง)", 0, 10, 0.1, group = G5)
 
 G10 = "⑩ ตัวกรองความแม่น QT"
@@ -1063,33 +1062,17 @@ f_m5() =>
     [c0, c1, c2, c3, c4, c5, c6, c7] = f_ssqA()
     [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, c0, c1, c2, c3, c4, c5, c6, c7]
 [sq, sMD, sO2, sTO, sH, sL, sFS, sT, sB, s25, s50, s75, sWR, sN, sPH, sPL, sRS, sSL, qjD, qjS, qjE, qjSL, qjT1, qjT2, qjX, qjA, sqOkS, sqAllS, uq, uMD, uO2, uTO, uH, uL, uFS, uT, uB, u25, u50, u75, uWR, uN, uPH, uPL, uRS, uSL, ssA_, ssB_, ssC_, sqD_, sq6_, sq9_, dxA_, dxB_] = request.security(tk, tfS, f_m5(), lookahead = barmerge.lookahead_off, calc_bars_count = 2000)
-// V6.17.2: TF กราฟเล็กกว่า M5 → object (SSMT · ลำดับ 6 ขั้น · DXY) ใช้ค่าตอนแท่ง M5 ปิดเท่านั้น (เดิมย้อนหลังขึ้นก่อนแท่ง M5 ปิด ≤4 นาที)
-var Ss hS1 = na
-var Ss hS2 = na
-var Ss hS3 = na
-var Ss hS4 = na
-var Ss hS5 = na
-var Sq hQ1 = na
-var Sq hQ2 = na
-var Sq hQ3 = na
-if chS >= 300 or time_close >= time - time % 300000 + 300000
-    hS1 := ssA_
-    hS2 := ssB_
-    hS3 := ssC_
-    hS4 := dxA_
-    hS5 := dxB_
-    hQ1 := sqD_
-    hQ2 := sq6_
-    hQ3 := sq9_
-else
-    ssA_ := hS1
-    ssB_ := hS2
-    ssC_ := hS3
-    dxA_ := hS4
-    dxB_ := hS5
-    sqD_ := hQ1
-    sq6_ := hQ2
-    sq9_ := hQ3
+// V6.17.2: TF กราฟเล็กกว่า M5 → object (SSMT · ลำดับ 6 ขั้น · DXY) ใช้ค่าตอนแท่ง M5 ปิดล่าสุด (เดิมย้อนหลังขึ้นก่อนแท่ง M5 ปิด ≤4 นาที)
+int k5 = nz(ta.barssince(chS >= 300 or time_close >= time - time % 300000 + 300000))
+if k5 > 0
+    ssA_ := ssA_[k5]
+    ssB_ := ssB_[k5]
+    ssC_ := ssC_[k5]
+    dxA_ := dxA_[k5]
+    dxB_ := dxB_[k5]
+    sqD_ := sqD_[k5]
+    sq6_ := sq6_[k5]
+    sq9_ := sq9_[k5]
 Ss sA = not ssOn or na(ssA_) ? ss0 : ssA_
 Ss sS6 = not ssOn or na(ssB_) or not ss6 ? ss0 : ssB_
 Ss sS9 = not ssOn or na(ssC_) or not ss9 ? ss0 : ssC_
@@ -2633,10 +2616,5 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 26, 1, 28)
 
 plot(qjS * 100 + qjX * 10 + qjD, "dbg_j", display = display.data_window)
-plot(qjE, "dbg_e", display = display.data_window)
-plot(dpK * 100 + sq * 10 + dq, "dbg_k", display = display.data_window)
-plot(nz(wq) * 100 + nz(wB) * 10 + nz(wRS), "dbg_w", display = display.data_window)
-plot(nz(wSL) + nz(dSL) + nz(uSL) + nz(sSL), "dbg_sl", display = display.data_window)
-plot(nz(dB) * 10 + nz(dRS) + nz(uq) * 1000 + nz(uB) * 100, "dbg_du", display = display.data_window)
 plot(sA.lv * 100 + sS6.lv * 10 + sS9.lv + (na(sqD_) ? 0 : nz(sqD_.st)) * 1000 + (na(sq6_) ? 0 : nz(sq6_.st)) * 10000, "dbg_ss", display = display.data_window)
 plot((na(sqD_) ? 0 : nz(sqD_.lv)) + (na(sq9_) ? 0 : nz(sq9_.zT)) + (na(dxA_) ? 0 : dxA_.lv) * 7, "dbg_sq", display = display.data_window)
