@@ -2625,10 +2625,3 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 22, 1, 23)
     td.clear(0, 26, 1, 28)
 
-
-// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
-plot(nrS * 10 + nrD, "dbg_s", display = display.data_window)
-plot(nrE, "dbg_e", display = display.data_window)
-plot(nrSL, "dbg_sl", display = display.data_window)
-plot(nrT1, "dbg_t1", display = display.data_window)
-plot(nrT2, "dbg_t2", display = display.data_window)
