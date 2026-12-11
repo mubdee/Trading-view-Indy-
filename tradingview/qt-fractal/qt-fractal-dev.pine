@@ -2596,3 +2596,8 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 19, 1, 21)
     td.clear(0, 23, 1, 23)
     td.clear(0, 26, 1, 28)
+
+plot(qjS * 100 + qjX * 10 + qjD, "dbg_j", display = display.data_window)
+plot(qjE, "dbg_e", display = display.data_window)
+plot(dpK * 100 + sq * 10 + dq, "dbg_k", display = display.data_window)
+plot(plD * 1000 + nz(plTO) / 1000, "dbg_p", display = display.data_window)
