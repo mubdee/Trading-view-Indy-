@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.14 • Quarterly Theory", "QT FRACTAL V6.14", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.14.1 • Quarterly Theory", "QT FRACTAL V6.14.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -111,10 +111,10 @@ adOn  = input.bool(true, "ADR", inline = "ad", group = G12)
 adN   = input.int(14, "วัน", 5, 50, inline = "ad", group = G12)
 adLn  = input.bool(true, "เส้นขอบ ADR วันนี้", inline = "ad2", group = G12)
 adW   = input.bool(true, "TP เกินขอบ ADR = ⚠", inline = "ad2", group = G12)
-asOn  = input.bool(true, "Asian Range (20:00–00:00 NY)", inline = "as", group = G12)
+asOn  = input.bool(true, "Asian Range (ไทย 08:00–12:00 · NY ฤดูร้อน 07:00–11:00)", inline = "as", group = G12)
 asBx  = input.bool(true, "กล่องบนกราฟ", inline = "as", group = G12)
 asHd  = input.bool(true, "ซ่อนกล่อง Asia เมื่อถูกกวาดครบสองฝั่ง", group = G12)
-kzOn  = input.bool(false, "แถบสี Killzone (London 02–05 · NY 07–10 เวลา NY)", group = G12)
+kzOn  = input.bool(false, "แถบสี Killzone (ไทย: London 14–17 · NY 19–22 · ช่วง NY ฤดูร้อน −1 ชม.)", group = G12)
 pdOn  = input.bool(true, "PDH/PDL · PWH/PWL", group = G12)
 pdLn  = input.bool(true, "เส้น PDH/PDL", inline = "pl", group = G12)
 pwLn  = input.bool(true, "เส้น PWH/PWL", inline = "pl", group = G12)
@@ -148,6 +148,9 @@ alSs  = input.bool(true, "SSMT · Sequence", inline = "a2", group = G14)
 
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY  = "America/New_York"
+// V6.14.1: แสดงเวลาเป็นเวลาไทย (ปรับตาม NY ฤดูร้อน/หนาวเอง)
+int thO = (hour(time, "Asia/Bangkok") - hour(time, NY) + 24) % 24
+f_th(int h, int mi) => str.format("{0,number,00}:{1,number,00}", (h + thO) % 24, mi)
 int    chS = timeframe.in_seconds()
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 f_ar(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "—"
@@ -2025,15 +2028,15 @@ if showDash and barstate.islast
     if dpOn
         string ar = dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : ""
         string fm = gM < 360 ? " (Asia กำลังสร้าง)" : gM < dpNyM ? " (London กำลังก่อตัว)" : ""
-        string dpV = dpK == 0 ? (not intra ? "ใช้ TF ≤ H1" : na(adr) ? "ต้องเปิด ADR" : "รอ Asia 20:00 NY") : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM พักตัว เลี่ยง" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
+        string dpV = dpK == 0 ? (not intra ? "ใช้ TF ≤ H1" : na(adr) ? "ต้องเปิด ADR" : "รอ Asia " + f_th(20, 0)) : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM พักตัว เลี่ยง" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
         td.cell(0, 24, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
         td.cell(1, 24, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
         dpV += (na(dpTg) ? "" : " · เป้า " + f_m(dpTg)) + (dpRk and dpK != 9 ? " · ⚠เสี่ยง S&D" : "") + (dpWkB ? " · ⚠วันนี้สถิติแย่" : "")
         if dpSt and dpStx != ""
             f_k(21, "แผนวัน×Profile", dpPlx, color.new(chart.fg_color, 20), "แผน QT วัน ถึง TP / (TP+SL) ใน 3 สัปดาห์\nตรง = ทิศเดียวกับ Classic/Trend · ⚠P = ขัด Profile (S&D / Ext / สวนทิศ) · ไม่ชัด = Profile อื่น\nถ้า ⚠P แพ้บ่อยกว่าตรงชัดเจน → ⚠P มีความหมาย")
             f_k(22, "แผนวัน×วัน", dpWkx, color.new(chart.fg_color, 20), "แผน QT วัน ถึง TP / (TP+SL) แยกตามวันในสัปดาห์ (3 สัปดาห์)\n⚠วันนี้สถิติแย่ = ชนะ < 34% (อย่างน้อย 2 ไม้)")
-            f_k(20, "Profile สถิติ", dpStx, color.new(chart.fg_color, 20), "แบบที่เห็นตอน NY เปิด (" + (dpNyM == 930 ? "09:30" : "06:00") + " NY) → จบวันตามคาดกี่ครั้ง/ทั้งหมด\nClassic/Trend = NY ปิดไปทางที่คาด · Ext = NY กรอบไม่เกิน London · S&D = NY ไม่ไปไหน (< 0.3 ADR)\nใช้ปรับเกณฑ์ ⑬ แยกทอง / NQ")
-        f_k(19, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (20–00 NY) กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAxE, "0.00") + (dpAuto ? " อัตโนมัติ" : "") + ")\nLondon (00–" + (dpNyM == 930 ? "09:30" : "06:00") + " NY) กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLxE, "0.00") + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
+            f_k(20, "Profile สถิติ", dpStx, color.new(chart.fg_color, 20), "แบบที่เห็นตอน NY เปิด (" + (dpNyM == 930 ? f_th(9, 30) : f_th(6, 0)) + " ไทย) → จบวันตามคาดกี่ครั้ง/ทั้งหมด\nClassic/Trend = NY ปิดไปทางที่คาด · Ext = NY กรอบไม่เกิน London · S&D = NY ไม่ไปไหน (< 0.3 ADR)\nใช้ปรับเกณฑ์ ⑬ แยกทอง / NQ")
+        f_k(19, "Daily Profile", dpV + fm, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : color.gray, "Asia (" + f_th(20, 0) + "–" + f_th(0, 0) + ") กรอบ " + str.tostring(asR / adr, "0.00") + "x ADR (ขยาย ≥ " + str.tostring(dpAxE, "0.00") + (dpAuto ? " อัตโนมัติ" : "") + ")\nLondon (" + f_th(0, 0) + "–" + (dpNyM == 930 ? f_th(9, 30) : f_th(6, 0)) + ") กรอบ " + str.tostring(lnR / adr, "0.00") + "x ADR (Ext ≥ " + str.tostring(dpLxE, "0.00") + ") · กวาด Asia H" + (lnUp ? "✓" : "—") + " L" + (lnDn ? "✓" : "—") + "\nClassic: London กวาดฝั่งเดียว → NY กลับตัว\nTrend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพักตัว\nS&D: London กวาด Asia สองฝั่ง หรือ NY กวาด London สองฝั่ง → งดเทรด")
 
 // ═══════════════════════════ ALERTS ═══════════════════════════
 // V6.11: ย้ายทั้งหมดไปเป็น Alert รวมตัวเดียว (ท้ายไฟล์) · ลด token
@@ -2475,10 +2478,10 @@ if showDash and barstate.islast and intra and qjOn
     float rk = math.abs(qjE - qjSL)
     string sn = qjX == 0 ? "Asia" : qjX == 1 ? "London" : qjX == 2 ? "NY AM" : "NY PM"
     string lv = (qjD < 0 ? "▼ SELL " : "▲ BUY ") + sn + " " + f_m(qjE) + " · SL " + f_m(qjSL) + " · TP1 " + f_m(qjT1) + " · TP2 " + f_m(qjT2) + (rk > 0 ? " · RR " + str.tostring(math.abs(qjT1 - qjE) / rk, "0.0") : "") + (qjA ? " ⚡" : "")
-    string jv = qjS == 0 ? "รอ Q3 (London 03:00 / NY 09:00) กวาด Q2 แล้วปิดกลับ" : qjS == 3 ? "● เข้าแล้ว " + lv : qjS == 4 ? "✓ ถึง TP1 · รอ TP2 " + f_m(qjT2) : qjS == 5 ? "✓✓ ถึง TP2" : qjS == -1 ? "✗ ชน SL" : "หมดวัน (ปิดตามราคาตลาด)"
+    string jv = qjS == 0 ? "รอ Q3 (London " + f_th(3, 0) + " / NY " + f_th(9, 0) + ") กวาด Q2 แล้วปิดกลับ" : qjS == 3 ? "● เข้าแล้ว " + lv : qjS == 4 ? "✓ ถึง TP1 · รอ TP2 " + f_m(qjT2) : qjS == 5 ? "✓✓ ถึง TP2" : qjS == -1 ? "✗ ชน SL" : "หมดวัน (ปิดตามราคาตลาด)"
     jv += qjS == 3 and plD == -qjD ? " · ⚠สวนแผนวัน" : ""
     td.cell(0, 22, "Q3 Judas", text_color = color.new(chart.fg_color, 45), text_size = tsz, text_halign = text.align_left)
-    td.cell(1, 22, jv, text_color = qjS >= 2 ? f_dc(qjD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "รอบ 90 น. Q3: London 03:00–04:30 · NY AM 09:00–10:30 (โซน 333 ⚡) เวลา NY\nQ3 กวาด High/Low ของ Q2 ฝั่งเดียว แล้วปิด Q3 กลับเข้ากรอบ Q2 → เข้าที่ราคาปิด Q3\nSL = จุดกวาดสุด · TP1 อีกฝั่งของ Q2 · TP2 = TP1 + ระยะเดียวกัน · ถือถึงสิ้นวัน\nสแกนทอง 204 วัน: London +30.7R (87 ไม้) · NY AM +7.0R (55 ไม้)")
+    td.cell(1, 22, jv, text_color = qjS >= 2 ? f_dc(qjD) : color.gray, text_size = tsz, text_halign = text.align_right, tooltip = "รอบ 90 น. Q3 (เวลาไทย): London " + f_th(3, 0) + "–" + f_th(4, 30) + " · NY AM " + f_th(9, 0) + "–" + f_th(10, 30) + " (โซน 333 ⚡)\nQ3 กวาด High/Low ของ Q2 ฝั่งเดียว แล้วปิด Q3 กลับเข้ากรอบ Q2 → เข้าที่ราคาปิด Q3\nSL = จุดกวาดสุด · TP1 อีกฝั่งของ Q2 · TP2 = TP1 + ระยะเดียวกัน · ถือถึงสิ้นวัน\nสแกนทอง 204 วัน: London +30.7R (87 ไม้) · NY AM +7.0R (55 ไม้)")
 // ███ V6.2 SEQ: QT Sequence (วัน · 90 น. · 22.5 น.) ███
 // รหัส = Q ของวัน (Session 6 ชม.) - Q ของรอบ 90 น. - Q ของรอบย่อย 22.5 น. เช่น 3-3-3
 // เรียงตรงกัน (111 · 222 · 333 · 444) = ⚡ · 444 → 111 = ทุกชั้นจบรอบพร้อมกัน · กลุ่ม 369 = ผลรวมเลข 3 / 6 / 9
