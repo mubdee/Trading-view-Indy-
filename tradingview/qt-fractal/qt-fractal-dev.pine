@@ -28,7 +28,7 @@
 //      แต่ไม่เกิน High/Low ของรอบก่อน (Liquidity) · SL = ปลายไส้ Manipulation (Judas) / อีกฝั่งของกรอบ (Breakout)
 // Dashboard: แผนวันนี้ · Storyline H4/H1 (CRT ที่ยังไม่จบ) · CRT ค้าง M30→W · SSMT · QT สัปดาห์ · วัน · 6 ชม. · 90 น. · PSP
 // + OB PRO (TF กราฟ + TF 2) · + Sweep (M15 · M30 · H1 · H4) · เวลา New York · วันเทรดเริ่ม 18:00 NY
-indicator("QT FRACTAL PRO V6.15 • Quarterly Theory", "QT FRACTAL V6.15", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
+indicator("QT FRACTAL PRO V6.15.1 • Quarterly Theory", "QT FRACTAL V6.15.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500, calc_bars_count = 1500)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① TF ที่ใช้คำนวณแต่ละระดับ"
@@ -443,9 +443,10 @@ string tk = syminfo.tickerid
 // TF กราฟเล็กกว่า = lookahead_on (ได้แท่ง TF ใหญ่ปัจจุบันทันทีที่โหลด ไม่ต้องรอ tick) · TF กราฟใหญ่กว่า = off (ได้แท่งย่อยล่าสุด)
 lkW = not rtOn or chS < timeframe.in_seconds(tfW) ? barmerge.lookahead_on : barmerge.lookahead_off
 lkD = not rtOn or chS < timeframe.in_seconds(tfD) ? barmerge.lookahead_on : barmerge.lookahead_off
-lkS = not rtOn or chS < timeframe.in_seconds(tfS) ? barmerge.lookahead_on : barmerge.lookahead_off
-lkU = not rtOn or chS < timeframe.in_seconds(tfU) ? barmerge.lookahead_on : barmerge.lookahead_off
-lk5 = chS < 300 ? barmerge.lookahead_on : barmerge.lookahead_off
+// V6.15.1: M5 ใช้ lookahead_off ทุก TF (M1 ย้อนหลังไม่เห็นค่าก่อนแท่ง M5 ปิด · เรียลไทม์ยังอัปเดตทันที)
+lkS = barmerge.lookahead_off
+lkU = barmerge.lookahead_off
+lk5 = barmerge.lookahead_off
 lk30 = chS < 1800 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk60 = chS < 3600 ? barmerge.lookahead_on : barmerge.lookahead_off
 lk240 = chS < 14400 ? barmerge.lookahead_on : barmerge.lookahead_off
@@ -718,6 +719,8 @@ int  nowT  = math.min(timenow, nz(time_close, timenow) - 1)
 bool isFri = dayofweek(nowT + 21600000, NY) == dayofweek.friday
 int  nyMin = (hour(nowT, NY) * 60 + minute(nowT, NY) + 360) % 1440
 bool intra = chS < 21600
+// V6.15.1: Q ของวัน (6 ชม.) คิดจากเวลาแท่งกราฟ → ไม่ช้า 1 ชม. ตอนเปลี่ยน Q บนกราฟย้อนหลัง
+dq := intra and not na(dq) ? int(gM / 360) : dq
 
 // ═══════════════════════════ เป้าราคา ═══════════════════════════
 float dT25 = f_tg(dB, dTO, d25)
