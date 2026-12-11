@@ -2596,9 +2596,3 @@ if dashCm and showDash and barstate.islast
     td.clear(0, 19, 1, 21)
     td.clear(0, 23, 1, 23)
     td.clear(0, 26, 1, 28)
-
-
-
-
-
-// ── DEBUG ชั่วคราว (ตรวจแท่งต่อแท่ง) ──
