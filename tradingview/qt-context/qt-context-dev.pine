@@ -10,8 +10,8 @@ chainMin = input.int(3, "Chain ขั้นต่ำ (ชั้นติดก�
 showCh   = input.bool(true, "พื้นหลังช่วง Chain", group = G1)
 showBolt = input.bool(true, "พื้นหลัง ⚡ (วัน = 6 ชม. = 90 น.)", group = G1)
 showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
-histD    = input.int(3, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
-calcD    = input.int(5, "คำนวณย้อนหลัง (วัน) · ลดถ้าช้า", minval = 5, maxval = 60, group = G1)
+histD    = input.int(5, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
+calcD    = input.int(10, "คำนวณย้อนหลัง (วัน) · ลดถ้าช้า", minval = 5, maxval = 60, group = G1)
 
 G2 = "② True Open"
 toW    = input.bool(true, "สัปดาห์ TWO (อังคาร 06:00 ไทย)", group = G2)
