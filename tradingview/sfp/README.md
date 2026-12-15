@@ -1,6 +1,6 @@
 # SFP Pro X — Sweep + MSS + OB Confluence
 
-ไฟล์สคริปต์: [`sfp-pro-sweep-mss.pine`](./sfp-pro-sweep-mss.pine) (Pine Script v6)
+ไฟล์สคริปต์: [`sfp-pro-sweep-mss.pine`](./sfp-dev.pine) (Pine Script v6)
 
 ## วิธีใช้
 1. เปิดไฟล์ `.pine` → กด **Raw** → คัดลอกทั้งหมด

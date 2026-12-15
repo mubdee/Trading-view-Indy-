@@ -4,7 +4,7 @@
 - ไฟล์สำรองสำหรับแก้: [`msnr-ob-qt-super-dev.pine`](./msnr-ob-qt-super-dev.pine) (ชื่อบนกราฟ `MSNR OB QT DEV`)
 
 แปลงจาก OpenMarket [`openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts`](../../openmarket/msnr-ob-qt-super/msnr-ob-qt-super-dev.ts) (2026-11-30)
-โดยใช้ [`msnr-smc-ob-week-dev.pine`](../msnr-smc-ob-week/msnr-smc-ob-week-dev.pine) (v3 = ตัวเดียวกับ OpenMarket main) เป็นฐาน แล้วใส่ของใหม่จาก DEV
+โดยใช้ `msnr-smc-ob-week-dev.pine` (v3 = ตัวเดียวกับ OpenMarket main) เป็นฐาน แล้วใส่ของใหม่จาก DEV
 
 ทดสอบแล้ว: รันได้บน OANDA:XAUUSD M5 (2026-11-30)
 

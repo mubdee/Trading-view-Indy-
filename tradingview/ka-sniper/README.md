@@ -1,6 +1,6 @@
 # KA SNIPER — Top-down H4 → M1 · ออเดอร์เดียวที่ดีที่สุด
 
-ไฟล์: [`ka-sniper.pine`](./ka-sniper.pine) (ชื่อบนกราฟ `KA SNIPER`) · แยกจาก KA PRO
+ไฟล์หลัก: [`main/ka-sniper-main.pine`](./main/ka-sniper-main.pine) (ชื่อบนกราฟ `KA SNIPER`) · ไฟล์สำรองสำหรับแก้: [`ka-sniper-dev.pine`](./ka-sniper-dev.pine) · แยกจาก KA PRO
 
 ## ทำงานยังไง
 - Engine คำนวณบนข้อมูล **M5 เสมอ** (+ H4 / H1 / M15 / M1 / D) → ออเดอร์เดียวกันไม่ว่ากราฟจะเป็น M1 · M5 · M15

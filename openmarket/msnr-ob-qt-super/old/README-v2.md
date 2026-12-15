@@ -1,9 +1,9 @@
 # MSNR × SMC + OB WEEK — OpenMarket (wrun)
 
 > ⚠️ ใช้กับ **OpenMarket (openmarket.xyz)** เท่านั้น — ภาษา wrun (TypeScript → WebAssembly) · **ใช้กับ TradingView ไม่ได้**
-> ตัว TradingView (Pine) อยู่ที่ [tradingview/msnr-smc-ob-week](../../tradingview/msnr-smc-ob-week/README.md) · ตัว DAY ที่ [tradingview/msnr-smc-ob-day](../../tradingview/msnr-smc-ob-day/README.md)
+> ตัว TradingView (Pine) อยู่ที่ tradingview/msnr-smc-ob-week · ตัว DAY ที่ [tradingview/msnr-smc-ob-day](../../../tradingview/msnr-smc-ob-day/README.md)
 
-- ไฟล์หลัก: [`msnr-ob-week.ts`](./msnr-ob-week.ts) (v2) · ตัวเก่า v1 เก็บไว้ที่ [`msnr-ob-week-v1.ts`](./msnr-ob-week-v1.ts)
+- ไฟล์หลัก: [`msnr-ob-week.ts`](./msnr-ob-week-v2.ts) (v2) · ตัวเก่า v1 เก็บไว้ที่ [`msnr-ob-week-v1.ts`](./msnr-ob-week-v1.ts)
 - วิธีใช้: OpenMarket → แผง Code → **New indicator** → Blank → วางโค้ดทั้งไฟล์ → **Run**
 - กราฟ ≤ H1 (⛓ Chain ใช้กราฟ ≤ M30 · QT Micro ใช้กราฟ ≤ M5) · ทอง spot (FX_OTC XAU/USD)
 - ไฟล์ใหญ่ (~200 KB) → editor เข้า "Large script safe mode" (ปิดสีโค้ด) เป็นเรื่องปกติ

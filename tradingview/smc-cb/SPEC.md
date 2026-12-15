@@ -1,4 +1,6 @@
-# SMC CB — สเปกเซ็ตอัพ (ยังไม่มีโค้ด)
+# SMC CB — สเปกเซ็ตอัพ
+
+> โค้ด: ไฟล์หลัก [`main/smc-cb-main.pine`](./main/smc-cb-main.pine) · ไฟล์สำรองสำหรับแก้ [`smc-cb-dev.pine`](./smc-cb-dev.pine) (นำเข้าจาก branch claude/smc-cb 2026-12-15)
 
 > สถานะ: สเปกสำหรับตรวจก่อนเขียนโค้ด · Dashboard และการแสดงผลบนกราฟให้เหมือน SFP Pro X
 > อัปเดต 2026-11-20: เพิ่มสเปก POI = **Key Level**

@@ -3,7 +3,7 @@
 - ไฟล์หลัก: [`main/msnr-smc-ob-day-main.pine`](./main/msnr-smc-ob-day-main.pine) (ชื่อบนกราฟ `MSNR OB DAY`)
 - ไฟล์สำรองสำหรับแก้: [`msnr-smc-ob-day-dev.pine`](./msnr-smc-ob-day-dev.pine) (ชื่อบนกราฟ `MSNR OB DAY DEV`)
 
-แยกจาก [MSNR × SMC + OB PRO](../msnr-smc-ob-pro/README.md) MAIN 2026-11-27 (ตัวเดิมไม่แก้) · ทุกอย่างของ PRO ยังอยู่ครบ
+แยกจาก MSNR × SMC + OB PRO MAIN 2026-11-27 (ตัวเดิมไม่แก้) · ทุกอย่างของ PRO ยังอยู่ครบ
 
 **DAY (1) 2026-11-27 — เบาลง + ทุก TF เห็นเหมือนกัน**
 1. **Engine คำนวณเฉพาะวันเทรดปัจจุบัน** (เริ่ม 18:00 NY + แท่งอุ่นเครื่องสำหรับ swing) · input `วิเคราะห์ย้อนหลัง (วันเทรด)` 1-3 · กราฟ ≥ M30 ใช้อย่างน้อย 150 แท่ง
