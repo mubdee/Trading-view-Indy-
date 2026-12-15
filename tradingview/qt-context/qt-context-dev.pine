@@ -92,7 +92,7 @@ string NY = "America/New_York"
 int chS = timeframe.in_seconds()
 bool intraOK = chS <= 1800
 bool drawOK = time >= last_bar_time - histD * 86400000
-bool calcOK = time >= last_bar_time - math.max(calcD, histD) * 86400000
+bool calcOK = false
 bool hidOn = false
 var array<int> _nv = array.new<int>(1, 0)
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
