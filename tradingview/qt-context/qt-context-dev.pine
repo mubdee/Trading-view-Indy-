@@ -93,10 +93,6 @@ bool intraOK = chS <= 1800
 bool drawOK = time >= last_bar_time - histD * 86400000
 bool hidOn = false
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
-string NY = "America/New_York"
-int chS = timeframe.in_seconds()
-bool intraOK = chS <= 1800
-bool drawOK = time >= last_bar_time - histD * 86400000
 f_th(int t) => str.format_time(t, "HH:mm", "Asia/Bangkok")
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
