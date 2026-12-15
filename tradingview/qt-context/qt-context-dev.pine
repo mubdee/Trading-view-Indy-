@@ -11,7 +11,7 @@ showCh   = input.bool(true, "พื้นหลังช่วง Chain", group 
 showBolt = input.bool(true, "พื้นหลัง ⚡ (วัน = 6 ชม. = 90 น.)", group = G1)
 showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
 histD    = input.int(5, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
-calcD    = input.int(7, "คำนวณย้อนหลัง (วัน) · ลดถ้าช้า", minval = 5, maxval = 60, group = G1)
+calcD    = input.int(7, "แจ้งเตือน: ช่วงล่าสุด (วัน)", minval = 5, maxval = 60, group = G1)
 
 G2 = "② True Open"
 toW    = input.bool(true, "สัปดาห์ TWO (อังคาร 06:00 ไทย)", group = G2)
@@ -30,6 +30,7 @@ lyS    = input.bool(true, "SSMT ชั้น 6 ชม. (เทียบ Q 90 น
 lyU    = input.bool(false, "SSMT ชั้น 90 น. (เทียบ Q 22.5 น. · แม่นบน M1)", group = G3)
 ssLife = input.int(2, "SSMT อายุหลัง Q ปิด (จำนวน Q ของชั้นนั้น)", minval = 1, maxval = 6, group = G3)
 ssLine = input.bool(true, "เส้น SSMT ไส้ชนไส้", group = G3)
+ssKeep = input.int(30, "เส้น SSMT ย้อนหลังที่เก็บไว้ (จบรอบแล้ว)", minval = 0, maxval = 100, group = G3)
 psOn   = input.bool(true, "PSP (ทอง/คู่เทียบ ปิดคนละสีที่จุดสุดใหม่)", inline = "p0", group = G3)
 psCol  = input.color(#FF9800, "", inline = "p0", group = G3)
 psH1   = input.bool(true, "H1", inline = "pt", group = G3)
@@ -304,6 +305,14 @@ type Ly
     Smt bu
     int id = na
 
+// SSMT ที่จบรอบแล้ว: เก็บเส้นไว้ดูย้อนหลัง (เก่าสุดถูกลบเมื่อเกินจำนวน)
+var array<line> ssHist = array.new<line>()
+f_ssKeep(line l) =>
+    if not na(l)
+        ssHist.push(l)
+        while ssHist.size() > ssKeep
+            line o = ssHist.shift()
+            o.delete()
 f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
     float mh  = s > 0 ? high : -low
     float mbh = math.max(s * open, s * close)
@@ -327,9 +336,8 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
             r.left := r.left - 1
             if r.left <= 0
                 r.st := 0
-                if not na(r.ln)
-                    r.ln.delete()
-                    r.ln := na
+                f_ssKeep(r.ln)
+                r.ln := na
     else
         if mh > d.m
             d.m  := mh
@@ -356,6 +364,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
         bool sv = (d.m > d.mP) != (d.p > d.pP)
         bool hv = false
         if (sv or hv) and (r.st == 0 or r.uid != uid)
+            f_ssKeep(r.ln)
             nw       := true
             r.st     := 1
             r.uid    := uid
@@ -379,7 +388,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
             r.cU     := false
             r.pU     := false
             r.ln     := na
-            if ssLine and drawOK and not na(d.xBP)
+            if ssLine and not na(d.xBP)
                 r.ln := line.new(d.xBP, s * d.mP, d.xB, s * d.m, color = s > 0 ? cBe : cBu, width = li == 0 ? 2 : 1, style = li >= 2 ? (li == 2 ? line.style_dashed : line.style_dotted) : line.style_solid)
         else if (sv or hv) and r.st == 1
             r.std := r.std or sv
@@ -402,7 +411,7 @@ var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), 
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
-if intraOK and calcOK and pairOK
+if intraOK and pairOK
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i)
@@ -564,8 +573,8 @@ string tf5  = chS <= 300 ? "5" : timeframe.period
 string tf30 = chS <= 1800 ? "30" : timeframe.period
 string tf60 = chS <= 3600 ? "60" : timeframe.period
 string tf240 = chS <= 14400 ? "240" : timeframe.period
-[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc] = request.security(tk, tf60, f_htf(chS <= 1800), lookahead = barmerge.lookahead_on)
-[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc] = request.security(tk, tf240, f_htf(chS <= 1800), lookahead = barmerge.lookahead_on)
+[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc] = request.security(tk, tf60, f_htf(true), lookahead = barmerge.lookahead_on)
+[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc] = request.security(tk, tf240, f_htf(true), lookahead = barmerge.lookahead_on)
 [m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on)
 [m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt] = request.security(tk, tf30, f_qm(chS <= 1800), lookahead = barmerge.lookahead_on)
 [m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
@@ -615,7 +624,7 @@ f_obAdd(bool sp, float t, float b, int x, string tf) =>
         f_ozRm(0)
 string obTfC = f_tfs(chS)
 bool   ob15  = chS < 900
-if obOn and intraOK and calcOK
+if obOn and intraOK
     if barstate.isconfirmed
         if cS
             f_obAdd(true, cST, cSB, cOT, obTfC)
@@ -729,7 +738,7 @@ f_msFr() =>
 var float frR = na
 var float frS = na
 var int   frV = -1
-if intraOK and calcOK
+if intraOK
     if dayChg and mlP.size() > 0
         for i = mlP.size() - 1 to 0
             if not na(mlU.get(i))
@@ -759,21 +768,6 @@ if intraOK and calcOK
         frR := r1
         frS := u1
         frV := mlV.get(0)
-var int dbgH1 = 0
-var int dbgA = 0
-if h1New
-    dbgH1 += 1
-    dbgA += na(h1A) ? 0 : 1
-var int dbgC = 0
-var int dbgP = 0
-var int dbgT = 0
-var int dbgM = 0
-if h1New
-    dbgC += na(h1C) ? 0 : 1
-    dbgP += na(h1Ph) and na(h1Pl) ? 0 : 1
-    dbgT += na(h1At) ? 0 : 1
-if not na(m30qS) or not na(m30qB)
-    dbgM += 1
 f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf)
 
 // ═══════════════════════════ PSP H1 + M15 (11) ═══════════════════════════
@@ -804,7 +798,7 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
             r := (i == 0 ? "H1" : "M15") + " ▼ " + f_m(h) + " "
     r
 string psNew = ""
-if psOn and intraOK and calcOK
+if psOn and intraOK
     if psH1 and h1New
         psNew += f_psEv(0, h1O, h1C, h1H, h1L, h1T, h1Lw, h1Hi, h1LwT, h1HiT, pH1o, pH1c, pH1t)
     if psM15 and chS <= 900 and m15New
@@ -843,13 +837,13 @@ bool sMonH = monDone and aftH > monH
 bool sMonL = monDone and aftL < monL
 var int pdhX = na
 var int pdlX = na
-if intraOK and calcOK
+if intraOK
     if dPH != dPH[1]
         pdhX := f_xAt(dPH, time - 259200000, time, 1)
     if dPL != dPL[1]
         pdlX := f_xAt(dPL, time - 259200000, time, -1)
 string erlTxt = ""
-if intraOK and calcOK
+if intraOK
     erlTxt += pdOn and sPDH and not sPDH[1] and not dayChg ? "PDH " + f_m(dPH) + " " : ""
     erlTxt += pdOn and sPDL and not sPDL[1] and not dayChg ? "PDL " + f_m(dPL) + " " : ""
     erlTxt += pwOn and sPWH and not sPWH[1] and not wkChg ? "PWH " + f_m(dPWH) + " " : ""
@@ -893,7 +887,7 @@ f_swAdd(float p, int k, int t, int tf, float at) =>
             if swP.size() > 80
                 f_swRm(0)
 f_swNm(int i) => (swE.get(i) ? (swK.get(i) > 0 ? "EQH " : "EQL ") : (swK.get(i) > 0 ? "SWH " : "SWL ")) + f_tfn(swF.get(i))
-if swOn and intraOK and calcOK
+if swOn and intraOK
     if dayChg and swP.size() > 0
         for i = swP.size() - 1 to 0
             if not na(swS.get(i))
@@ -938,7 +932,7 @@ f_fvAdd(int d, float t, float b, int x, string tf) =>
     if fvT.size() > 60
         f_fvRm(0)
 string irlTxt = ""
-if fvOn and intraOK and calcOK
+if fvOn and intraOK
     if h1New and not na(h1At)
         if h1fU and h1fUT - h1fUB >= fvMin * h1At
             f_fvAdd(1, h1fUT, h1fUB, h1fT, "H1")
@@ -978,7 +972,7 @@ f_gpRm(int i) =>
     gpD.remove(i)
     gpX.remove(i)
     _nv.set(0, 0)
-if gpOn and intraOK and calcOK
+if gpOn and intraOK
     if gpT.size() > 0
         for i = gpT.size() - 1 to 0
             if gpD.get(i) > 0 ? low <= gpB.get(i) : high >= gpT.get(i)
@@ -1282,15 +1276,6 @@ if barstate.isconfirmed and intraOK and calcOK
         alert(am + f_th(time) + " ไทย", alert.freq_once_per_bar_close)
 
 // ═══════════════════════════ DASHBOARD (24 25 26 33 41 · แบบ QT FRACTAL) ═══════════════════════════
-f_dbg() =>
-    int nm = 0
-    int nu = 0
-    if mlP.size() > 0
-        for i = 0 to mlP.size() - 1
-            if math.abs(mlK.get(i)) != 3
-                nm += 1
-                nu += na(mlU.get(i)) ? 1 : 0
-    "DBG h1New " + str.tostring(dbgH1) + " A " + str.tostring(dbgA) + " ml " + str.tostring(mlP.size()) + " msnr " + str.tostring(nm) + " fresh " + str.tostring(nu) + " C " + str.tostring(dbgC) + " P " + str.tostring(dbgP) + " T " + str.tostring(dbgT) + " Q30 " + str.tostring(dbgM) + " h1C " + str.tostring(h1C)
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
 var table td = table.new(f_pos(), 2, 20, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_ssTxt() =>
@@ -1452,7 +1437,7 @@ if showDash and barstate.islast
     color nc = color.new(chart.fg_color, 20)
     color gc = color.new(chart.fg_color, 60)
     array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "ก่อน NY", "ADR " + str.tostring(adN) + "D", "", "ERL ▲", "ERL ▼", "กวาดแล้ววันนี้", "IRL ▲", "IRL ▼", "Gap ค้าง", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
-    array<string> vl = array.from(f_dbg(), dpV, tdT, pnT, adT, "", euT, edT, swT0 == "" ? "—" : swT0, inT + iuT, inT + idT, gpT0 == "" ? "—" : gpT0, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
+    array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, "", euT, edT, swT0 == "" ? "—" : swT0, inT + iuT, inT + idT, gpT0 == "" ? "—" : gpT0, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
     array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านบน: PDH · PWH · H จันทร์ · Swing/EQH H1 H4", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านล่าง: PDL · PWL · L จันทร์ · Swing/EQL H1 H4", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านบน", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านล่าง", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "เส้น MSNR H1/H4 · QM M30/M15/M5 ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
     array<color>  vc = array.from(nc, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, gc, nc, nc, nc, nc, nc, nc, gc, nc, nc, nc, nc, psCol, nc)
     for i = 0 to 18
