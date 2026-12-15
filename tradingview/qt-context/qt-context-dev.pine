@@ -764,6 +764,16 @@ var int dbgA = 0
 if h1New
     dbgH1 += 1
     dbgA += na(h1A) ? 0 : 1
+var int dbgC = 0
+var int dbgP = 0
+var int dbgT = 0
+var int dbgM = 0
+if h1New
+    dbgC += na(h1C) ? 0 : 1
+    dbgP += na(h1Ph) and na(h1Pl) ? 0 : 1
+    dbgT += na(h1At) ? 0 : 1
+if not na(m30qS) or not na(m30qB)
+    dbgM += 1
 f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf)
 
 // ═══════════════════════════ PSP H1 + M15 (11) ═══════════════════════════
@@ -1280,7 +1290,7 @@ f_dbg() =>
             if math.abs(mlK.get(i)) != 3
                 nm += 1
                 nu += na(mlU.get(i)) ? 1 : 0
-    "DBG h1New " + str.tostring(dbgH1) + " A " + str.tostring(dbgA) + " ml " + str.tostring(mlP.size()) + " msnr " + str.tostring(nm) + " fresh " + str.tostring(nu)
+    "DBG h1New " + str.tostring(dbgH1) + " A " + str.tostring(dbgA) + " ml " + str.tostring(mlP.size()) + " msnr " + str.tostring(nm) + " fresh " + str.tostring(nu) + " C " + str.tostring(dbgC) + " P " + str.tostring(dbgP) + " T " + str.tostring(dbgT) + " Q30 " + str.tostring(dbgM) + " h1C " + str.tostring(h1C)
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
 var table td = table.new(f_pos(), 2, 20, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_ssTxt() =>
