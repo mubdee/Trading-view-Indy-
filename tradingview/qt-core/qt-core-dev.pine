@@ -1,7 +1,7 @@
 //@version=6
 // QT CORE — Quarter Sequence + SSMT (14 เงื่อนไขที่ผู้ใช้เลือก: 1 2 3 4 13 16 17 18 19 21 25 27 28 30)
 // ทุกค่าคำนวณจากแท่งกราฟที่ปิดแล้ว ไม่ใช้ข้อมูล TF ใหญ่ล่วงหน้า · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CORE V1.1", overlay = true, max_lines_count = 200, max_boxes_count = 120, max_labels_count = 20)
+indicator("QT CORE V1.2", overlay = true, max_lines_count = 200, max_boxes_count = 120, max_labels_count = 50)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา · Sequence · Chain"
@@ -59,6 +59,20 @@ G6 = "⑥ Q3 Judas"
 qjOn = input.bool(true, "Q3 Judas (รอบ 90 น. กวาดรอบก่อนแล้วปิดกลับ → limit ในไส้)", group = G6)
 qjF  = input.float(0.618, "limit ที่ % ของไส้ (Asia ใช้ 50%)", options = [0.5, 0.618, 0.705], group = G6)
 qjLn = input.bool(true, "เส้น Q3 Judas", group = G6)
+
+G8 = "⑧ OB · MSNR · QM (จาก QT FRACTAL)"
+obOn   = input.bool(true, "โซน OB (TF กราฟ + M15)", group = G8)
+obN    = input.int(2, "แสดงโซนสดใกล้ราคา เหนือ / ใต้ (ต่อ TF)", minval = 0, maxval = 10, group = G8)
+obMaxH = input.float(3.0, "ความสูงโซน OB ไม่เกิน (× ATR) · 0 = ปิด", minval = 0, step = 0.5, group = G8)
+msOn   = input.bool(true, "MSNR H1 + H4 (เฉพาะเส้นที่ยังไม่ถูกใช้)", group = G8)
+qmOn   = input.bool(true, "QM H1 + H4 (เฉพาะที่ยังไม่ถูกใช้)", group = G8)
+msLen  = input.int(3, "Swing MSNR / QM (แท่งซ้าย/ขวา ของ TF นั้น)", minval = 1, maxval = 10, group = G8)
+msN    = input.int(3, "แสดงเส้นใกล้ราคา เหนือ / ใต้", minval = 1, maxval = 10, group = G8)
+msRes  = input.color(#e91e63, "Resistance (A · SBR · QM ขาย)", inline = "mc", group = G8)
+msSup  = input.color(#00897b, "Support (V · RBS · QM ซื้อ)", inline = "mc", group = G8)
+obReq  = input.bool(false, "จุดเข้าต้องเด้งจาก OB ทิศเดียวกัน", group = G8)
+msReq  = input.bool(false, "จุดเข้าต้องเด้งจาก MSNR / QM ที่ยังไม่ถูกใช้", group = G8)
+msTp   = input.bool(false, "ใช้ MSNR / QM ที่ยังไม่ถูกใช้เป็นเป้า TP", group = G8)
 
 G7 = "⑦ แสดงผล · Alert"
 showDash = input.bool(true, "Dashboard", group = G7)
@@ -441,6 +455,226 @@ if beT.size() > 0
             beT.remove(i)
             beB.remove(i)
 
+// ═══════════════════════════ OB · MSNR · QM (จาก QT FRACTAL) ═══════════════════════════
+float atrC = ta.atr(14)
+// OB 3 แท่ง (OB PRO ของ QT FRACTAL): แท่ง OB = [2] · แท่ง 2 ปิดกลืน · แท่ง 3 ไม่ย้อนแตะ (Wick to Wick) · OB กวาดไส้แท่งก่อน · 2 แท่งก่อนหน้าไม่เกิน
+f_obD() =>
+    float a  = ta.atr(14)
+    float h2 = high[2]
+    float l2 = low[2]
+    bool  sup = false
+    bool  dem = false
+    float sT = na
+    float sB = na
+    float dT = na
+    float dB = na
+    bool  hOK = obMaxH <= 0 or h2 - l2 <= obMaxH * a
+    if close[1] < open[1] and high < l2
+        sT  := h2
+        sB  := l2
+        sup := hOK and close[1] < l2 and h2 > high[3] and high[4] <= h2
+    else if close[1] > open[1] and low > h2
+        dT  := h2
+        dB  := l2
+        dem := hOK and close[1] > h2 and l2 < low[3] and low[4] >= l2
+    [sup, sT, sB, dem, dT, dB, time[2]]
+f_ob15() =>
+    [a, b, c, d, e, f, g] = f_obD()
+    [a[1], b[1], c[1], d[1], e[1], f[1], g[1], time[1]]
+string obTx = chS >= 3600 ? str.tostring(chS / 3600) + "H" : str.tostring(chS / 60) + "M"
+[o5S, o5ST, o5SB, o5D, o5DT, o5DB, o5T] = f_obD()
+[oQS, oQST, oQSB, oQD, oQDT, oQDB, oQT, oQt] = request.security(syminfo.tickerid, "15", f_ob15(), lookahead = barmerge.lookahead_on)
+var array<float>  ozT = array.new<float>()
+var array<float>  ozB = array.new<float>()
+var array<bool>   ozS = array.new<bool>()
+var array<bool>   ozM = array.new<bool>()
+var array<int>    ozX = array.new<int>()
+var array<int>    ozC = array.new<int>()
+var array<string> ozF = array.new<string>()
+f_ozRm(int i) =>
+    ozT.remove(i)
+    ozB.remove(i)
+    ozS.remove(i)
+    ozM.remove(i)
+    ozX.remove(i)
+    ozC.remove(i)
+    ozF.remove(i)
+f_obAdd(bool sp, float t, float b, int x, string tf) =>
+    if ozT.size() > 0
+        for i = ozT.size() - 1 to 0
+            if ozS.get(i) == sp and ozF.get(i) == tf and b <= ozT.get(i) and t >= ozB.get(i)
+                f_ozRm(i)
+    ozT.push(t)
+    ozB.push(b)
+    ozS.push(sp)
+    ozM.push(false)
+    ozX.push(x)
+    ozC.push(bar_index)
+    ozF.push(tf)
+    if ozT.size() > 60
+        f_ozRm(0)
+if obOn and intraOK
+    if barstate.isconfirmed
+        if o5S
+            f_obAdd(true, o5ST, o5SB, o5T, obTx)
+        if o5D
+            f_obAdd(false, o5DT, o5DB, o5T, obTx)
+    if chS < 900 and oQt != oQt[1] and not na(oQt)
+        if oQS
+            f_obAdd(true, oQST, oQSB, oQT, "15M")
+        if oQD
+            f_obAdd(false, oQDT, oQDB, oQT, "15M")
+    // ไส้ทะลุทั้งโซน = ลบ · แตะ = ใช้แล้ว (ไม่แสดง)
+    if ozT.size() > 0
+        for i = ozT.size() - 1 to 0
+            if bar_index > ozC.get(i)
+                bool sp = ozS.get(i)
+                if sp ? high > ozT.get(i) : low < ozB.get(i)
+                    f_ozRm(i)
+                else if sp ? high >= ozB.get(i) : low <= ozT.get(i)
+                    ozM.set(i, true)
+
+// MSNR (A · V · SBR · RBS) + QM บน H1 / H4 · คำนวณในแท่ง TF นั้นที่ปิดแล้ว
+f_msE() =>
+    float pa = ta.pivothigh(math.max(open, close), msLen, msLen)
+    float pv = ta.pivotlow(math.min(open, close), msLen, msLen)
+    float ph = ta.pivothigh(high, msLen, msLen)
+    float pl = ta.pivotlow(low, msLen, msLen)
+    var float qH = na
+    var int   qHB = na
+    var int   qHT = na
+    var float qL = na
+    var int   qLB = na
+    var int   qLT = na
+    var float qmS = na
+    var float qmSx = na
+    var int   qmSt = na
+    var float qmB = na
+    var float qmBx = na
+    var int   qmBt = na
+    float qS = na
+    float qB = na
+    int   qSt = na
+    int   qBt = na
+    if not na(ph)
+        if not na(qH) and ph > qH and qLB > qHB
+            qmS  := qH
+            qmSx := qL
+            qmSt := qHT
+        qH  := ph
+        qHB := bar_index
+        qHT := time[msLen]
+    if not na(pl)
+        if not na(qL) and pl < qL and qHB > qLB
+            qmB  := qL
+            qmBx := qH
+            qmBt := qLT
+        qL  := pl
+        qLB := bar_index
+        qLT := time[msLen]
+    if not na(qmS) and close < qmSx
+        qS   := qmS
+        qSt  := qmSt
+        qmS  := na
+    if not na(qmB) and close > qmBx
+        qB   := qmB
+        qBt  := qmBt
+        qmB  := na
+    int j = msLen + 1
+    [pa[1], pv[1], time[j], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1]]
+[h1A, h1V, h1T, h1C, h1H, h1L, h1Bt, h1qS, h1qB, h1qSt, h1qBt] = request.security(syminfo.tickerid, "60", f_msE(), lookahead = barmerge.lookahead_on)
+[h4A, h4V, h4T, h4C, h4H, h4L, h4Bt, h4qS, h4qB, h4qSt, h4qBt] = request.security(syminfo.tickerid, "240", f_msE(), lookahead = barmerge.lookahead_on)
+// k: 1 A · -1 V · 2 SBR · -2 RBS · 3 QM ขาย · -3 QM ซื้อ (บวก = Resistance · ลบ = Support)
+var array<float> mlP = array.new<float>()
+var array<int>   mlK = array.new<int>()
+var array<int>   mlT = array.new<int>()
+var array<int>   mlF = array.new<int>()
+// เส้นที่เพิ่งถูกใช้ (แตะครั้งแรก) → ใช้กรองจุดเข้า
+var array<float> usP = array.new<float>()
+var array<int>   usK = array.new<int>()
+var array<int>   usT = array.new<int>()
+f_mlRm(int i) =>
+    mlP.remove(i)
+    mlK.remove(i)
+    mlT.remove(i)
+    mlF.remove(i)
+f_mlAdd(float p, int k, int t, int tf) =>
+    if not na(p)
+        mlP.push(p)
+        mlK.push(k)
+        mlT.push(t)
+        mlF.push(tf)
+        if mlP.size() > 120
+            f_mlRm(0)
+f_msUpd(int tf, float a, float v, int t, float c, float h, float l, float qs, float qb, int qst, int qbt) =>
+    if mlP.size() > 0
+        for i = mlP.size() - 1 to 0
+            if mlF.get(i) == tf
+                float p = mlP.get(i)
+                int   k = mlK.get(i)
+                if k == 1 and c > p
+                    mlK.set(i, -2)
+                else if k == -1 and c < p
+                    mlK.set(i, 2)
+                else if (k == -2 or k == -3) and c < p or (k == 2 or k == 3) and c > p
+                    f_mlRm(i)
+                else if k > 0 ? h >= p : l <= p
+                    usP.push(p)
+                    usK.push(k)
+                    usT.push(time)
+                    if usP.size() > 40
+                        usP.shift()
+                        usK.shift()
+                        usT.shift()
+                    f_mlRm(i)
+    if msOn
+        f_mlAdd(a, 1, t, tf)
+        f_mlAdd(v, -1, t, tf)
+    if qmOn
+        f_mlAdd(qs, 3, qst, tf)
+        f_mlAdd(qb, -3, qbt, tf)
+if (msOn or qmOn) and intraOK
+    if not na(h1Bt) and h1Bt != nz(h1Bt[1])
+        f_msUpd(1, h1A, h1V, h1T, h1C, h1H, h1L, h1qS, h1qB, h1qSt, h1qBt)
+    if not na(h4Bt) and h4Bt != nz(h4Bt[1])
+        f_msUpd(4, h4A, h4V, h4T, h4C, h4H, h4L, h4qS, h4qB, h4qSt, h4qBt)
+f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " H" + str.tostring(tf)
+// กรองจุดเข้า: ช่วงระหว่างจุดสุด (sw) กับจุดเข้า (e) มีโซน OB ทิศเดียวกัน / มีเส้น MSNR·QM ที่เพิ่งถูกใช้ใน 6 ชม.
+f_obHit(int d, float sw, float e) =>
+    bool f = false
+    float lo = math.min(sw, e)
+    float hi = math.max(sw, e)
+    if ozT.size() > 0
+        for i = 0 to ozT.size() - 1
+            if ozS.get(i) == (d < 0) and ozB.get(i) <= hi and ozT.get(i) >= lo
+                f := true
+                break
+    f
+f_msHit(int d, float sw, float e) =>
+    bool f = false
+    float lo = math.min(sw, e)
+    float hi = math.max(sw, e)
+    if usP.size() > 0
+        for i = 0 to usP.size() - 1
+            if (d > 0 ? usK.get(i) < 0 : usK.get(i) > 0) and usP.get(i) >= lo and usP.get(i) <= hi and usT.get(i) >= time - 21600000
+                f := true
+                break
+    f
+// เป้า: เส้นที่ยังไม่ถูกใช้ 2 เส้นถัดไปตามทิศ
+f_msTg(int d, float e) =>
+    float a = na
+    float b = na
+    if msTp and mlP.size() > 0
+        for i = 0 to mlP.size() - 1
+            float v = mlP.get(i)
+            if d > 0 ? (mlK.get(i) > 0 and v > e) : (mlK.get(i) < 0 and v < e)
+                if na(a) or (d > 0 ? v < a : v > a)
+                    b := a
+                    a := v
+                else if na(b) or (d > 0 ? v < b : v > b)
+                    b := v
+    [a, b]
+
 // ═══════════════════════════ จุดเข้า (27) · SL (28) · TP (30) ═══════════════════════════
 bool pspBe = high[1] >= high[2] and high[1] > high and open[1] != close[1] and pO[1] != pC[1] and (close[1] > open[1]) != (pC[1] > pO[1])
 bool pspBu = low[1] <= low[2] and low[1] < low and open[1] != close[1] and pO[1] != pC[1] and (close[1] > open[1]) != (pC[1] > pO[1])
@@ -536,10 +770,15 @@ if entOn and intraOK and pairOK and barstate.isconfirmed and pSt != 3 and pSt !=
                             float sw = cis ? s * r.ext : (s > 0 ? high[1] : low[1])
                             float sl = sw + s * slBuf * nz(atrF)
                             float rk = s * (sl - e)
-                            if rk > 0
+                            bool okOB = not obReq or f_obHit(d, sw, e)
+                            bool okMS = not msReq or f_msHit(d, sw, e)
+                            if not (okOB and okMS)
+                                waitWhy := (okOB ? "" : "ไม่เด้งจาก OB ") + (okMS ? "" : "ไม่เด้งจาก MSNR/QM")
+                            if rk > 0 and okOB and okMS
                                 Sd od = s > 0 ? ly.lo : ly.hi
                                 [f1, f2] = f_near(d, e)
-                                [tp1, tp2] = f_tps(d, e, rk, array.from(s > 0 ? -od.mP : od.mP, s > 0 ? psL : psH, f1, f2))
+                                [mg1, mg2] = f_msTg(d, e)
+                                [tp1, tp2] = f_tps(d, e, rk, array.from(s > 0 ? -od.mP : od.mP, s > 0 ? psL : psH, f1, f2, mg1, mg2))
                                 if not na(tp1)
                                     done := true
                                     pD   := d
@@ -550,7 +789,7 @@ if entOn and intraOK and pairOK and barstate.isconfirmed and pSt != 3 and pSt !=
                                     pT2  := tp2
                                     pTm  := time
                                     pSrc := (cis ? "tCISD " : "PSP ") + f_lyNm(i)
-                                    pWhy := (r.std and r.hid ? "SSMT+H" : r.hid ? "Hidden" : "SSMT") + (two != "" ? " · 2ขั้น " + two : "") + (f_dfrOK(r.qdAt) ? " · DFR✓" : "") + " · Chain " + str.tostring(r.chAt)
+                                    pWhy := (r.std and r.hid ? "SSMT+H" : r.hid ? "Hidden" : "SSMT") + (two != "" ? " · 2ขั้น " + two : "") + (f_dfrOK(r.qdAt) ? " · DFR✓" : "") + " · Chain " + str.tostring(r.chAt) + (f_obHit(d, sw, e) ? " · OB✓" : "") + (f_msHit(d, sw, e) ? " · MSNR✓" : "")
                                 else
                                     waitWhy := "RR ไม่ถึง " + str.tostring(minRR, "0.0")
                         else
@@ -658,6 +897,48 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1) =>
         b.set_xy(na, na)
 var array<line> lvL = array.from(f_nl(line.style_solid), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_solid), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_solid), f_nl(line.style_dotted), f_nl(line.style_dashed))
 var array<label> lvLb = array.from(f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb())
+var array<line>  msL = array.new<line>()
+var array<label> msB = array.new<label>()
+var array<box>   obBx = array.new<box>()
+if barstate.isfirst
+    for i = 1 to 20
+        msL.push(f_nl(line.style_solid))
+        msB.push(f_nb())
+// เลือกเส้น MSNR/QM ที่ยังไม่ถูกใช้ใกล้ราคา n เส้นเหนือ / ใต้ → index
+f_msPick() =>
+    array<int> out = array.new<int>()
+    if mlP.size() > 0
+        array<float> dU = array.new<float>()
+        array<float> dL = array.new<float>()
+        for v in mlP
+            (v >= close ? dU : dL).push(math.abs(v - close))
+        dU.sort()
+        dL.sort()
+        float cU = dU.size() > 0 ? dU.get(math.min(msN, dU.size()) - 1) : -1.0
+        float cL = dL.size() > 0 ? dL.get(math.min(msN, dL.size()) - 1) : -1.0
+        for i = 0 to mlP.size() - 1
+            float v = mlP.get(i)
+            if (v >= close ? math.abs(v - close) <= cU : math.abs(v - close) <= cL) and out.size() < 20
+                out.push(i)
+    out
+// โซน OB สด (ยังไม่ถูกแตะ) ใกล้ราคา n โซนเหนือ / ใต้ ต่อ TF
+f_obDraw(string tf) =>
+    array<float> dU = array.new<float>()
+    array<float> dL = array.new<float>()
+    for i = 0 to ozT.size() - 1
+        if ozF.get(i) == tf and not ozM.get(i)
+            (ozB.get(i) >= close ? dU : dL).push(ozB.get(i) >= close ? ozB.get(i) - close : math.max(close - ozT.get(i), 0.0))
+    dU.sort()
+    dL.sort()
+    for i = 0 to ozT.size() - 1
+        if ozF.get(i) == tf and not ozM.get(i)
+            bool up = ozB.get(i) >= close
+            float dd = up ? ozB.get(i) - close : math.max(close - ozT.get(i), 0.0)
+            array<float> ar = up ? dU : dL
+            if obN > 0 and ar.size() > 0 and dd <= ar.get(math.min(obN, ar.size()) - 1)
+                bool sp = ozS.get(i)
+                color c = sp ? color.red : color.green
+                obBx.push(box.new(ozX.get(i), ozT.get(i), time + int(chS * 1000 * 15), ozB.get(i), xloc = xloc.bar_time, bgcolor = color.new(c, 88), border_color = tf == obTx ? color(na) : color.new(c, 50), text = tf + (sp ? " Supply OB" : " Demand OB"), text_size = size.tiny, text_color = color.new(c, 30), text_halign = text.align_right, text_valign = text.align_center))
 if barstate.islast
     color tc = pD > 0 ? cBu : cBe
     color jc = jd > 0 ? cBu : cBe
@@ -674,6 +955,18 @@ if barstate.islast
     aX = array.from(wtoT, tdoT, stoT, mtoT, pTm, pTm, pTm, pTm, jTm, jTm, jTm)
     for i = 0 to 10
         f_lv(lvL.get(i), lvLb.get(i), aO.get(i), aY.get(i), aT.get(i), aC.get(i), aX.get(i))
+    // MSNR / QM (เส้นทึบ = ยังไม่ถูกใช้) · ใช้ป้ายรวมชุดเดียวกับ True Open / แผน
+    array<int> pk = (msOn or qmOn) and intraOK ? f_msPick() : array.new<int>()
+    for j = 0 to 19
+        bool on = j < pk.size()
+        int  ix = on ? pk.get(j) : 0
+        f_lv(msL.get(j), msB.get(j), on, on ? mlP.get(ix) : na, on ? f_mlNm(mlK.get(ix), mlF.get(ix)) : "", on ? (mlK.get(ix) > 0 ? msRes : msSup) : color.gray, on ? mlT.get(ix) : na)
+    while obBx.size() > 0
+        obBx.pop().delete()
+    if obOn and intraOK and ozT.size() > 0
+        f_obDraw(obTx)
+        if chS < 900
+            f_obDraw("15M")
 
 // ═══════════════════════════ ALERT ═══════════════════════════
 string sym = syminfo.ticker
@@ -696,7 +989,7 @@ if barstate.isconfirmed
 
 // ═══════════════════════════ DASHBOARD ═══════════════════════════
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
-var table td = table.new(f_pos(), 2, 11, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(f_pos(), 2, 12, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_ssTxt() =>
     string t = ""
     for i = 0 to 3
@@ -706,6 +999,33 @@ f_ssTxt() =>
             string b = ly.bu.st > 0 ? "▲" + (ly.bu.hid and not ly.bu.std ? "h" : "") + (ly.bu.st == 2 ? "✓" : "…") : ""
             t += (t == "" ? "" : " · ") + (i == 0 ? "W " : i == 1 ? "D " : i == 2 ? "6 " : "9 ") + (a + b == "" ? "—" : a + b)
     t
+// เหนือ / ใต้ราคา: ระดับที่ใกล้สุด (MSNR/QM ที่ยังไม่ถูกใช้ หรือ OB สด)
+f_znTxt() =>
+    float  uP = na
+    string uT = ""
+    float  dP = na
+    string dT = ""
+    if mlP.size() > 0
+        for i = 0 to mlP.size() - 1
+            float v = mlP.get(i)
+            if v >= close and (na(uP) or v < uP)
+                uP := v
+                uT := f_mlNm(mlK.get(i), mlF.get(i)) + " " + f_m(v)
+            else if v < close and (na(dP) or v > dP)
+                dP := v
+                dT := f_mlNm(mlK.get(i), mlF.get(i)) + " " + f_m(v)
+    if ozT.size() > 0
+        for i = 0 to ozT.size() - 1
+            if not ozM.get(i)
+                float b = ozB.get(i)
+                float t = ozT.get(i)
+                if b >= close and (na(uP) or b < uP)
+                    uP := b
+                    uT := "OB " + ozF.get(i) + " " + f_m(b) + "–" + f_m(t)
+                else if t < close and (na(dP) or t > dP)
+                    dP := t
+                    dT := "OB " + ozF.get(i) + " " + f_m(b) + "–" + f_m(t)
+    "▲ " + (uT == "" ? "—" : uT) + " · ▼ " + (dT == "" ? "—" : dT)
 if showDash and barstate.islast
     string tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Small" ? size.small : size.normal
     // Chain / ⚡ ถัดไป (เวลาล้วน · มองล่วงหน้า 36 ชม.)
@@ -743,11 +1063,11 @@ if showDash and barstate.islast
     color kc = color.new(chart.fg_color, 45)
     color nc = color.new(chart.fg_color, 20)
     color gc = color.new(chart.fg_color, 60)
-    array<string> lb = array.from("แผนวันนี้", "Q3 Judas", "", "QT CORE", "Sequence", "ถัดไป", "True Open", "DFR", "SSMT", "2 ขั้น")
-    array<string> vl = array.from(plT, jv, "", f_th(timenow) + " ไทย · คู่ " + pSym, seq + " · " + chT, nxT == "" ? "—" : nxT, toT, dfT, f_ssTxt(), twT == "" ? "—" : twT)
-    array<string> tt = array.from(pSt != 0 ? pSrc + " · " + pWhy : lastWhy, "", "", "", "", "", "", "", "", "")
-    array<color>  vc = array.from(pSt == 0 ? gc : f_dc(pD), jst >= 2 ? f_dc(jd) : gc, gc, nc, nc, nc, f_dc(bias), nc, nc, nc)
-    for i = 0 to 9
+    array<string> lb = array.from("แผนวันนี้", "Q3 Judas", "", "QT CORE", "Sequence", "ถัดไป", "True Open", "DFR", "SSMT", "2 ขั้น", "MSNR · OB")
+    array<string> vl = array.from(plT, jv, "", f_th(timenow) + " ไทย · คู่ " + pSym, seq + " · " + chT, nxT == "" ? "—" : nxT, toT, dfT, f_ssTxt(), twT == "" ? "—" : twT, f_znTxt())
+    array<string> tt = array.from(pSt != 0 ? pSrc + " · " + pWhy : lastWhy, "", "", "", "", "", "", "", "", "", "เหนือ / ใต้ราคาที่ใกล้สุด · MSNR/QM ที่ยังไม่ถูกใช้ และ OB สด")
+    array<color>  vc = array.from(pSt == 0 ? gc : f_dc(pD), jst >= 2 ? f_dc(jd) : gc, gc, nc, nc, nc, f_dc(bias), nc, nc, nc, nc)
+    for i = 0 to 10
         if lb.get(i) == ""
             td.cell(0, i, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
             td.cell(1, i, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
