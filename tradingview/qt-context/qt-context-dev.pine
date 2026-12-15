@@ -562,6 +562,8 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on)
+// ระยะรวมเส้น: ใหญ่กว่าระหว่าง 1.8% ของช่วง 150 แท่ง กับ 1.2% ของ ADR (กัน M1 ป้ายชนกัน)
+float lvTolV = math.max(lvTol, nz(dAdr) * 0.012)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
 bool h4New  = not na(h4T) and h4T != nz(h4T[1])
 bool m15New = not na(m15T) and m15T != nz(m15T[1])
@@ -648,7 +650,7 @@ f_mlAdd(float p, int k, int t, int tf) =>
         int hit = -1
         if mlP.size() > 0
             for i = 0 to mlP.size() - 1
-                if (mlK.get(i) > 0) == (k > 0) and na(mlU.get(i)) and math.abs(mlP.get(i) - p) <= lvTol
+                if (mlK.get(i) > 0) == (k > 0) and na(mlU.get(i)) and math.abs(mlP.get(i) - p) <= lvTolV
                     hit := i
                     break
         if hit >= 0
@@ -1049,7 +1051,7 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
         int hit = -1
         if lvY.size() > 0
             for i = 0 to lvY.size() - 1
-                if math.abs(lvY.get(i) - y) < lvTol
+                if math.abs(lvY.get(i) - y) < lvTolV
                     hit := i
                     break
         if hit >= 0
