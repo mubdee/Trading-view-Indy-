@@ -27,8 +27,13 @@ Intraday ปิดในวัน · XAUUSD และ NAS100 · กราฟ M5 
 ## 4. องค์ประกอบเสริม
 กล่อง Q วัน / Q 90 น. · พื้นหลัง Chain / ⚡ · กล่อง DFR · เส้น True Open · เส้น SSMT · เส้นแผน · เส้น Q3 Judas
 
-## 5. Dashboard (2 คอลัมน์ 9 แถว)
-QT CORE (เวลาไทย · คู่) · Sequence + Chain · ถัดไป (Chain/⚡) · True Open · DFR · SSMT W/D/6/9 (✓ ยืนยัน, … กำลังเกิด, h hidden) · 2 ขั้น · แผน · Q3 Judas
+## 5. Dashboard (V1.1 แบบ QT FRACTAL: 2 คอลัมน์ 10 แถว)
+แผนวันนี้ · Q3 Judas · เส้นคั่น · QT CORE (เวลาไทย · คู่) · Sequence · ถัดไป · True Open · DFR · SSMT · 2 ขั้น — พื้นสีกราฟ คีย์เทาชิดซ้าย ค่าสีตามทิศชิดขวา ที่มาและเหตุผลของแผนอยู่ใน tooltip
+
+## 4b. หน้าตา (V1.1 อิง QT FRACTAL)
+- กล่อง Q: ขอบ 55 พื้น 93 ป้าย "QT 6 ชม. Q2" มุมซ้ายบน สี Q1 เทา Q2 แดง Q3 เขียว Q4 น้ำเงิน
+- เส้น TWO/TDO/TSO/TMO, Entry/SL/TP1/TP2, J Entry/J SL/J TP1 วาดเฉพาะแท่งล่าสุด เริ่มที่แท่งจริง ยื่นขวา 19 แท่ง ป้ายขวา ราคาใกล้กันรวมป้ายเดียว · หลัง TP1 SL แสดงที่จุดเข้า "SL (BE)" · ไม่มีเส้นย้อนหลังรายไม้
+- V1.0 เก็บใน old/qt-core-v1.0.pine
 
 ## 6. ลองแล้วไม่เอา
 ลูกศรสัญญาณบนชาร์ตและระบบคะแนน · Hidden LQ · TS แทน SW + แผน X + pending entry · re-entry หลังโดน SL hunt · ตัวกรองข่าว · Triad (copper/US30)
