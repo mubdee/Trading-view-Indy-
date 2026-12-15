@@ -411,7 +411,7 @@ var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), 
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
-if intraOK and pairOK
+if intraOK and calcOK and pairOK
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i)
@@ -624,7 +624,7 @@ f_obAdd(bool sp, float t, float b, int x, string tf) =>
         f_ozRm(0)
 string obTfC = f_tfs(chS)
 bool   ob15  = chS < 900
-if obOn and intraOK
+if obOn and intraOK and calcOK
     if barstate.isconfirmed
         if cS
             f_obAdd(true, cST, cSB, cOT, obTfC)
@@ -798,7 +798,7 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
             r := (i == 0 ? "H1" : "M15") + " ▼ " + f_m(h) + " "
     r
 string psNew = ""
-if psOn and intraOK
+if psOn and intraOK and calcOK
     if psH1 and h1New
         psNew += f_psEv(0, h1O, h1C, h1H, h1L, h1T, h1Lw, h1Hi, h1LwT, h1HiT, pH1o, pH1c, pH1t)
     if psM15 and chS <= 900 and m15New
