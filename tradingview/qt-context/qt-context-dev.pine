@@ -2,13 +2,12 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.1", overlay = true, max_lines_count = 300, max_boxes_count = 150, max_labels_count = 100, calc_bars_count = 5000)
+indicator("QT CONTEXT V1.2", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
 chainMin = input.int(3, "Chain ขั้นต่ำ (ชั้นติดกันใน Q เดียวกัน)", minval = 2, maxval = 4, group = G1, tooltip = "ชั้น: สัปดาห์ → วัน → 6 ชม. → 90 น. · เชื่อมข้าม Q ได้แค่ Q4↔Q1 ครั้งเดียว")
-showCh   = input.bool(true, "พื้นหลังช่วง Chain", group = G1)
-showBolt = input.bool(true, "พื้นหลัง ⚡ (วัน = 6 ชม. = 90 น.)", group = G1)
+showQS   = input.bool(true, "กล่อง Q 90 น.", group = G1)
 showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
 histD    = input.int(5, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
 calcD    = input.int(14, "POI ย้อนหลัง (วัน) · MSNR/QM/Swing/FVG/Gap · ลดถ้า timeout", minval = 5, maxval = 60, group = G1)
@@ -175,8 +174,6 @@ int uD = dId * 10 + qD
 int uS = dId * 100 + qD * 10 + qS
 int uU = dId * 1000 + qD * 100 + qS * 10 + qU
 
-bgcolor(intraOK and showBolt and bolt ? color.new(color.yellow, 86) : intraOK and showCh and inCh ? color.new(color.purple, 90) : na, title = "Chain / ⚡")
-
 // H/L วันนี้ · สัปดาห์นี้ (นับจากแท่งกราฟ)
 var float tdH = na
 var float tdL = na
@@ -200,6 +197,7 @@ else
 // ═══════════════════════════ กล่อง Q วัน (1) ═══════════════════════════
 f_qc(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
 var array<box> bxD = array.new<box>()
+var array<box> bxS = array.new<box>()
 f_qbox(array<box> arr, bool chg, int q, string nm, int keep) =>
     if chg
         color c = f_qc(q)
@@ -213,6 +211,8 @@ f_qbox(array<box> arr, bool chg, int q, string nm, int keep) =>
         b.set_right(time)
 if intraOK and drawOK and showQD
     f_qbox(bxD, uD != uD[1], qD, "6 ชม.", 16)
+if intraOK and drawOK and showQS
+    f_qbox(bxS, uS != uS[1], qS, "90 น.", 48)
 
 // ═══════════════════════════ TRUE OPEN (3) ═══════════════════════════
 var float wto = na
