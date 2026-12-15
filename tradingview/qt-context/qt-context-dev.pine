@@ -10,8 +10,8 @@ chainMin = input.int(3, "Chain ขั้นต่ำ (ชั้นติดก�
 showCh   = input.bool(true, "พื้นหลังช่วง Chain", group = G1)
 showBolt = input.bool(true, "พื้นหลัง ⚡ (วัน = 6 ชม. = 90 น.)", group = G1)
 showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
-histD    = input.int(7, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
-calcD    = input.int(20, "คำนวณย้อนหลัง (วัน) · ลดถ้าช้า", minval = 5, maxval = 60, group = G1)
+histD    = input.int(3, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
+calcD    = input.int(5, "คำนวณย้อนหลัง (วัน) · ลดถ้าช้า", minval = 5, maxval = 60, group = G1)
 
 G2 = "② True Open"
 toW    = input.bool(true, "สัปดาห์ TWO (อังคาร 06:00 ไทย)", group = G2)
@@ -378,7 +378,7 @@ var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), 
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
-if intraOK and calcOK and pairOK and false
+if intraOK and calcOK and pairOK
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i)
