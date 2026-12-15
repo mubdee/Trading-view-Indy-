@@ -1,0 +1,140 @@
+// ═══ MODULE PART: htf-alignment · 07 · DRAW (LAST BAR) ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 293–429) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ DRAW (LAST BAR) ═══════════════════════
+var array<box>   dB  = array.new<box>()
+var array<line>  dL  = array.new<line>()
+var array<label> dLb = array.new<label>()
+
+f_cd(Grp g, int i) =>
+    string r = "n/a"
+    if barstate.isrealtime and g.cs.size() > 0
+        int endT = g.anch ? g.cs.last().t + g.ms : tcl.get(i)
+        if not na(endT) and endT > 0
+            int rem = endT - timenow
+            if rem > 0
+                int s  = int(rem / 1000)
+                int d  = int(s / 86400)
+                int hh = int((s % 86400) / 3600)
+                int mm = int((s % 3600) / 60)
+                int ss = s % 60
+                r := (d > 0 ? str.tostring(d) + "d " : "") + str.format("{0,number,00}:{1,number,00}:{2,number,00}", hh, mm, ss)
+    r
+
+if barstate.islast
+    for b in dB
+        b.delete()
+    dB.clear()
+    for l in dL
+        l.delete()
+    dL.clear()
+    for lb in dLb
+        lb.delete()
+    dLb.clear()
+
+    // largest enabled normal HTF (for High/Low lines)
+    int bigIdx = -1
+    for [i, g] in G
+        if g.on and g.cs.size() > 0 and g.qm == 0
+            bigIdx := i
+
+    int x = bar_index + offs
+    int step = cw + sp
+    int half = int(cw / 2)
+
+    for [i, g] in G
+        if g.on and g.cs.size() > 0
+            int sz = g.cs.size()
+            int st = math.max(0, sz - g.n)
+            if qAlign and g.qm > 0
+                for k = st to sz - 1
+                    if g.cs.get(k).q == 1
+                        st := k
+                        break
+            int cnt  = sz - st
+            int gEnd = x + (cnt - 1) * step + cw - 1
+
+            // ---- FVG (behind candles)
+            if showFvg and cnt >= 3
+                for k = st + 2 to sz - 1
+                    HC a = g.cs.get(k - 2)
+                    HC c = g.cs.get(k)
+                    int xl = x + (k - 1 - st) * step
+                    int xr = x + (k - st) * step + cw - 1
+                    if c.l > a.h
+                        bool mit = false
+                        if k < sz - 1
+                            for j = k + 1 to sz - 1
+                                if g.cs.get(j).l <= a.h
+                                    mit := true
+                                    break
+                        if not mit
+                            dB.push(box.new(xl, c.l, xr, a.h, border_width=0, bgcolor=fvgCol))
+                    if c.h < a.l
+                        bool mit = false
+                        if k < sz - 1
+                            for j = k + 1 to sz - 1
+                                if g.cs.get(j).h >= a.l
+                                    mit := true
+                                    break
+                        if not mit
+                            dB.push(box.new(xl, a.l, xr, c.h, border_width=0, bgcolor=fvgCol))
+
+            // ---- candles
+            float gTop = na
+            float gBot = na
+            for k = st to sz - 1
+                HC c = g.cs.get(k)
+                int cx  = x + (k - st) * step
+                int mid = cx + half
+                float bt = math.max(c.o, c.c)
+                float bb = math.min(c.o, c.c)
+                bool up = c.c >= c.o
+                dL.push(line.new(mid, c.h, mid, bt, color=wickCol, width=1))
+                dL.push(line.new(mid, bb, mid, c.l, color=wickCol, width=1))
+                dB.push(box.new(cx, bt, cx + cw - 1, bb, border_color=wickCol, border_width=1, bgcolor=up ? bullBody : bearBody))
+                gTop := na(gTop) ? c.h : math.max(gTop, c.h)
+                gBot := na(gBot) ? c.l : math.min(gBot, c.l)
+                if showQ and g.qm > 0 and k >= sz - qLabN
+                    string qt = "Q" + str.tostring(c.q)
+                    if qPos == "Above"
+                        dLb.push(label.new(mid, c.h, qt, style=label.style_label_down, color=#00000000, textcolor=qCol, size=qSize))
+                    else
+                        dLb.push(label.new(mid, c.l, qt, style=label.style_label_up, color=#00000000, textcolor=qCol, size=qSize))
+
+            // ---- SMT between HTF candles
+            if smtGrp and cnt >= 2
+                for k = st + 1 to sz - 1
+                    HC a = g.cs.get(k - 1)
+                    HC b = g.cs.get(k)
+                    int xa = x + (k - 1 - st) * step + half
+                    int xb = x + (k - st) * step + half
+                    if f_div(a.h, b.h, a.ch1, b.ch1, true) or f_div(a.h, b.h, a.ch2, b.ch2, true)
+                        dL.push(line.new(xa, a.h, xb, b.h, color=smtGrpCol, width=1))
+                    if f_div(a.l, b.l, a.cl1, b.cl1, false) or f_div(a.l, b.l, a.cl2, b.cl2, false)
+                        dL.push(line.new(xa, a.l, xb, b.l, color=smtGrpCol, width=1))
+
+            // ---- CISD
+            [lvl, ci, cdir] = f_cisd(g.cs)
+            if not na(lvl) and ci >= 0
+                color cc = cdir < 0 ? cisdBearC : cisdBullC
+                if showCisd
+                    int x1 = ci >= st ? x + (ci - st) * step : x
+                    dL.push(line.new(x1, lvl, gEnd + 2, lvl, color=cc, width=1))
+                if cisdChart and g.tf == cisdTf
+                    dL.push(line.new(g.cs.get(ci).bO, lvl, bar_index, lvl, color=cc, width=1))
+
+            // ---- High / Low lines of largest HTF
+            if showHL and i == bigIdx
+                HC c = g.cs.last()
+                int lm = x + (sz - 1 - st) * step + half
+                dL.push(line.new(c.hB, c.h, lm, c.h, color=hlCol, width=1))
+                dL.push(line.new(c.lB, c.l, lm, c.l, color=hlCol, width=1))
+
+            // ---- header: TF + countdown
+            float pad = (gTop - gBot) * 0.06
+            int hx = x + int((cnt * step - sp) / 2)
+            dLb.push(label.new(hx, gTop + pad, g.name + "\n(" + f_cd(g, i) + ")", style=label.style_label_down, color=#00000000, textcolor=txtCol, size=size.tiny))
+
+            x := gEnd + 1 + gap

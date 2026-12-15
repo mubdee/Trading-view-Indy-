@@ -1,0 +1,60 @@
+// ═══ MODULE PART: htf-ce05 · 03 · TYPES ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 116–171) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ TYPES ═══════════════════════
+// เซ็ตอัพ 1 ชุด = แท่ง Sweep บน HTF 1 แท่ง (ใช้ร่วมกันทั้ง 3 เซ็ตอัพ)
+type Ev
+    bool         bull
+    int          sBar
+    int          sT
+    float        ext
+    float        ce
+    float        liq
+    float        tgt
+    bool         single
+    bool         live   = true
+    bool         m1     = false
+    int          m1Bar
+    float        leg1
+    float        idm
+    bool         idmS   = false
+    int          lq1    = 0
+    bool         a1     = false
+    bool         z3     = false
+    int          z3Bar
+    float        low3
+    bool         m3     = false
+    int          m3Bar
+    float        leg3
+    int          lq3    = 0
+    bool         a3     = false
+    bool         ceDone = false
+    string       st1    = "—"
+    string       st2    = "—"
+    string       st3    = "—"
+    array<line>  ls
+    array<label> lbs
+
+// ออเดอร์ Limit (A = Key Level · B = CE 0.5)
+type Ord
+    Ev     ev
+    int    src
+    string tag
+    bool   bull
+    float  entry
+    float  sl
+    float  tp
+    int    born
+    int    fillBar
+    float  risk
+    float  rrv
+    bool   filled = false
+    bool   be     = false
+    line   ln
+    label  lb
+    box    bxTP
+    box    bxSL
+
+var array<Ord> ords = array.new<Ord>()
+

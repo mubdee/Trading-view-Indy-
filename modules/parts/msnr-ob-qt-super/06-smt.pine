@@ -1,0 +1,20 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 06 · SMT: ทองกวาด แต่สินทรัพย์เทียบไม่ยืนยัน ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 322–337) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–05 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── SMT: ทองกวาด แต่สินทรัพย์เทียบไม่ยืนยัน ─────────
+[xLo, xHi, xOp, xCl] = request.security(smtSym, timeframe.period, [low, high, open, close], ignore_invalid_symbol=true, calc_bars_count=winBars)
+// จุดต่ำสุด/สูงสุดของสินทรัพย์เทียบรอบ swing (ดูก่อน-หลัง swing ของทอง sLen แท่ง)
+float xVal = ta.lowest(xLo, 2 * sLen + 1)
+float xPk  = ta.highest(xHi, 2 * sLen + 1)
+var float pGL = na
+var int   pGT = na
+var float pXL = na
+var float pGH = na
+var int   pHT = na
+var float pXH = na
+var int   smtUT = na
+var int   smtDT = na
+var int   smtUBar = -1000
+var int   smtDBar = -1000
+

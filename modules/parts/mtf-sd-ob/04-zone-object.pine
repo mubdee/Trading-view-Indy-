@@ -1,0 +1,77 @@
+// ═══ MODULE PART: mtf-sd-ob · 04 · ZONE OBJECT ═══
+// ที่มา: tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (บรรทัด 133–205) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════ ZONE OBJECT ═════════════════════
+type Zone
+    box    bx
+    line   mid
+    bool   isSup
+    bool   isHtf
+    bool   mitigated
+    float  top
+    float  bot
+    int    createdBar
+    string tfTxt
+
+var array<Zone> zones = array.new<Zone>()
+
+zoneColor(Zone z) =>
+    z.isSup ? (z.isHtf ? (z.mitigated ? hSupMit : hSupFresh) : (z.mitigated ? cSupMit : cSupFresh)) : (z.isHtf ? (z.mitigated ? hDemMit : hDemFresh) : (z.mitigated ? cDemMit : cDemFresh))
+
+zoneText(Zone z) =>
+    string t = showLabel ? z.tfTxt + (z.isSup ? " Supply OB" : " Demand OB") : ""
+    if showStatus
+        t := t + (z.mitigated ? " · Mitigated" : " · Fresh")
+    t
+
+method kill(Zone z) =>
+    z.bx.delete()
+    if not na(z.mid)
+        z.mid.delete()
+
+countSide(bool isSup, bool isHtf) =>
+    int n = 0
+    for z in zones
+        if z.isSup == isSup and z.isHtf == isHtf
+            n += 1
+    n
+
+trimSide(bool isSup, bool isHtf, int maxN) =>
+    if countSide(isSup, isHtf) > maxN
+        for i = 0 to zones.size() - 1
+            Zone z = zones.get(i)
+            if z.isSup == isSup and z.isHtf == isHtf
+                z.kill()
+                zones.remove(i)
+                break
+
+sendAlert(string msg) =>
+    alert((alPrefix != "" ? alPrefix + " " : "") + syminfo.ticker + " | " + msg, alert.freq_once_per_bar)
+
+createZone(bool isSup, bool isHtf, float top, float bot, int t1, string tfTxt) =>
+    Zone z = Zone.new(na, na, isSup, isHtf, false, top, bot, bar_index, tfTxt)
+    color c  = zoneColor(z)
+    color tc = color.new(isSup ? color.red : color.green, 0)
+    z.bx := box.new(left=t1, top=top, right=time + extMs, bottom=bot, xloc=xloc.bar_time, border_color=color(na), border_width=0, bgcolor=c, text=zoneText(z), text_color=tc, text_size=toSize(lblSizeIn), text_halign=text.align_right, text_valign=text.align_top)
+    if showMid
+        float m = (top + bot) / 2
+        z.mid := line.new(t1, m, time + extMs, m, xloc=xloc.bar_time, color=midCol, style=midStyle, width=1)
+    zones.push(z)
+    trimSide(isSup, isHtf, isHtf ? maxHtf : maxChart)
+    if alNew and (isHtf ? alHtf : alChart)
+        sendAlert("New " + tfTxt + (isSup ? " Supply OB " : " Demand OB ") + str.tostring(bot, format.mintick) + " - " + str.tostring(top, format.mintick))
+
+method onMitigate(Zone z) =>
+    if showFilter == "Fresh Only"
+        z.bx.set_bgcolor(color(na))
+        z.bx.set_text("")
+        if not na(z.mid)
+            z.mid.delete()
+            z.mid := na
+    else
+        z.bx.set_bgcolor(zoneColor(z))
+        z.bx.set_text(zoneText(z))
+    if alMit and (z.isHtf ? alHtf : alChart)
+        sendAlert(z.tfTxt + (z.isSup ? " Supply OB" : " Demand OB") + " mitigated @ " + str.tostring(close, format.mintick))
+

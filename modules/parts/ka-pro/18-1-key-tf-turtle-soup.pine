@@ -1,0 +1,94 @@
+// ═══ MODULE PART: ka-pro · 18 · 1) กวาด KEY ของ TF ใหญ่ (Turtle Soup) → รอยืนยัน · ตรวจทุกแท่งที่ปิด ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1183–1272) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–17 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ 1) กวาด KEY ของ TF ใหญ่ (Turtle Soup) → รอยืนยัน · ตรวจทุกแท่งที่ปิด ═════
+if barstate.isconfirmed
+    int   sD    = 0
+    KL    sK    = na
+    float hiSw  = na    // BSL ที่โดนกวาดแท่งนี้ (สูงสุด)
+    float loSwH = na    // BSL ที่โดนกวาดแท่งนี้ (ต่ำสุด = Single liQ)
+    float loSw  = na
+    float hiSwL = na
+    // BSL: ไส้เลย → ปิดกลับใต้เลเวลภายใน 1 แท่ง TF ของ TS = Sweep · ยืนเหนือเลเวลนานกว่านั้น = Breakout (ลบทิ้ง)
+    if kHi.size() > 0
+        for i = kHi.size() - 1 to 0
+            KL k = kHi.get(i)
+            if high > k.p and na(k.hitB)
+                k.hitB := bar_index
+            if not na(k.hitB)
+                if close < k.p
+                    hiSw  := na(hiSw) ? k.p : math.max(hiSw, k.p)
+                    loSwH := na(loSwH) ? k.p : math.min(loSwH, k.p)
+                    if canRun and tfOk and allowS and (na(sK) or k.p > sK.p)
+                        sK := k
+                        sD := -1
+                    kHi.remove(i)
+                else if bar_index - k.hitB >= nHtf
+                    kHi.remove(i)
+    if kLo.size() > 0
+        for i = kLo.size() - 1 to 0
+            KL k = kLo.get(i)
+            if low < k.p and na(k.hitB)
+                k.hitB := bar_index
+            if not na(k.hitB)
+                if close > k.p
+                    loSw  := na(loSw) ? k.p : math.min(loSw, k.p)
+                    hiSwL := na(hiSwL) ? k.p : math.max(hiSwL, k.p)
+                    if canRun and tfOk and allowB and sD == 0 and (na(sK) or k.p < sK.p)
+                        sK := k
+                        sD := 1
+                    kLo.remove(i)
+                else if bar_index - k.hitB >= nHtf
+                    kLo.remove(i)
+    // โมเดล 3 แท่ง HTF (แท่ง HTF ปิดแล้ว · แท่ง 2 กวาดแท่ง 1)
+    if sD == 0 and use3c and newH1 and h3D != 0 and canRun and tfOk and (h3D == -1 ? allowS : allowB)
+        sD := h3D
+        sK := KL.new(h3K, h3T, "3C " + htfT, h3C, bar_index - nHtf)
+    // แท่งกวาดต้องปฏิเสธชัด: ปิดห่างจากไส้ ≥ rejMin ของความยาวแท่ง
+    if sD != 0 and reqRej and high > low and (sD == -1 ? high - close : close - low) / (high - low) < rejMin
+        f_skCnt("กวาดอ่อน")
+        sD := 0
+    if sD != 0
+        bool sS = sD == -1
+        // Single liQ: กวาดเลเวลที่ต่ำกว่า (Sell) / สูงกว่า (Buy) มาก่อนหรือพร้อมกัน แล้วค่อยแตะ KEY/CE
+        bool sLiq = sS ? ((not na(loSwH) and loSwH < sK.p) or (not na(pSwH) and pSwH < sK.p and bar_index - pSwHB <= 2 * nHtf)) : ((not na(hiSwL) and hiSwL > sK.p) or (not na(pSwL) and pSwL > sK.p and bar_index - pSwLB <= 2 * nHtf))
+        if armed and not na(aTsLb)
+            label.set_text(aTsLb, label.get_text(aTsLb) + " ·")
+            label.set_textcolor(aTsLb, color.new(colTxt, 40))
+        armed := true
+        aDir  := sD
+        isS   := sS
+        aKey  := sK.p
+        aKT   := sK.t
+        aTag  := sK.tag + (sLiq ? " +sLiQ" : "")
+        aStr  := sLiq or str.contains(aTag, "·") or str.contains(aTag, btfT) or str.contains(aTag, "PD") or str.contains(aTag, "PW") or str.contains(aTag, "AS") or str.contains(aTag, "EQ") or str.contains(aTag, "OR")
+        aArm  := bar_index
+        aBias := bias
+        aCH   := false
+        aMH   := false
+        [ex0, lv0, kb0] = f_cisd(isS, math.min(bar_index - sK.hitB + 3, 150))
+        aExt  := ex0
+        aExtB := bar_index - kb0
+        aCisd := lv0
+        aCE   := na(sK.ce) or (isS ? sK.ce > aExt : sK.ce < aExt) ? (aExt + aKey) / 2 : sK.ce
+        aIrl  := isS ? not na(fbB) and aExt >= fbB : not na(fuT) and aExt <= fuT
+        aPd   := isS ? aKey >= pdMid : aKey <= pdMid
+        aMss  := isS ? f_swBefore(swLP, swLB, aExtB) : f_swBefore(swHP, swHB, aExtB)
+        int smW = math.max(1, math.min(bar_index - nz(sK.hitB, bar_index) + 3, 60))
+        int smL = math.min(150, int((time - nz(sK.t, time)) / (chSec * 1000)))
+        bool smAg = smtMode != SMT_OFF and smtPair != SP_DX ? f_smtX(false, isS, smW, smL) : false
+        bool smDx = smtMode != SMT_OFF and smtPair != SP_AG ? f_smtX(true, not isS, smW, smL) : false
+        aSmt  := smtPair == SP_ALL ? smAg and smDx : smAg or smDx
+        if aSmt
+            aTag := aTag + " +SMT(" + (smAg and smDx ? "Ag·DXY" : smAg ? "Ag" : "DXY") + ")"
+        aTsLb := label.new(aExtB, aExt, aSmt ? "TS·SMT" : "TS", style=isS ? label.style_label_down : label.style_label_up, color=cNone, textcolor=colKey, size=txtSz, tooltip="Turtle Soup · กวาด " + aTag + " · KEY " + f_px(aKey) + " · Bias " + (aBias == 1 ? "▲" : aBias == -1 ? "▼" : "–"))
+        f_keepB(aTsLb)
+        alert("KA PRO · " + syminfo.ticker + " · กวาด " + aTag + (isS ? " ▼ (รอ Sell)" : " ▲ (รอ Buy)") + " · KEY " + f_px(aKey) + " · Bias " + btfT + (aBias == 1 ? " ▲" : aBias == -1 ? " ▼" : " –"), alert.freq_once_per_bar_close)
+    if not na(hiSw)
+        pSwH  := hiSw
+        pSwHB := bar_index
+    if not na(loSw)
+        pSwL  := loSw
+        pSwLB := bar_index
+

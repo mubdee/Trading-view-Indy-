@@ -1,0 +1,11 @@
+// ═══ MODULE PART: sfp · 18 · ALERTS ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1906–1913) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–17 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ ALERTS ═════════════════════════
+alertcondition(bullRawSig, "Bullish Sweep (รอ MSS)", "Bullish liquidity sweep — waiting MSS | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(bearRawSig, "Bearish Sweep (รอ MSS)", "Bearish liquidity sweep — waiting MSS | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(bullConfSig, "Bullish SFP + MSS", "Bullish SFP confirmed by MSS | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(bearConfSig, "Bearish SFP + MSS", "Bearish SFP confirmed by MSS | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(bullRetest and conf, "Retest Bull Entry", "Price retesting Bullish entry level | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(bearRetest and conf, "Retest Bear Entry", "Price retesting Bearish entry level | {{ticker}} {{interval}} @ {{close}}")

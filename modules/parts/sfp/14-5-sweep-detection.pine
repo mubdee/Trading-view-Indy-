@@ -1,0 +1,55 @@
+// ═══ MODULE PART: sfp · 14 · 5) SWEEP DETECTION ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1691–1741) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–13 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 5) SWEEP DETECTION ═════════════════════════
+// อายุ liquidity: swing ต้องเกิดภายใน liqAge แท่ง (ระดับสำคัญยกเว้น ถ้าไม่ได้เลือก)
+f_fresh(Level lv) =>
+    isSwing = lv.tag == "Swing" or lv.tag == "EQH" or lv.tag == "EQL"
+    liqAge == 0 or (not isSwing and not liqAgeKey) or bar_index - lv.bar <= liqAge
+
+// ระยะห่างแท่ง: แท่ง sweep ต้องห่างจากแท่ง swing อย่างน้อย sweepGap แท่ง (แท่งติดกันกวาด = ไม่นับ)
+// PDH/PDL · PWH/PWL · HTF ไม่เช็ค (lv.bar เป็นแท่งที่บันทึกระดับ ไม่ใช่แท่งที่ทำ high/low จริง)
+f_gapOk(Level lv) =>
+    hasBar = lv.tag == "Swing" or lv.tag == "EQH" or lv.tag == "EQL" or lv.tag == "Asia H" or lv.tag == "Asia L"
+    sweepGap == 0 or not hasBar or bar_index - lv.bar - 1 >= sweepGap
+
+float  bearSwept    = na
+int    bearSweptBar = na
+string bearTag      = ""
+float  bullSwept    = na
+int    bullSweptBar = na
+string bullTag      = ""
+minDist = sweepMin * atrV
+maxDist = sweepMax * atrV
+
+if conf and highsLv.size() > 0
+    for i = highsLv.size() - 1 to 0
+        lv = highsLv.get(i)
+        if close > lv.price
+            highsLv.remove(i)
+        else if high > lv.price and high - lv.price >= minDist
+            depthOk  = sweepMax == 0 or high - lv.price <= maxDist
+            rejected = rejBody ? bt < lv.price : close < lv.price
+            keyOk    = (liqMode == "All" or lv.tag != "Swing") and f_fresh(lv) and f_gapOk(lv)
+            if depthOk and rejected and keyOk and (na(bearSwept) or lv.price > bearSwept)
+                bearSwept    := lv.price
+                bearSweptBar := lv.bar
+                bearTag      := lv.tag
+            highsLv.remove(i)
+
+if conf and lowsLv.size() > 0
+    for i = lowsLv.size() - 1 to 0
+        lv = lowsLv.get(i)
+        if close < lv.price
+            lowsLv.remove(i)
+        else if low < lv.price and lv.price - low >= minDist
+            depthOk  = sweepMax == 0 or lv.price - low <= maxDist
+            rejected = rejBody ? bb > lv.price : close > lv.price
+            keyOk    = (liqMode == "All" or lv.tag != "Swing") and f_fresh(lv) and f_gapOk(lv)
+            if depthOk and rejected and keyOk and (na(bullSwept) or lv.price < bullSwept)
+                bullSwept    := lv.price
+                bullSweptBar := lv.bar
+                bullTag      := lv.tag
+            lowsLv.remove(i)
+

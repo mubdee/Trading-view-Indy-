@@ -1,0 +1,70 @@
+// ═══ MODULE PART: htf-alignment · 01 · INPUTS ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 10–75) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ INPUTS ═══════════════════════
+const string G1 = "HTF"
+e1  = input.bool(true,  "HTF 1", inline="h1", group=G1)
+tf1 = input.timeframe("15",  "", inline="h1", group=G1)
+n1  = input.int(6, "", minval=1, maxval=30, inline="h1", group=G1)
+e2  = input.bool(false, "HTF 2", inline="h2", group=G1)
+tf2 = input.timeframe("30",  "", inline="h2", group=G1)
+n2  = input.int(6, "", minval=1, maxval=30, inline="h2", group=G1)
+e3  = input.bool(false, "HTF 3", inline="h3", group=G1)
+tf3 = input.timeframe("60",  "", inline="h3", group=G1)
+n3  = input.int(6, "", minval=1, maxval=30, inline="h3", group=G1)
+e4  = input.bool(true,  "HTF 4", inline="h4", group=G1)
+tf4 = input.timeframe("240", "", inline="h4", group=G1)
+n4  = input.int(10, "", minval=1, maxval=30, inline="h4", group=G1)
+e5  = input.bool(true,  "HTF 5", inline="h5", group=G1)
+tf5 = input.timeframe("D",   "", inline="h5", group=G1)
+n5  = input.int(5, "", minval=1, maxval=30, inline="h5", group=G1)
+e6  = input.bool(true,  "HTF 6", inline="h6", group=G1)
+tf6 = input.timeframe("W",   "", inline="h6", group=G1)
+n6  = input.int(1, "", minval=1, maxval=30, inline="h6", group=G1)
+dailyReset = input.bool(true, "Daily Reset Alignment", group=G1, tooltip="แท่ง HTF ระหว่างวัน (เช่น 4H) จะนับเริ่มจากเวลาเปิดวันเทรด (18:00 NY สำหรับ Futures) แทน 00:00")
+
+const string G2 = "HTF QUARTERLY ALIGNMENT"
+eQD   = input.bool(true, "HTF Daily Cycles (6H)", inline="q1", group=G2)
+nQD   = input.int(5, "", minval=1, maxval=20, inline="q1", group=G2)
+eQ90  = input.bool(true, "HTF 90mins Cycles", inline="q2", group=G2)
+nQ90  = input.int(5, "", minval=1, maxval=20, inline="q2", group=G2)
+qAlign = input.bool(true, "Quarterly Alignment", group=G2, tooltip="ให้กลุ่ม 6H / 90m เริ่มแสดงที่แท่ง Q1 เสมอ")
+showQ  = input.bool(true, "Interval Value (Q1-Q4)", inline="iv", group=G2)
+qCol   = input.color(color.black, "", inline="iv", group=G2)
+qSizeS = input.string("tiny", "", options=["tiny", "small", "normal"], inline="iv", group=G2)
+qPos   = input.string("Above", "Interval Position", options=["Above", "Below"], group=G2)
+qLabN  = input.int(4, "Label Candles", minval=1, maxval=20, group=G2, tooltip="จำนวนแท่งล่าสุดที่จะแสดงป้าย Q")
+
+const string G3 = "SMT"
+comp1     = input.symbol("CBOT_MINI:YM1!", "Compare Asset 1", group=G3)
+comp2     = input.symbol("CME_MINI:ES1!",  "Compare Asset 2", group=G3)
+useC2     = input.bool(true, "Use Asset 2", group=G3)
+smtGrp    = input.bool(true, "SMT on HTF candles", inline="s1", group=G3)
+smtGrpCol = input.color(color.orange, "", inline="s1", group=G3)
+smtChart  = input.bool(true, "SMT on chart", inline="s2", group=G3)
+smtChCol  = input.color(color.black, "", inline="s2", group=G3)
+smtMinTf  = input.timeframe("90", "Chart SMT: min HTF", group=G3)
+smtMax    = input.int(20, "Max SMT on chart", minval=1, maxval=100, group=G3)
+
+const string G4 = "CISD / FVG / HIGH-LOW"
+showCisd  = input.bool(true, "CISD on HTF candles", group=G4)
+cisdBearC = input.color(#e53935, "Bear", inline="cc", group=G4)
+cisdBullC = input.color(#1e88e5, "Bull", inline="cc", group=G4)
+cisdChart = input.bool(true, "Project CISD on chart", inline="c2", group=G4)
+cisdTf    = input.timeframe("D", "", inline="c2", group=G4)
+showFvg   = input.bool(true, "HTF FVG", inline="fv", group=G4)
+fvgCol    = input.color(color.new(color.gray, 75), "", inline="fv", group=G4)
+showHL    = input.bool(true, "High/Low lines of largest HTF", inline="hl", group=G4)
+hlCol     = input.color(color.black, "", inline="hl", group=G4)
+
+const string G5 = "STYLING"
+bullBody = input.color(color.new(#81c784, 30), "Body", inline="b", group=G5)
+bearBody = input.color(color.black, "", inline="b", group=G5)
+wickCol  = input.color(color.black, "Wick / Border", group=G5)
+txtCol   = input.color(color.black, "Text", group=G5)
+cw       = input.int(3, "Candle width (bars)", minval=1, maxval=7, group=G5)
+sp       = input.int(1, "Space between candles", minval=0, maxval=5, group=G5)
+offs     = input.int(10, "Offset from last bar", minval=1, maxval=300, group=G5)
+gap      = input.int(8, "Gap between groups", minval=1, maxval=50, group=G5)
+

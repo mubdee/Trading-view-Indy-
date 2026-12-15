@@ -1,0 +1,53 @@
+// ═══ MODULE PART: mtf-sd-ob · 01 · INPUTS ═══
+// ที่มา: tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (บรรทัด 14–62) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════ INPUTS ═════════════════════
+G1 = "General Drawing & Labels"
+creationMode = input.string("Wick to Wick", "Imbalance (การเกิดโซน)", options=["Wick to Wick", "Wick to Open"], group=G1, tooltip="Wick to Wick = ไส้แท่ง 3 ต้องไม่แตะไส้แท่ง OB (FVG เต็ม)\nWick to Open = ใช้ตัวเนื้อแท่ง 3 เทียบกับไส้แท่ง OB (หลวมกว่า)")
+drawMode     = input.string("Wick", "วาดโซนจาก", options=["Wick", "Open"], group=G1, tooltip="Wick = ขอบโซนจากไส้แท่ง OB\nOpen = ขอบโซนจากตัวเนื้อแท่ง OB (โซนแคบกว่า)")
+showLabel    = input.bool(true, "แสดงป้ายในโซน (เช่น 1H Supply OB)", group=G1)
+showStatus   = input.bool(false, "แสดงสถานะ Fresh / Mitigated ในป้าย", group=G1)
+lblSizeIn    = input.string("Small", "ขนาดตัวอักษรป้าย", options=["Tiny", "Small", "Normal"], group=G1)
+extendBars   = input.int(15, "ยื่นโซนไปทางขวา (แท่ง)", minval=0, maxval=200, group=G1)
+showMid      = input.bool(true, "เส้น 50%", group=G1, inline="mid")
+midCol       = input.color(color.new(color.gray, 20), "", group=G1, inline="mid")
+midStyleIn   = input.string("Dashed", "สไตล์", options=["Solid", "Dashed", "Dotted"], group=G1, inline="mid")
+midDelete    = input.bool(true, "ลบเส้น 50% เมื่อราคาแตะ", group=G1)
+
+G0 = "OB Filter"
+requireOpp    = input.bool(false, "แท่ง OB ต้องเป็นสีตรงข้าม (แบบ JP7FX)", group=G0, tooltip="เปิด = Demand OB ต้องเป็นแท่งแดง / Supply OB ต้องเป็นแท่งเขียว\nปิด = แท่ง OB เป็นสีอะไรก็ได้")
+usePrevFilter = input.bool(true, "แท่งก่อนหน้าห้ามทำไส้เกินแท่ง OB", group=G0, tooltip="Demand: แท่งก่อนหน้าห้ามมีไส้ต่ำกว่า Low ของแท่ง OB\nSupply: แท่งก่อนหน้าห้ามมีไส้สูงกว่า High ของแท่ง OB")
+prevN         = input.int(2, "จำนวนแท่งก่อนหน้าที่เช็ค", minval=1, maxval=10, group=G0)
+
+G2 = "Mitigation & Zone Visibility"
+removeMode = input.string("Wick fully through", "ลบโซนเมื่อ", options=["Wick fully through", "Close beyond"], group=G2, tooltip="Wick = ไส้ทะลุทั้งโซน\nClose = แท่งปิดเลยขอบโซน")
+showFilter = input.string("All Active", "แสดงโซน", options=["All Active", "Fresh Only"], group=G2)
+
+G3 = "Chart Timeframe"
+useChart    = input.bool(true, "เปิดโซน TF ชาร์ต", group=G3)
+maxChart    = input.int(10, "จำนวนโซนสูงสุดต่อฝั่ง", minval=1, maxval=50, group=G3)
+cSupFresh   = input.color(color.new(color.red, 88),   "Supply  Fresh / Mitigated", group=G3, inline="cs")
+cSupMit     = input.color(color.new(color.gray, 88),  "", group=G3, inline="cs")
+cDemFresh   = input.color(color.new(color.green, 88), "Demand Fresh / Mitigated", group=G3, inline="cd")
+cDemMit     = input.color(color.new(color.gray, 88),  "", group=G3, inline="cd")
+colorBars   = input.bool(true, "ระบายสีแท่ง OB (หลังแท่ง 3 ปิดยืนยัน)", group=G3)
+cBarSup     = input.color(color.red,   "แท่ง Supply / Demand", group=G3, inline="cb")
+cBarDem     = input.color(color.green, "", group=G3, inline="cb")
+
+G4 = "Higher Timeframe (Timeframe 2)"
+useHtf      = input.bool(true, "เปิดโซน Timeframe 2", group=G4)
+htf         = input.timeframe("240", "Timeframe 2", group=G4, tooltip="ต้องสูงกว่า TF ชาร์ต")
+maxHtf      = input.int(10, "จำนวนโซนสูงสุดต่อฝั่ง", minval=1, maxval=50, group=G4)
+hSupFresh   = input.color(color.new(color.purple, 80), "Supply  Fresh / Mitigated", group=G4, inline="hs")
+hSupMit     = input.color(color.new(color.gray, 85),   "", group=G4, inline="hs")
+hDemFresh   = input.color(color.new(color.teal, 80),   "Demand Fresh / Mitigated", group=G4, inline="hd")
+hDemMit     = input.color(color.new(color.gray, 85),   "", group=G4, inline="hd")
+
+G6 = "Alerts"
+alNew    = input.bool(true, "แจ้งเตือนเมื่อเกิด OB ใหม่", group=G6)
+alMit    = input.bool(true, "แจ้งเตือนเมื่อ OB ถูกแตะ (Mitigated)", group=G6)
+alChart  = input.bool(true, "แจ้งเตือน TF ชาร์ต", group=G6)
+alHtf    = input.bool(true, "แจ้งเตือน Timeframe 2", group=G6)
+alPrefix = input.string("", "ข้อความนำหน้า (เช่น webhook tag)", group=G6)
+

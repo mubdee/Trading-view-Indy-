@@ -1,0 +1,77 @@
+// ═══ MODULE PART: ka-pro · 25 · โครงสร้าง MTF: เส้น BOS / CHoCH ล่าสุด (ตรงแท่ง swing → แท่งที่ปิดทะลุจริง) + ตาราง ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1931–2003) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–24 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ โครงสร้าง MTF: เส้น BOS / CHoCH ล่าสุด (ตรงแท่ง swing → แท่งที่ปิดทะลุจริง) + ตาราง ═════
+// แท่ง TF ชาร์ตที่ทำราคา swing จริง (หลังเวลา t0)
+f_swT(float p, int t0, bool hi) =>
+    int r  = na
+    int r0 = t0
+    for j = 0 to 600
+        if na(time[j]) or time[j] + chSec * 1000 <= t0
+            break
+        r0 := time[j]
+        if math.abs((hi ? high[j] : low[j]) - p) <= syminfo.mintick
+            r := time[j]
+    na(r) ? r0 : r
+// แท่ง TF ชาร์ตแรกที่ปิดทะลุ swing
+f_brT(float p, int t0, bool up) =>
+    int r = na
+    for j = 0 to 600
+        if na(time[j]) or time[j] < t0
+            break
+        if f_bk(up, p, open[j], close[j], high[j], low[j])
+            r := time[j]
+    r
+
+var array<line>  mL = array.new<line>()
+var array<label> mB = array.new<label>()
+
+f_mDraw(string nm, int tr, int ev, float p, int t0, int t1, int w) =>
+    if ev != 0 and not na(p) and not na(t0) and not na(t1)
+        bool  up = ev > 0
+        int   a  = f_swT(p, t0, up)
+        int   b0 = f_brT(p, a, up)
+        int   b  = na(b0) ? t1 : b0
+        color c  = up ? colBuy : colSell
+        string tx = nm + " " + (math.abs(ev) == 2 ? "CHoCH" : "BOS") + (up ? " ▲" : " ▼")
+        mL.push(line.new(a, p, b, p, xloc=xloc.bar_time, color=color.new(c, 40), width=w, style=math.abs(ev) == 2 ? line.style_dashed : line.style_solid))
+        mB.push(label.new(b, p, tx, xloc=xloc.bar_time, style=up ? label.style_label_lower_right : label.style_label_upper_right, color=cNone, textcolor=c, size=size.tiny, tooltip=tx + " · " + f_px(p) + " · เทรนด์ " + nm + (tr == 1 ? " ขึ้น" : tr == -1 ? " ลง" : " –")))
+
+f_tr(int tr) =>
+    tr == 1 ? "▲" : tr == -1 ? "▼" : "–"
+f_ev(int ev, float p) =>
+    ev == 0 or na(p) ? "-" : (math.abs(ev) == 2 ? "CHoCH" : "BOS") + (ev > 0 ? " ▲ " : " ▼ ") + f_px(p)
+
+string mPos = mtfPos == "ล่างขวา" ? position.bottom_right : mtfPos == "บนซ้าย" ? position.top_left : mtfPos == "ล่างซ้าย" ? position.bottom_left : position.top_right
+var table mtab = table.new(mPos, 3, 7, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
+f_mRow(int r, string a, string b, string c, color cc) =>
+    table.cell(mtab, 0, r, a, text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(mtab, 1, r, b, text_color=cc, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(mtab, 2, r, c, text_color=cc, text_size=size.tiny, text_halign=text.align_right)
+
+if useMtf and barstate.islast
+    while mL.size() > 0
+        line.delete(mL.pop())
+    while mB.size() > 0
+        label.delete(mB.pop())
+    if showMtfL
+        f_mDraw("H4", mT0, mE0, mP0, mA0, mB0, mlw)
+        f_mDraw("H1", mT1, mE1, mP1, mA1, mB1, mlw)
+        f_mDraw("M15", mT2, mE2, mP2, mA2, mB2, mlw)
+        f_mDraw("M5", mT3, mE3, mP3, mA3, mB3, mlw)
+        f_mDraw("M1", mT4, mE4, mP4, mA4, mB4, mlw)
+    if showMtfT
+        int    d    = mT0
+        int    nAl  = f_al(d)
+        bool   htfOk = d != 0 and mT1 == d
+        string cas  = d == 0 ? "H4 ยังไม่มีทิศ · รอ" : not htfOk ? "H4 " + f_tr(d) + " · H1 " + f_tr(mT1) + " สวน → รอ H1 CHoCH ตาม H4" : nAl == f_av() ? "ครบ " + str.tostring(nAl) + " TF " + f_tr(d) + " · ไหลตามเทรนด์ (CT / Pullback)" : mT4 == d and mE4 == 2 * d and mT3 != d ? "M1 CHoCH " + f_tr(d) + " ✓ Trigger เร็ว · รอ M5 ตาม" : mT3 == d and mE3 == 2 * d ? "M5 CHoCH " + f_tr(d) + " ✓ Trigger · หา Entry ใน OTE / KEY" : mT2 != d ? "M15 Pullback · รอ M5/M1 CHoCH " + f_tr(d) : "รอ M5/M1 CHoCH " + f_tr(d)
+        color  cc   = d == 1 ? colBuy : d == -1 ? colSell : colTxt
+        f_mRow(0, "TF", "Trend", "ล่าสุด", chart.fg_color)
+        f_mRow(1, "H4", f_tr(mT0), f_ev(mE0, mP0), mT0 == 1 ? colBuy : mT0 == -1 ? colSell : colTxt)
+        f_mRow(2, "H1", f_tr(mT1), f_ev(mE1, mP1), mT1 == 1 ? colBuy : mT1 == -1 ? colSell : colTxt)
+        f_mRow(3, "M15", f_tr(mT2), f_ev(mE2, mP2), mT2 == 1 ? colBuy : mT2 == -1 ? colSell : colTxt)
+        f_mRow(4, "M5", f_tr(mT3), f_ev(mE3, mP3), mT3 == 1 ? colBuy : mT3 == -1 ? colSell : colTxt)
+        f_mRow(5, "M1", f_tr(mT4), f_ev(mE4, mP4), mT4 == 1 ? colBuy : mT4 == -1 ? colSell : colTxt)
+        f_mRow(6, "Cascade", str.tostring(nAl) + "/" + str.tostring(f_av()) + " " + f_tr(d), cas, cc)
+

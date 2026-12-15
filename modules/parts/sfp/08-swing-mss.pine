@@ -1,0 +1,38 @@
+// ═══ MODULE PART: sfp · 08 · SWING ล่าสุด (สำหรับ MSS) ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 485–518) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–07 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ SWING ล่าสุด (สำหรับ MSS) ═════════════════════════
+iph = ta.pivothigh(high, intLeft, intRight)
+ipl = ta.pivotlow(low, intLeft, intRight)
+var float lastSH    = na
+var int   lastSHBar = na
+var float lastSL    = na
+var int   lastSLBar = na
+var array<float> ihP = array.new<float>()
+var array<int>   ihB = array.new<int>()
+var array<float> ilP = array.new<float>()
+var array<int>   ilB = array.new<int>()
+if not na(iph)
+    lastSH    := iph
+    lastSHBar := bar_index - intRight
+    ihP.push(iph)
+    ihB.push(bar_index - intRight)
+    if ihP.size() > 30
+        ihP.shift()
+        ihB.shift()
+if not na(ipl)
+    lastSL    := ipl
+    lastSLBar := bar_index - intRight
+    ilP.push(ipl)
+    ilB.push(bar_index - intRight)
+    if ilP.size() > 30
+        ilP.shift()
+        ilB.shift()
+
+fbN       = intLeft + intRight + 1
+fbLow     = ta.lowest(low, fbN)[1]
+fbLowBar  = bar_index - 1 + ta.lowestbars(low, fbN)[1]
+fbHigh    = ta.highest(high, fbN)[1]
+fbHighBar = bar_index - 1 + ta.highestbars(high, fbN)[1]
+

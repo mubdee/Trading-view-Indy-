@@ -1,0 +1,70 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 22 · ขึ้นวันเทรดใหม่ (18:00 NY) ระหว่างเปิดกราฟ → ล้างของวันที่เกินช่วง 'วิเคราะห์ย้อนหลัง' (เหมือนโหลดกราฟใหม่) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 2335–2400) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–21 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── ขึ้นวันเทรดใหม่ (18:00 NY) ระหว่างเปิดกราฟ → ล้างของวันที่เกินช่วง 'วิเคราะห์ย้อนหลัง' (เหมือนโหลดกราฟใหม่) ─────────
+var array<int> dsB = array.new<int>()     // bar_index ต้นวันเทรด
+var array<int> dsT = array.new<int>()     // เวลาต้นวันเทรด
+bool newDay = qtMin < nz(qtMin[1], qtMin)
+if newDay and inCalc and barstate.isconfirmed
+    dsB.push(bar_index)
+    dsT.push(time)
+    if dsB.size() > dayN + 1
+        dsB.shift()
+        dsT.shift()
+    if dsB.size() >= dayN and inDay
+        int cB = dsB.get(dsB.size() - dayN)
+        int cT = dsT.get(dsT.size() - dayN)
+        // จุดเข้า + เส้น/ป้าย SL TP (วาดด้วย bar_index)
+        if enLs.size() > 0
+            for i = enLs.size() - 1 to 0
+                if line.get_x1(enLs.get(i)) < cB
+                    line.delete(enLs.get(i))
+                    enLs.remove(i)
+        if enLb.size() > 0
+            for i = enLb.size() - 1 to 0
+                if label.get_x(enLb.get(i)) - offs < cB
+                    label.delete(enLb.get(i))
+                    enLb.remove(i)
+        if enA.size() > 0
+            for i = enA.size() - 1 to 0
+                if enA.get(i).bar < cB
+                    enA.remove(i)
+        if not na(lastE)
+            if lastE.bar < cB
+                lastE := na
+        // ป้าย Sweep / SMT + เส้นที่ผูกกับป้าย · เส้น/ป้าย MSS (วาดด้วยเวลา)
+        while smT.size() > 0 and smT.get(0) < cT
+            f_smDrop()
+        if evL.size() > 0
+            for i = evL.size() - 1 to 0
+                if evT.get(i) < cT
+                    line.delete(evL.get(i))
+                    evL.remove(i)
+                    evT.remove(i)
+        if hL.size() > 0
+            for i = hL.size() - 1 to 0
+                if line.get_x2(hL.get(i)) < cT
+                    line.delete(hL.get(i))
+                    hL.remove(i)
+        if hB.size() > 0
+            for i = hB.size() - 1 to 0
+                if label.get_x(hB.get(i)) < cT
+                    label.delete(hB.get(i))
+                    hB.remove(i)
+        // เส้น / ป้าย CISD
+        if cdL.size() > 0
+            for i = cdL.size() - 1 to 0
+                if cdTm.get(i) < cT
+                    line.delete(cdL.get(i))
+                    label.delete(cdLb.get(i))
+                    cdL.remove(i)
+                    cdLb.remove(i)
+                    cdTm.remove(i)
+        // โซน / Setup ที่ค้างจากวันก่อน
+        if ss != 0 and not na(zTime) and zTime < cT
+            line.delete(msL)
+            msL := na
+            ss  := 0
+        skip := ""
+

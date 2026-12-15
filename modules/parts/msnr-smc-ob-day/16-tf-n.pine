@@ -1,0 +1,34 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 16 · ซ่อน/แสดงโซนบนกราฟ (TF · ใกล้ราคา N โซน) — แสดงผลอย่างเดียว ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 1365–1394) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–15 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── ซ่อน/แสดงโซนบนกราฟ (TF · ใกล้ราคา N โซน) — แสดงผลอย่างเดียว ─────────
+ob_tfShow(ObZone z) =>
+    obShowTf == "ทุก TF" or (obShowTf == "เฉพาะ TF ชาร์ต" and z.src == 0) or (obShowTf == "เฉพาะ TF ใหญ่" and z.src > 0)
+
+if barstate.islast and obZones.size() > 0
+    // ระยะจากราคาถึงขอบโซน (อยู่ในโซน = 0) · เลือกใกล้สุด N โซนต่อฝั่ง
+    array<float> dS = array.new<float>()
+    array<float> dD = array.new<float>()
+    for z in obZones
+        if ob_tfShow(z) and not ob_hidden(z)
+            float d = close > z.top ? close - z.top : close < z.bot ? z.bot - close : 0.0
+            if z.isSup
+                dS.push(d)
+            else
+                dD.push(d)
+    dS.sort()
+    dD.sort()
+    for z in obZones
+        bool  hidM = ob_hidden(z)
+        float d    = close > z.top ? close - z.top : close < z.bot ? z.bot - close : 0.0
+        array<float> arr = z.isSup ? dS : dD
+        bool  near = obNearN == 0 or (arr.size() > 0 and d <= arr.get(math.min(obNearN, arr.size()) - 1))
+        bool  vis  = ob_tfShow(z) and not hidM and near
+        z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
+        if not na(z.lb)
+            z.lb.set_xy(bar_index + 2, z.isSup ? z.bot : z.top)
+            z.lb.set_text(vis ? ob_text(z) : "")
+        if not na(z.mid)
+            z.mid.set_color(vis ? obMidCol : color(na))
+

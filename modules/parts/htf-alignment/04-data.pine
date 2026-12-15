@@ -1,0 +1,41 @@
+// ═══ MODULE PART: htf-alignment · 04 · DATA ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 179–215) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ DATA ═══════════════════════
+chartMs  = timeframe.in_seconds() * 1000
+smtMinMs = timeframe.in_seconds(smtMinTf) * 1000
+c1Name   = f_short(comp1)
+c2Name   = f_short(comp2)
+qSize    = qSizeS == "tiny" ? size.tiny : qSizeS == "small" ? size.small : size.normal
+
+[c1h, c1l]   = request.security(comp1, timeframe.period, [high, low], ignore_invalid_symbol=true)
+[c2h0, c2l0] = request.security(comp2, timeframe.period, [high, low], ignore_invalid_symbol=true)
+float c2h = useC2 ? c2h0 : na
+float c2l = useC2 ? c2l0 : na
+
+bool dayNew = timeframe.change("D")
+var int dayStart = time
+if dayNew
+    dayStart := time
+
+// order: HTF1-4, 90m cycles, 6H cycles, HTF5, HTF6
+chg = array.from(timeframe.change(tf1), timeframe.change(tf2), timeframe.change(tf3), timeframe.change(tf4), false, false, timeframe.change(tf5), timeframe.change(tf6))
+tcl = array.from(time_close(tf1), time_close(tf2), time_close(tf3), time_close(tf4), 0, 0, time_close(tf5), time_close(tf6))
+
+f_mk(string tf, int n, bool en, bool forceAnch, int qm) =>
+    int ms = timeframe.in_seconds(tf) * 1000
+    bool anch = forceAnch or (dailyReset and ms < 86400000)
+    Grp.new(tf, f_tfName(tf), ms, n, en and ms > chartMs, anch, qm, array.new<HC>(), -1)
+
+var array<Grp> G = array.new<Grp>()
+if G.size() == 0
+    G.push(f_mk(tf1, n1, e1, false, 0))
+    G.push(f_mk(tf2, n2, e2, false, 0))
+    G.push(f_mk(tf3, n3, e3, false, 0))
+    G.push(f_mk(tf4, n4, e4, false, 0))
+    G.push(f_mk("90",  nQ90, eQ90, true, 2))
+    G.push(f_mk("360", nQD,  eQD,  true, 1))
+    G.push(f_mk(tf5, n5, e5, false, 0))
+    G.push(f_mk(tf6, n6, e6, false, 0))
+

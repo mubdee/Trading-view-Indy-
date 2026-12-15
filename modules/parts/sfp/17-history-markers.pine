@@ -1,0 +1,10 @@
+// ═══ MODULE PART: sfp · 17 · HISTORY MARKERS ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1900–1905) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–16 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ HISTORY MARKERS ═════════════════════════
+plotshape(showHist and bearConfSig, "Bear SFP + MSS", shape.triangledown, location.abovebar, bearCol, size = size.tiny)
+plotshape(showHist and bullConfSig, "Bull SFP + MSS", shape.triangleup, location.belowbar, bullCol, size = size.tiny)
+plotshape(showSwp and bearRawSig, "Bear Sweep", shape.circle, location.abovebar, color.new(bearCol, 50), size = size.auto)
+plotshape(showSwp and bullRawSig, "Bull Sweep", shape.circle, location.belowbar, color.new(bullCol, 50), size = size.auto)
+

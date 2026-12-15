@@ -1,0 +1,133 @@
+// ═══ MODULE PART: smc-structure-pro · 09 · ⑤ PRICE ACTION M1 / M5 → Dashboard ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 789–918) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–08 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ ⑤ PRICE ACTION M1 / M5 → Dashboard ═══════════════════════════
+// กำลังเกิด = แท่งปัจจุบันของ TF นั้น (realtime ทุก tick) · ปิดแท่งแล้วยังไม่ได้ใช้ = เก็บไว้ paKeep ตัวล่าสุด
+// แสดงเฉพาะ PA ที่อยู่ในโซน OB ทิศเดียวกันของ TF ที่ใหญ่กว่า (M1 → OB M5 ขึ้นไป · M5 → OB ใหญ่กว่า M5)
+f_pa(int sfpN) =>
+    float a  = ta.atr(14)
+    float rg = high - low
+    float bd = math.abs(close - open)
+    float uw = high - math.max(open, close)
+    float lw = math.min(open, close) - low
+    float pb = math.abs(close[1] - open[1])
+    float b2 = math.abs(close[2] - open[2])
+    float hh = ta.highest(high, sfpN)[1]
+    float ll = ta.lowest(low, sfpN)[1]
+    int    d = 0
+    string n = ""
+    if paSfp and low < ll and close > ll
+        d := 1
+        n := "SFP / Turtle Soup"
+    else if paSfp and high > hh and close < hh
+        d := -1
+        n := "SFP / Turtle Soup"
+    else if paEng and close > open and close[1] < open[1] and close >= open[1] and open <= close[1] and bd > pb
+        d := 1
+        n := "Bullish Engulfing"
+    else if paEng and close < open and close[1] > open[1] and close <= open[1] and open >= close[1] and bd > pb
+        d := -1
+        n := "Bearish Engulfing"
+    else if paStar and close[2] < open[2] and b2 >= a * 0.8 and pb <= b2 * 0.4 and close > open and close > (open[2] + close[2]) / 2
+        d := 1
+        n := "Morning Star"
+    else if paStar and close[2] > open[2] and b2 >= a * 0.8 and pb <= b2 * 0.4 and close < open and close < (open[2] + close[2]) / 2
+        d := -1
+        n := "Evening Star"
+    else if paPin and rg > 0 and lw >= 2 * bd and lw >= 0.6 * rg
+        d := 1
+        n := "Pin Bar (Hammer)"
+    else if paPin and rg > 0 and uw >= 2 * bd and uw >= 0.6 * rg
+        d := -1
+        n := "Pin Bar (Shooting Star)"
+    else if paTwz and close[1] < open[1] and close > open and math.abs(low - low[1]) <= a * 0.05
+        d := 1
+        n := "Tweezer Bottom"
+    else if paTwz and close[1] > open[1] and close < open and math.abs(high - high[1]) <= a * 0.05
+        d := -1
+        n := "Tweezer Top"
+    else if paDisp and rg > 0 and bd >= a * 1.5 and bd / rg >= 0.7
+        d := close > open ? 1 : -1
+        n := "Displacement"
+    [d, n, high, low, time_close, d[1], n[1], high[1], low[1], time[1]]
+
+[pd1, pn1, ph1, pl1, pt1, qd1, qn1, qh1, ql1, qt1] = request.security(syminfo.tickerid, "1", f_pa(paSfpN))
+[pd5, pn5, ph5, pl5, pt5, qd5, qn5, qh5, ql5, qt5] = request.security(syminfo.tickerid, "5", f_pa(paSfpN))
+
+f_zSec(ObZone z) =>
+    z.src == 0 ? timeframe.in_seconds() : z.src == 1 ? timeframe.in_seconds(obTfA) : timeframe.in_seconds(obTfB)
+
+// คืนชื่อโซน OB (TF ใหญ่สุดที่ทับ) · "" = ไม่อยู่ในโซน
+f_inZone(int d, float ph, float pl, int minSec) =>
+    string r = ""
+    int    best = 0
+    float  tl = nz(atrC) * paTol
+    if (d == 1 or d == -1) and not na(ph)
+        for z in obZones
+            int zs = f_zSec(z)
+            if zs >= minSec and (d == 1) != z.isSup and pl <= z.top + tl and ph >= z.bot - tl and zs > best
+                best := zs
+                r    := z.tfTxt + (z.isSup ? " Supply OB" : " Demand OB")
+    r
+
+f_cd(int tc) =>
+    int s = int((tc - timenow) / 1000)
+    s > 0 ? str.tostring(math.floor(s / 60)) + ":" + (s % 60 < 10 ? "0" : "") + str.tostring(s % 60) : "—"
+
+type PaP
+    string tf
+    int    d
+    string n
+    float  hi
+    float  lo
+    string z
+
+var array<PaP> paList = array.new<PaP>()
+
+// PA ที่รอใช้: ใช้แล้ว (เบรก High/Low แท่ง PA) หรือ ล้มเหลว (ปิดเลยอีกฝั่ง) → ลบ
+if paList.size() > 0
+    for i = paList.size() - 1 to 0
+        PaP p = paList.get(i)
+        bool done = p.d == 1 ? (high > p.hi or close < p.lo) : (low < p.lo or close > p.hi)
+        if done
+            paList.remove(i)
+
+f_paAdd(string tf, int d, string n, float hi, float lo, string z) =>
+    paList.push(PaP.new(tf, d, n, hi, lo, z))
+    if paList.size() > paKeep
+        paList.shift()
+
+if paOn1 and qt1 != nz(qt1[1])
+    string z1 = f_inZone(qd1, qh1, ql1, 300)
+    if z1 != ""
+        f_paAdd("M1", qd1, qn1, qh1, ql1, z1)
+if paOn5 and qt5 != nz(qt5[1])
+    string z5 = f_inZone(qd5, qh5, ql5, 301)
+    if z5 != ""
+        f_paAdd("M5", qd5, qn5, qh5, ql5, z5)
+
+f_dc(int r, string k, string v, color c) =>
+    tb.cell(0, r, k, text_color = color.new(color.white, 30), text_size = size.small, text_halign = text.align_left)
+    tb.cell(1, r, v, text_color = c, text_size = size.small, text_halign = text.align_left)
+
+if showDash and barstate.islast
+    int r = 3
+    if paOn1
+        string z = f_inZone(pd1, ph1, pl1, 300)
+        f_dc(r, "PA M1 กำลังเกิด", z != "" ? (pd1 == 1 ? "▲ " : "▼ ") + pn1 + " · " + z + " · " + f_cd(pt1) : "—", z != "" ? (pd1 == 1 ? cBull : cBear) : color.gray)
+        r += 1
+    if paOn5
+        string z = f_inZone(pd5, ph5, pl5, 301)
+        f_dc(r, "PA M5 กำลังเกิด", z != "" ? (pd5 == 1 ? "▲ " : "▼ ") + pn5 + " · " + z + " · " + f_cd(pt5) : "—", z != "" ? (pd5 == 1 ? cBull : cBear) : color.gray)
+        r += 1
+    if paKeep > 0
+        for k = 0 to paKeep - 1
+            string t = "—"
+            color  c = color.gray
+            if k < paList.size()
+                PaP p = paList.get(paList.size() - 1 - k)
+                t := p.tf + (p.d == 1 ? " ▲ " : " ▼ ") + p.n + " · " + p.z + " · รอเบรก " + str.tostring(p.d == 1 ? p.hi : p.lo, format.mintick)
+                c := p.d == 1 ? cBull : cBear
+            f_dc(r, "PA รอใช้ " + str.tostring(k + 1), t, c)
+            r += 1

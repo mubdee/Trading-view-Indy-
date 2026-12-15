@@ -1,0 +1,13 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 04 · LTF series ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 271–279) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── LTF series ─────────
+float ph  = ta.pivothigh(close, pvL, pvR)        // MSNR: จาก Close
+float pl  = ta.pivotlow(close, pvL, pvR)
+float sph = ta.pivothigh(high, sLen, sLen)       // Liquidity: จากไส้
+float spl = ta.pivotlow(low, sLen, sLen)
+float gapSz   = math.abs(open - close[1])
+bool  bearOCL = close[1] < open[1] and close < open and gapSz >= math.max(gapA * atr, syminfo.mintick)
+bool  bullOCL = close[1] > open[1] and close > open and gapSz >= math.max(gapA * atr, syminfo.mintick)
+

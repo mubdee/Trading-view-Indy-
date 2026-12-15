@@ -1,0 +1,124 @@
+// ═══ MODULE PART: htf-ce05 · 10 · จัดการออเดอร์ ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 740–859) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–09 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ จัดการออเดอร์ ═══════════════════════
+// สถิติแยกเซ็ตอัพ · index = (เซ็ตอัพ - 1) + (Buy 0 / Sell 3)
+var array<int> stW = array.new<int>(6, 0)
+var array<int> stL = array.new<int>(6, 0)
+var array<int> stB = array.new<int>(6, 0)
+var float      sumR = 0.0
+
+f_kind(Ord o) =>
+    str.contains(o.tag, "Key") ? "Key" : "CE"
+
+f_done(Ord o, string res, color rc, float y) =>
+    if keepDone
+        line.set_color(o.ln, cFade)
+        label.set_color(o.lb, color.new(color.gray, 90))
+        label.set_textcolor(o.lb, color.new(color.gray, 40))
+        if not na(o.bxTP)
+            box.set_right(o.bxTP, bar_index)
+            box.set_right(o.bxSL, bar_index)
+            box.set_bgcolor(o.bxTP, color.new(color.gray, 90))
+            box.set_bgcolor(o.bxSL, color.new(color.gray, 90))
+            box.set_border_color(o.bxTP, cFade)
+            box.set_border_color(o.bxSL, cFade)
+        label.new(bar_index, y, f_name(o.src) + " · " + f_kind(o) + " " + res + (res == "TP ✓" ? " +" + str.tostring(o.rrv, "#.#") + "R" : res == "SL ✗" ? " -1R" : ""), style = label.style_label_left, color = cNone, textcolor = color.new(rc, 30), size = size.small)
+    else
+        line.delete(o.ln)
+        label.delete(o.lb)
+        if not na(o.bxTP)
+            box.delete(o.bxTP)
+            box.delete(o.bxSL)
+    f_setSt(o.ev, o.src, f_kind(o) + " " + res)
+
+if ords.size() > 0
+    for i = ords.size() - 1 to 0
+        Ord o = ords.get(i)
+        if bar_index > o.born
+            string res = ""
+            color  rc  = color.gray
+            float  ry  = close
+            bool   b   = o.bull
+            if not o.filled
+                line.set_x2(o.ln, bar_index + 5)
+                label.set_x(o.lb, bar_index + 5)
+                if b ? low <= o.entry : high >= o.entry
+                    if useKZ and not inKZ
+                        res := "ยกเลิก · นอก Kill Zone"
+                        ry  := o.entry
+                    else if f_armed(o)
+                        o.filled  := true
+                        o.fillBar := bar_index
+                        line.set_style(o.ln, line.style_solid)
+                        if showBox
+                            o.bxTP := box.new(bar_index, math.max(o.tp, o.entry), bar_index + 1, math.min(o.tp, o.entry), border_color = color.new(cTP, 40), bgcolor = color.new(cTP, 82))
+                            o.bxSL := box.new(bar_index, math.max(o.sl, o.entry), bar_index + 1, math.min(o.sl, o.entry), border_color = color.new(cSL, 40), bgcolor = color.new(cSL, 82))
+                        f_setSt(o.ev, o.src, f_kind(o) + " เข้าแล้ว")
+                        alert(syminfo.ticker + " " + timeframe.period + " | " + f_name(o.src) + " · " + o.tag + " | เข้าแล้ว @ " + str.tostring(o.entry, format.mintick), alert.freq_once_per_bar_close)
+                        if b ? low <= o.sl : high >= o.sl
+                            res := "SL ✗"
+                            rc  := cSL
+                            ry  := o.sl
+                    else
+                        res := "ยกเลิก · แตะก่อนครบเงื่อนไข"
+                        ry  := o.entry
+                else if b ? high >= o.tp : low <= o.tp
+                    res := "Miss · ไม่ถึง Entry"
+                    ry  := o.tp
+                else if bar_index - o.born > pendMax
+                    res := "หมดเวลา Limit"
+                    ry  := o.entry
+            else
+                bool hitSL = b ? low <= o.sl : high >= o.sl
+                bool hitTP = b ? high >= o.tp : low <= o.tp
+                if hitSL
+                    res := o.be ? "BE" : "SL ✗"
+                    rc  := o.be ? color.gray : cSL
+                    ry  := o.sl
+                else if hitTP
+                    res := "TP ✓"
+                    rc  := cTP
+                    ry  := o.tp
+                else if bar_index - o.fillBar >= maxTrade
+                    res := "หมดเวลา"
+                else
+                    if not na(o.bxTP)
+                        box.set_right(o.bxTP, bar_index + 1)
+                        box.set_right(o.bxSL, bar_index + 1)
+                    // กำไรถึง beR → เลื่อน SL มาที่ทุน (มีผลแท่งถัดไป)
+                    if useBE and not o.be and (b ? high >= o.entry + o.risk * beR : low <= o.entry - o.risk * beR)
+                        o.be := true
+                        o.sl := o.entry
+                        if not na(o.bxSL)
+                            box.set_top(o.bxSL, o.entry)
+                            box.set_bottom(o.bxSL, o.entry)
+                        label.set_text(o.lb, label.get_text(o.lb) + "\nSL → ทุน")
+            if res != ""
+                int ix = (o.src - 1) + (o.bull ? 0 : 3)
+                if res == "TP ✓"
+                    stW.set(ix, stW.get(ix) + 1)
+                    sumR += o.rrv
+                else if res == "SL ✗"
+                    stL.set(ix, stL.get(ix) + 1)
+                    sumR -= 1.0
+                else if res == "BE"
+                    stB.set(ix, stB.get(ix) + 1)
+                else if res == "หมดเวลา" and o.filled
+                    sumR += (b ? close - o.entry : o.entry - close) / o.risk
+                f_done(o, res, rc, ry)
+                ords.remove(i)
+
+// ระดับ MSNR ที่ราคาแตะแล้ว = ถูกใช้
+if lvP.size() > 0
+    for i = lvP.size() - 1 to 0
+        if bar_index > lvC.get(i)
+            float p = lvP.get(i)
+            if lvD.get(i) == 1 ? low <= p : high >= p
+                lvP.remove(i)
+                lvD.remove(i)
+                lvTy.remove(i)
+                lvK.remove(i)
+                lvC.remove(i)
+

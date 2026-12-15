@@ -1,0 +1,20 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 14 · สร้างโซน: TF ชาร์ต (เฉพาะช่วงคำนวณ) · TF ใหญ่ = โหลดใหม่ทุกครั้งที่แท่ง TF นั้นเปลี่ยน ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 1388–1403) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–13 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── สร้างโซน: TF ชาร์ต (เฉพาะช่วงคำนวณ) · TF ใหญ่ = โหลดใหม่ทุกครั้งที่แท่ง TF นั้นเปลี่ยน ─────────
+var int obLdA = -1
+var int obLdB = -1
+if obOn and inCalc
+    if obUseC and barstate.isconfirmed
+        if obcS
+            ob_create(true, 0, obcSTop, obcSBot, obcT1, obCTxt)
+        if obcD
+            ob_create(false, 0, obcDTop, obcDBot, obcT1, obCTxt)
+    if obAOk and (obANew or obLdA < 0) and obLdA != bar_index
+        f_obLoad(o1T, o1B, o1S, o1t, o1M, 1, obATxt)
+        obLdA := bar_index
+    if obBOk and (obBNew or obLdB < 0) and obLdB != bar_index
+        f_obLoad(o2T, o2B, o2S, o2t, o2M, 2, obBTxt)
+        obLdB := bar_index
+

@@ -1,0 +1,206 @@
+// ═══ MODULE PART: ka-pro · 19 · 2) รอ CISD / MSS บน TF ชาร์ต → Setup TS (เข้าที่ OTE) + สร้าง Model KR ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1273–1474) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–18 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ 2) รอ CISD / MSS บน TF ชาร์ต → Setup TS (เข้าที่ OTE) + สร้าง Model KR ═════
+if armed and barstate.isconfirmed
+    bool inval = isS ? close > aExt : close < aExt
+    if inval or bar_index - aArm > armHtf * nHtf or not canRun
+        armed := false
+        if canRun
+            f_skCnt(inval ? "TS โดนทะลุ" : "TS ไม่เกิด")
+        label.set_text(aTsLb, label.get_text(aTsLb) + (inval ? " ✕" : " ·"))
+        label.set_textcolor(aTsLb, color.new(colTxt, 40))
+    else
+        // ไส้ทำจุดสุดใหม่ (ยังไม่ปิดเลย) → คำนวณ CISD ใหม่จากชุดแท่งที่วิ่งเข้าไป
+        if isS ? high > aExt : low < aExt
+            [ex1, lv1, kb1] = f_cisd(isS, math.min(bar_index - aArm + nHtf + 2, 150))
+            aExt  := ex1
+            aExtB := bar_index - kb1
+            aCisd := lv1
+            aCH   := false
+            aMH   := false
+            label.set_xy(aTsLb, aExtB, aExt)
+        if not aMH
+            aMss := isS ? f_swBefore(swLP, swLB, aExtB) : f_swBefore(swHP, swHB, aExtB)
+        if not aCH and not na(aCisd) and (isS ? close < aCisd : close > aCisd)
+            aCH := true
+        if not aMH and not na(aMss) and (isS ? close < aMss : close > aMss)
+            aMH := true
+        bool back = isS ? close < aKey : close > aKey
+        bool conf = back and (confMode == "CISD (เร็ว)" ? aCH : confMode == "MSS (ชัวร์)" ? aMH : confMode == "CISD + MSS (ครบทั้งคู่)" ? aCH and aMH : aCH or aMH)
+        if conf
+            armed := false
+            // ขา displacement จากจุด TS ถึงตอนนี้
+            int   n      = math.min(bar_index - aExtB, 150)
+            float legX   = isS ? low : high
+            float bodyMx = 0.0
+            bool  fvg    = false
+            float fvgCE  = na      // CE ของ FVG แรกหลังจุด TS (ใกล้จุด TS ที่สุด)
+            for j = 0 to n
+                legX   := isS ? math.min(legX, low[j]) : math.max(legX, high[j])
+                bodyMx := math.max(bodyMx, math.abs(close[j] - open[j]))
+                if j <= n - 2 and (isS ? high[j] < low[j + 2] : low[j] > high[j + 2])
+                    fvg   := true
+                    fvgCE := isS ? (high[j] + low[j + 2]) / 2 : (low[j] + high[j + 2]) / 2
+            bool  dispOk = bodyMx >= dispAtr * atr or fvg
+            // ICT Order Block: แท่งสวนทางแท่งสุดท้ายก่อน displacement (ที่/ก่อนจุด TS) → Entry ที่ open
+            // Breaker: OB ฝั่งตรงข้ามที่ต้นขาวิ่งเข้าไปกวาด liQ แล้วถูกปิดทะลุ → Entry ที่ CE ของแท่ง
+            float obE = na
+            float brE = na
+            if useObE
+                for k = n to n + 10
+                    if isS ? close[k] > open[k] : close[k] < open[k]
+                        obE := open[k]
+                        break
+                int   m    = n
+                float ext2 = isS ? low[n] : high[n]
+                for k = n to n + 40
+                    if isS ? low[k] < ext2 : high[k] > ext2
+                        ext2 := isS ? low[k] : high[k]
+                        m    := k
+                for k = m to m + 5
+                    if isS ? close[k] < open[k] : close[k] > open[k]
+                        if isS ? close < low[k] : close > high[k]
+                            brE := (high[k] + low[k]) / 2
+                        break
+            float tlV    = isS ? tlBear : tlBull
+            // Model KR: จด KEY ไว้รอราคากลับมา (หลัง BOS / Accumulation / กวาด IDM)
+            if useKR or useRe
+                zones.push(KZ.new(dir=aDir, key=aKey, ce=aCE, ext=aExt, leg=legX, base=(aStr ? 1 : 0) + (aIrl ? 1 : 0) + (aPd ? 1 : 0) + (smtMode == SMT_SC and aSmt ? 1 : 0), born=bar_index, tag=aTag))
+                KZ z0 = zones.last()
+                z0.ent := f_krCalc(z0)
+                if zones.size() > 4
+                    zones.shift()
+            // Fib ของขา: 0 = ปลายขา · 1 = จุด TS
+            float span = aExt - legX
+            float pLo  = legX + oteLo * span
+            float pHi  = legX + oteHi * span
+            float p705 = legX + 0.705 * span
+            float p50  = legX + 0.5 * span
+            float zMin = math.min(pLo, pHi)
+            float zMax = math.max(pLo, pHi)
+            float near = isS ? close + tol : close - tol
+            float lim  = isS ? aExt - 0.1 * atr : aExt + 0.1 * atr
+            // ผู้สมัคร Entry
+            array<float>  cp = array.new<float>()
+            array<string> ct = array.new<string>()
+            if f_ok(aCE, isS, near, lim)
+                cp.push(aCE)
+                ct.push("CE")
+            if f_ok(aKey, isS, near, lim)
+                cp.push(aKey)
+                ct.push("KEY")
+            if f_ok(aCisd, isS, near, lim)
+                cp.push(aCisd)
+                ct.push("CISD")
+            if f_ok(p50, isS, near, lim)
+                cp.push(p50)
+                ct.push("0.5")
+            if f_ok(p705, isS, near, lim)
+                cp.push(p705)
+                ct.push("OTE")
+            if f_ok(tlV, isS, near, lim)
+                cp.push(tlV)
+                ct.push("TL")
+            if useFvgE and f_ok(fvgCE, isS, near, lim)
+                cp.push(fvgCE)
+                ct.push("FVG")
+            if useObE and f_ok(obE, isS, near, lim)
+                cp.push(obE)
+                ct.push("OB")
+            if useObE and f_ok(brE, isS, near, lim)
+                cp.push(brE)
+                ct.push("BRK")
+            array<Lv> ms = isS ? resL : supL
+            for l in ms
+                if f_ok(l.p, isS, near, lim)
+                    cp.push(l.p)
+                    ct.push(l.tag)
+            float pick = na
+            if entMode == "OTE 0.705"
+                pick := f_ok(p705, isS, near, lim) ? p705 : na
+            else if entMode == "CE 0.5 ไส้ HTF"
+                pick := f_ok(aCE, isS, near, lim) ? aCE : na
+            else if entMode == "CISD level"
+                pick := f_ok(aCisd, isS, near, lim) ? aCisd : na
+            else if entMode == "50% ของขา"
+                pick := f_ok(p50, isS, near, lim) ? p50 : na
+            else if cp.size() > 0
+                // Auto: เลเวลใน OTE ที่ซ้อนกันมากสุด · เท่ากัน → ใกล้ 0.705 ที่สุด
+                int bestC = 0
+                for i = 0 to cp.size() - 1
+                    float p = cp.get(i)
+                    if p >= zMin - tol and p <= zMax + tol
+                        int c = 0
+                        for k = 0 to cp.size() - 1
+                            if math.abs(cp.get(k) - p) <= cz
+                                c += 1
+                        if c > bestC or (c == bestC and math.abs(p - p705) < math.abs(pick - p705))
+                            bestC := c
+                            pick  := p
+            if na(pick) and f_ok(p705, isS, near, lim)
+                pick := p705
+            string side = isS ? "SELL" : "BUY"
+            string why  = ""
+            if na(pick)
+                why := "ราคาวิ่งเลย OTE"
+            else
+                // ป้ายเลเวลที่ซ้อนกันที่จุด Entry
+                string tg   = ""
+                int    nTag = 0
+                if cp.size() > 0
+                    for k = 0 to cp.size() - 1
+                        if math.abs(cp.get(k) - pick) <= cz
+                            string t = ct.get(k)
+                            if not str.contains(tg, t)
+                                tg   := tg == "" ? t : tg + "·" + t
+                                nTag += 1
+                float e  = pick
+                float sl = isS ? aExt + slA * atr : aExt - slA * atr
+                if math.abs(e - sl) < slMinA * atr
+                    sl := isS ? e + slMinA * atr : e - slMinA * atr
+                float risk = math.abs(e - sl)
+                float t1   = legX
+                [t2, liqT] = f_t2(isS, e, risk)
+                if math.abs(e - t1) < risk or math.abs(t1 - e) >= math.abs(t2 - e)
+                    t1 := isS ? e - risk : e + risk
+                int sc = 0
+                sc += aStr ? 1 : 0
+                sc += aIrl ? 1 : 0
+                sc += aPd ? 1 : 0
+                sc += aCH and aMH ? 1 : 0
+                sc += dispOk ? 1 : 0
+                sc += nTag >= 2 ? 1 : 0
+                sc += inKz ? 1 : 0
+                sc += aBias == aDir ? 1 : 0
+                sc += smtMode == SMT_SC and aSmt ? 1 : 0
+                sc += f_qtSc(aDir, e)
+                string den = "/" + str.tostring(8 + (smtMode == SMT_SC ? 1 : 0) + (qtMode == QT_SC ? 1 : 0))
+                string gr = f_grade(sc)
+                why := useBias and aBias != aDir and not f_rev(aDir, aTag) ? "สวน Bias" : f_mw(aDir, aBias) != "" ? f_mw(aDir, aBias) : reqDisp and not dispOk ? "ไม่มี Displacement" : reqPD and not aPd ? "ไม่อยู่ Premium/Discount" : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(aDir, e) != "" ? f_qtWhy(aDir, e) : smtMode == SMT_REQ and not aSmt ? "ไม่มี SMT" : sc < minScore ? "Score " + str.tostring(sc) + den : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(aDir, e)
+                if why != ""
+                    f_shd(0, aDir, e, sl, t1, t2, why)
+                if why == ""
+                    if showStr
+                        f_keepL(line.new(aKT, aKey, time, aKey, xloc=xloc.bar_time, color=color.new(colKey, 30), width=lw, style=line.style_dotted))
+                        f_keepB(label.new(aKT, aKey, "KEY", xloc=xloc.bar_time, style=isS ? label.style_label_lower_left : label.style_label_upper_left, color=cNone, textcolor=color.new(colKey, 20), size=txtSz))
+                        if not na(aCE)
+                            f_keepL(line.new(aExtB, aCE, bar_index, aCE, color=color.new(colKey, 40), width=lw, style=line.style_dashed))
+                        if aCH and not na(aCisd)
+                            f_keepL(line.new(aExtB, aCisd, bar_index, aCisd, color=colCisd, width=lw))
+                        if aMH and not na(aMss)
+                            f_keepL(line.new(aExtB, aMss, bar_index, aMss, color=color.new(colCisd, 30), width=lw, style=line.style_dotted))
+                    f_open(0, aDir, e, sl, t1, t2, liqT, gr, str.tostring(sc) + den + " · " + (aBias != aDir ? "REV · " : "") + aTag + " · " + (aCH and aMH ? "CISD+MSS" : aCH ? "CISD" : "MSS") + " · " + tg)
+                    label.set_text(aTsLb, label.get_text(aTsLb) + " ✓")
+                    lastTxt := "TS " + side + " " + gr + " (" + str.tostring(sc) + den + ") · " + (aCH and aMH ? "CISD+MSS" : aCH ? "CISD" : "MSS")
+                    lastE   := f_px(e) + " · " + tg
+                    lastSl  := f_px(sl) + " / " + f_px(t2)
+                    lastC   := isS ? colSell : colBuy
+            if why != ""
+                label.set_text(aTsLb, label.get_text(aTsLb) + ((useKR or useRe) ? "·" : " ✕"))
+                label.set_textcolor(aTsLb, color.new(colTxt, 40))
+                lastTxt := "ข้าม TS " + side + " · " + why
+                lastC   := colTxt
+                f_skip(isS, "TS " + side, why)
+

@@ -1,6 +1,7 @@
 // ═══ MODULE: structure-idm ═══
 // โครงสร้าง SMC แบบ IDM (swing จริง/หลอก · BOS · CHoCH) + เส้น Live levels
 // ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 6–45, 97–399, 509–592)
+// ไฟล์ต้นทางย้ายไปอยู่ที่ modules/parts/smc-structure-pro/ แล้ว (หัวแต่ละไฟล์บอกบรรทัดต้นทาง · ส่วน inputs/helpers ที่ต้องมีก่อนอยู่ในนั้นครบ)
 // ต้องมีก่อน: inputs/helpers ในไฟล์ต้นทางบรรทัด 1–96
 // ส่งออก: ดูตัวแปรในส่วน STRUCTURE ENGINE
 // ภาระ: request.security ≈ 1 จุด

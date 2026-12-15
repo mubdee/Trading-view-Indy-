@@ -1,0 +1,64 @@
+// ═══ MODULE PART: htf-ce05 · 05 · HTF : โซน OB / Demand-Supply (ตัวเลือก) ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 191–250) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ HTF : โซน OB / Demand-Supply (ตัวเลือก) ═══════════════════════
+f_zone() =>
+    float a    = ta.atr(14)
+    bool  base = math.abs(close[1] - open[1]) <= 0.5 * a[1]
+    bool  bOB  = close[1] < open[1] and close > open and close > high[1]
+    bool  sOB  = close[1] > open[1] and close < open and close < low[1]
+    bool  bDS  = base and close - open >= a
+    bool  sDS  = base and open - close >= a
+    int   bT   = bOB and bDS ? 3 : bOB ? 1 : bDS ? 2 : 0
+    int   sT   = sOB and sDS ? 3 : sOB ? 1 : sDS ? 2 : 0
+    [bT, sT, high[1], low[1], time]
+
+f_zoneC() =>
+    [bT, sT, zh, zl, t] = f_zone()
+    [bT[1], sT[1], zh[1], zl[1], t[1]]
+
+[zb, zs, zh, zl, zt] = request.security(syminfo.tickerid, htf, f_zoneC(), lookahead = barmerge.lookahead_on)
+bool newZ = ta.change(zt) != 0
+
+var array<float> zT  = array.new<float>()
+var array<float> zB  = array.new<float>()
+var array<int>   zD  = array.new<int>()
+var array<int>   zTy = array.new<int>()
+
+f_addZone(float t, float b, int d, int ty) =>
+    zT.push(t)
+    zB.push(b)
+    zD.push(d)
+    zTy.push(ty)
+    if zT.size() > 60
+        zT.shift()
+        zB.shift()
+        zD.shift()
+        zTy.shift()
+
+if kZone and newZ
+    if zb > 0
+        f_addZone(zh, zl, 1, zb)
+    if zs > 0
+        f_addZone(zh, zl, -1, zs)
+if zT.size() > 0
+    for i = zT.size() - 1 to 0
+        if zD.get(i) == 1 ? close < zB.get(i) : close > zT.get(i)
+            zT.remove(i)
+            zB.remove(i)
+            zD.remove(i)
+            zTy.remove(i)
+
+f_zoneHas(float p, int d) =>
+    bool   ok = false
+    string ty = ""
+    if zT.size() > 0
+        for i = 0 to zT.size() - 1
+            if zD.get(i) == d and p <= zT.get(i) and p >= zB.get(i)
+                int t = zTy.get(i)
+                ok := true
+                ty := t == 3 ? "OB+" + (d == 1 ? "Demand" : "Supply") : t == 2 ? (d == 1 ? "Demand" : "Supply") : "OB"
+                break
+    [ok, ty]
+

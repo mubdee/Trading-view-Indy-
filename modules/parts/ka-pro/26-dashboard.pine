@@ -1,0 +1,102 @@
+// ═══ MODULE PART: ka-pro · 26 · Dashboard ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 2004–2101) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–25 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ Dashboard ═════
+string dPos = dashPos == "บนขวา" ? position.top_right : dashPos == "ล่างซ้าย" ? position.bottom_left : dashPos == "บนซ้าย" ? position.top_left : position.bottom_right
+var table dash = table.new(dPos, 2, 16, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
+f_row(int r, string a, string b, color cb) =>
+    table.cell(dash, 0, r, a, text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, r, b, text_color=cb, text_size=size.tiny, text_halign=text.align_right)
+
+if showDash and barstate.islast
+    int    tot = nW + nL + nBE
+    string bTx = bias == 1 ? "▲" : bias == -1 ? "▼" : "– ไม่เทรด"
+    color  bC  = bias == 1 ? colBuy : bias == -1 ? colSell : colTxt
+    int    nP  = 0
+    int    nF  = 0
+    for t in act
+        if t.st == 2
+            nP += 1
+        else
+            nF += 1
+    int nZ = 0
+    for z in zones
+        if z.nKR == 0 or z.nRe < maxRe
+            nZ += 1
+    // ไม้ต่อไป
+    array<KL> nb = f_nearK(kHi, true, 1)
+    array<KL> ns = f_nearK(kLo, false, 1)
+    string nxS = nb.size() > 0 ? "กวาด " + nb.get(0).tag + " " + f_px(nb.get(0).p) + " (+" + str.tostring((nb.get(0).p - close) / atr, "#.#") + " ATR)" : "-"
+    string nxB = ns.size() > 0 ? "กวาด " + ns.get(0).tag + " " + f_px(ns.get(0).p) + " (-" + str.tostring((close - ns.get(0).p) / atr, "#.#") + " ATR)" : "-"
+    string nxC = useCT and bias != 0 and swLP.size() > 0 and swHP.size() > 0 ? (bias == -1 ? "▼ ปิดใต้ " + f_px(swLP.last()) : "▲ ปิดเหนือ " + f_px(swHP.last())) : "รอ Bias ชัด"
+    string st = not tfOk ? "TF TS ต้องใหญ่กว่า TF ชาร์ต" : armed ? "กวาด " + aTag + (isS ? " ▼" : " ▲") + " · รอ " + (confMode == "CISD + MSS (ครบทั้งคู่)" ? "CISD+MSS" : confMode == "MSS (ชัวร์)" ? "MSS" : "CISD") : nP + nF > 0 ? "Limit " + str.tostring(nP) + " · ในไม้ " + str.tostring(nF) : "รอไม้ต่อไป"
+    string ty = "TS " + str.tostring(tR.get(0), "+#.#;-#.#") + "(" + str.tostring(tN.get(0)) + ") · KR " + str.tostring(tR.get(1), "+#.#;-#.#") + "(" + str.tostring(tN.get(1)) + ") · RE " + str.tostring(tR.get(2), "+#.#;-#.#") + "(" + str.tostring(tN.get(2)) + ") · CT " + str.tostring(tR.get(3), "+#.#;-#.#") + "(" + str.tostring(tN.get(3)) + ")"
+    f_row(0, "KA PRO", "Bias " + b4T + (bias4 == 1 ? "▲" : bias4 == -1 ? "▼" : "–") + " " + b1T + (bias1 == 1 ? "▲" : bias1 == -1 ? "▼" : "–") + " → " + bTx, bC)
+    f_row(1, "สถานะ", st, armed ? (isS ? colSell : colBuy) : chart.fg_color)
+    bool okS = not useBias or bias == -1 or (nb.size() > 0 and f_rev(-1, nb.get(0).tag))
+    bool okB = not useBias or bias == 1 or (ns.size() > 0 and f_rev(1, ns.get(0).tag))
+    f_row(2, "Next ▼ SELL", nxS + (okS ? (useBias and bias != -1 ? " REV" : "") : " ✗Bias"), okS ? colSell : colTxt)
+    f_row(3, "Next ▲ BUY", nxB + (okB ? (useBias and bias != 1 ? " REV" : "") : " ✗Bias"), okB ? colBuy : colTxt)
+    f_row(4, "Next CT", nxC, bias == 0 ? colTxt : colCisd)
+    f_row(5, "Model KR/RE", str.tostring(nZ) + " รอราคากลับ KEY", nZ > 0 ? colKey : colTxt)
+    f_row(6, "ล่าสุด", lastTxt, lastC)
+    f_row(7, "Entry · SL/TP2", lastE + " · " + lastSl, chart.fg_color)
+    f_row(8, "W/L/BE", str.tostring(nW) + "/" + str.tostring(nL) + "/" + str.tostring(nBE) + (tot > 0 ? " · ชนะ+BE " + str.tostring(math.round(100.0 * (nW + nBE) / tot)) + "%" : ""), chart.fg_color)
+    f_row(9, "Net R", str.tostring(sumR, "+#.#;-#.#") + "R" + (tot > 0 ? " · เฉลี่ย " + str.tostring(sumR / tot, "+#.##;-#.##") + "R/ไม้" : ""), sumR >= 0 ? colBuy : colSell)
+    f_row(10, "แยกประเภท", ty, colTxt)
+    string gw = f_gate(bias != 0 ? bias : 1, na)
+    string rTx = rngN == 0 ? "ไม่มีแท่งในช่วงนี้ (เกิน 2500 แท่งที่โหลด?)" : str.format_time(rngT0, "dd/MM HH:mm") + " → " + (pastEnd ? str.format_time(rngT1, "dd/MM HH:mm") : "ล่าสุด") + " · " + str.tostring(rngN) + " แท่ง" + (rngMode == R_T and rA < firstT ? " · เริ่มจริงที่แท่งแรกที่โหลด" : "") + (pastEnd ? " · จบช่วง" : "")
+    // ข้ามเพราะ: 3 อันดับแรก · ทั้งหมดใน tooltip
+    array<int> cc0 = skN.copy()
+    string skTop = ""
+    for q = 1 to 3
+        int bi = -1
+        int bv = 0
+        for k = 0 to cc0.size() - 1
+            if cc0.get(k) > bv
+                bv := cc0.get(k)
+                bi := k
+        if bi >= 0
+            skTop := skTop + (skTop == "" ? "" : " · ") + skNm.get(bi) + " " + str.tostring(bv)
+            cc0.set(bi, 0)
+    string skAll = ""
+    for k = 0 to skN.size() - 1
+        if skN.get(k) > 0
+            skAll := skAll + skNm.get(k) + " " + str.tostring(skN.get(k)) + "\n"
+    table.cell(dash, 0, 13, "ข้ามเพราะ", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 13, skTop == "" ? "-" : skTop, text_color=skTop == "" ? colTxt : colKey, text_size=size.tiny, text_halign=text.align_right, tooltip=skAll == "" ? "ยังไม่มี Setup ถูกข้าม" : "Setup ที่ถูกข้ามในช่วงวิเคราะห์:\n" + skAll)
+    // ไม้เงา: ถ้าเข้าไม้ที่ถูกข้ามจะได้กี่ R (เรียงตามจำนวนไม้)
+    int   shTot = 0
+    float shSum = 0.0
+    for k = 0 to shN.size() - 1
+        shTot += shN.get(k)
+        shSum += shR.get(k)
+    array<int> cc1 = shN.copy()
+    string shTop = ""
+    for q = 1 to 2
+        int bi = -1
+        int bv = 0
+        for k = 0 to cc1.size() - 1
+            if cc1.get(k) > bv
+                bv := cc1.get(k)
+                bi := k
+        if bi >= 0
+            shTop := shTop + " · " + skNm.get(bi) + " " + str.tostring(shR.get(bi), "+#.#;-#.#") + "R/" + str.tostring(bv)
+            cc1.set(bi, 0)
+    string shAll = ""
+    for k = 0 to shN.size() - 1
+        if shN.get(k) > 0
+            shAll := shAll + skNm.get(k) + ": " + str.tostring(shN.get(k)) + " ไม้ · ชนะ " + str.tostring(shWn.get(k)) + " · " + str.tostring(shR.get(k), "+#.#;-#.#") + "R\n"
+    string shTx = not useShd ? "ปิดอยู่" : shTot == 0 ? "ยังไม่มีไม้เงาที่ปิดแล้ว" : "รวม " + str.tostring(shSum, "+#.#;-#.#") + "R/" + str.tostring(shTot) + shTop
+    table.cell(dash, 0, 14, "ไม้เงา (ถ้าเข้า)", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 14, shTx, text_color=shTot == 0 ? colTxt : shSum > 0 ? colBuy : colSell, text_size=size.tiny, text_halign=text.align_right, tooltip=shAll == "" ? "ไม้ที่ถูกข้ามแล้วจำลองว่าเข้าจริง · ยังไม่มีผล" : "ไม้ที่ถูกข้าม ถ้าเข้าจริง (R บวก = filter นี้ตัดไม้ดีทิ้ง · R ลบ = filter นี้ช่วยกันขาดทุน):\n" + shAll)
+    array<string> ph = array.from("A", "M", "D", "X")
+    int    wd  = dayofweek(time + 6 * 3600000, "America/New_York")
+    string wqT = wd >= 2 and wd <= 5 ? "สัปดาห์ Q" + str.tostring(wd - 1) + " " + ph.get(wd - 2) : wd == 6 ? "ศุกร์" : "อาทิตย์"
+    string mnT = mQ == 0 ? "Q1 สะสม" : sMH and sML ? "กวาด Q1 ทั้ง 2 ฝั่ง" : sML ? "กวาด Low Q1 → หา BUY" + (na(sTO) ? "" : close <= sTO ? " (ใต้ TO ✓)" : " (รอใต้ TO)") : sMH ? "กวาด High Q1 → หา SELL" + (na(sTO) ? "" : close >= sTO ? " (เหนือ TO ✓)" : " (รอเหนือ TO)") : "ยังไม่กวาด Q1"
+    table.cell(dash, 0, 15, "Quarter (AMDX)", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 15, wqT + " · วัน Q" + str.tostring(dQ + 1) + " " + ph.get(dQ) + " · 90m Q" + str.tostring(mQ + 1) + " " + ph.get(mQ) + " · " + mnT, text_color=sML and not sMH ? colBuy : sMH and not sML ? colSell : colTxt, text_size=size.tiny, text_halign=text.align_right, tooltip="Quarterly Theory (Daye) · เวลา New York\nวัน: Q1 Asia 18-00 (A) · Q2 London 00-06 (M) · Q3 NY AM 06-12 (D) · Q4 NY PM 12-18 (X)\nสัปดาห์: Q1 จันทร์ · Q2 อังคาร (True Week Open) · Q3 พุธ · Q4 พฤหัส\nTrue Open 90m " + f_px(sTO) + " · True Day Open " + f_px(dOpen) + "\nQ1 เซสชัน H " + f_px(sQ1H) + " · L " + f_px(sQ1L))
+    f_row(12, "ช่วงวิเคราะห์", rTx, rngN == 0 ? colSell : pastEnd ? colKey : chart.fg_color)
+    f_row(11, "วันนี้ (NY)", str.tostring(dS.get(0), "#") + " ไม้ · " + str.tostring(dS.get(1), "+#.#;-#.#") + "R" + (inKz ? " · ในKZ" : "") + (gw == "" ? " · พร้อม" : " · " + gw), gw == "" ? chart.fg_color : colTxt)
+

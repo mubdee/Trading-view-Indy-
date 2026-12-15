@@ -1,0 +1,13 @@
+// ═══ MODULE PART: htf-alignment · 00 · ส่วนหัว / ตั้งค่า (ก่อนหัวข้อแรก) ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 1–9) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: —
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// HTF Alignment PRO — MAIN (Pine Script v6)
+// ⭐ ไฟล์หลัก · 2026-11-27 · ไฟล์สำรองสำหรับแก้: indicators/htf-alignment/htf-alignment-dev.pine
+// สร้างใหม่ตาม "HTF Alignment [CHAFFEY]" (ต้นฉบับเป็น protected source)
+// แท่ง HTF ทางขวา · Daily Reset · Quarterly 6H / 90m (Q1-Q4) · SMT 2 สินทรัพย์ · FVG · CISD · H/L TF ใหญ่
+// ════════════════════════════════════════════════════════════════
+//@version=6
+indicator("HTF Alignment PRO", shorttitle="HTF ALIGN", overlay=true, max_boxes_count=500, max_lines_count=500, max_labels_count=500, max_bars_back=5000)
+

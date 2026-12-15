@@ -1,6 +1,7 @@
 // ═══ MODULE: htf-alignment ═══
 // HTF Alignment: แท่ง HTF รวม + SMT บนกราฟ (ทั้งอินดี้เป็นโมดูลเดียว)
 // ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 10–429)
+// ไฟล์ต้นทางย้ายไปอยู่ที่ modules/parts/htf-alignment/ แล้ว (หัวแต่ละไฟล์บอกบรรทัดต้นทาง · ส่วน inputs/helpers ที่ต้องมีก่อนอยู่ในนั้นครบ)
 // ต้องมีก่อน: —
 // ส่งออก: ดูในไฟล์
 // ภาระ: request.security ≈ 2 จุด

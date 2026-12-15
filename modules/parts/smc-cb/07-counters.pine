@@ -1,0 +1,34 @@
+// ═══ MODULE PART: smc-cb · 07 · COUNTERS ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1009–1038) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ COUNTERS ═════════════════════════
+var int   cBos   = 0
+var int   cIdm   = 0
+var int   cZone  = 0
+var int   cFill  = 0
+var int   cBias  = 0
+var int   cFilt  = 0
+var int   nRepl  = 0
+var int   nTpF   = 0
+var int   nNoLiq = 0
+var int   nOrg   = 0
+var int   nOpp   = 0
+var int   nSess  = 0
+var int   nBreak = 0
+var int   nRR    = 0
+var int   nCf    = 0
+var int   nRe    = 0
+var int   nLq    = 0
+var int   nMrg   = 0
+var array<int>   wA = array.new<int>(4, 0)
+var array<int>   lA = array.new<int>(4, 0)
+var array<float> rA = array.new<float>(4, 0.0)
+
+bool aNewBuy  = false
+bool aNewSell = false
+bool fillB    = false
+bool fillS    = false
+bool winSig   = false
+bool lossSig  = false
+

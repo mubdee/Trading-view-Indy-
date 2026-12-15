@@ -1,0 +1,21 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 23 · QT วัน / 90m: คำนวณที่เดียว (แท่งสุดท้าย หรือระหว่างรอ MSS) → ใช้ทั้ง Score และ Dashboard (ลด token ของสคริปต์) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 2401–2417) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–22 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── QT วัน / 90m: คำนวณที่เดียว (แท่งสุดท้าย หรือระหว่างรอ MSS) → ใช้ทั้ง Score และ Dashboard (ลด token ของสคริปต์)
+var string qdTxG = ""
+var int    qdDirG = 0
+var string qdDbG = ""
+var string qsTxG = ""
+var int    qsDirG = 0
+var string qsDbG = ""
+if barstate.islast or ss == 2 or ss == 3
+    [qtA1, qtA2, qtA3] = f_qtText(qcD, qtLimD, styG, styTf, na, "", na, "")
+    [qtB1, qtB2, qtB3] = f_qtText(qcS, qtLimS, styG, styTf, na, "", na, "")
+    qdTxG  := qtA1
+    qdDirG := qtA2
+    qdDbG  := qtA3
+    qsTxG  := qtB1
+    qsDirG := qtB2
+    qsDbG  := qtB3
+

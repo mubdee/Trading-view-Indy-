@@ -1,0 +1,181 @@
+// ═══ MODULE PART: ka-pro · 01 · Inputs ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 82–258) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Inputs ─────────
+string GP = "ช่วงวิเคราะห์ (จากแท่งไหน → ถึงแท่งไหน) · ความเร็ว"
+string R_N = "ย้อนหลัง N แท่งล่าสุด"
+string R_D = "ย้อนหลัง N วัน (เริ่มเที่ยงคืน NY · เสถียร)"
+string R_T = "เลือกวันเวลา (จาก → ถึง)"
+string R_B = "นับแท่งย้อนหลัง (จาก → ถึง)"
+string rngMode = input.string(R_D, "วิเคราะห์ช่วง", options=[R_D, R_N, R_T, R_B], group=GP, tooltip="ย้อนหลัง N วัน = เริ่มที่เที่ยงคืน NY ของ N วันก่อน (แนะนำ · จุดเริ่มไม่เลื่อนทุกแท่ง → ผลย้อนหลังไม่เปลี่ยนเวลาโหลดใหม่)\nย้อนหลัง N แท่ง = แบบเดิม (ถึงแท่งล่าสุด)\nเลือกวันเวลา = กำหนด จาก / ถึง (เวลาตาม timezone ของกราฟ)\nนับแท่ง = จากแท่งที่ X ถึงแท่งที่ Y นับย้อนจากแท่งล่าสุด (0 = แท่งล่าสุด)\nกราฟโหลดได้ 2500 แท่ง (M5 ≈ 8 วัน) · เลือกเก่ากว่านั้นไม่ได้")
+int    nDays = input.int(3, "N วัน (โหมดย้อนหลัง N วัน)", minval=1, maxval=7, group=GP, display=display.none, tooltip="M5: กราฟโหลดได้ ~8 วัน · ใช้ไม่เกิน 6 วันเพื่อให้มีข้อมูลอุ่นเครื่อง")
+int    calcN = input.int(1200, "N แท่ง (โหมดย้อนหลัง N แท่ง)", minval=300, maxval=2500, step=100, group=GP, display=display.none, tooltip="M5: 1200 แท่ง ≈ 4 วัน · ถ้าขึ้น error 'takes too long' ให้ลดลง\nKEY ของ TF ใหญ่เก็บย้อนหลังได้ไกลกว่านี้ (2500 แท่ง) แม้ไม่เห็นบนจอ")
+int    tFrom = input.time(timestamp("24 Nov 2026 07:00 +0700"), "จาก (วันเวลา)", group=GP, display=display.none)
+int    tTo   = input.time(timestamp("25 Nov 2026 23:55 +0700"), "ถึง (วันเวลา)", group=GP, display=display.none)
+bool   toNow = input.bool(false, "ถึง = แท่งล่าสุด (ไม่ใช้เวลา 'ถึง')", group=GP, display=display.none)
+int    bFrom = input.int(1200, "จากแท่งที่ (นับย้อนจากแท่งล่าสุด)", minval=1, maxval=2500, group=GP, display=display.none)
+int    bTo   = input.int(0, "ถึงแท่งที่ (0 = แท่งล่าสุด)", minval=0, maxval=2500, group=GP, display=display.none)
+bool   cxlEnd = input.bool(true, "จบช่วง → ยกเลิก Limit ที่ยังไม่โดน (ไม้ที่เข้าแล้วปล่อยจนปิด)", group=GP, display=display.none)
+bool   showRng = input.bool(true, "แรเงาช่วงวิเคราะห์บนกราฟ", group=GP, display=display.none)
+int    htfN  = input.int(300, "HTF: ขอข้อมูลย้อนหลัง (แท่ง HTF)", minval=100, maxval=5000, step=100, group=GP, display=display.none)
+
+string G0 = "KEY/.LVL (Liquidity TF ใหญ่) + Bias"
+bool   autoTf = input.bool(true, "Auto TF Pairing", group=G0, tooltip="TS: 1m→M15 · 3m→M30 · 5m→H1 · 15m→H4 · 1H→D · 4H→W\nBias: TF ถัดขึ้นไปอีกขั้น (M5 → H4)")
+string tfMan  = input.timeframe("60", "TF ของ TS (ถ้าปิด Auto)", group=G0, display=display.none)
+string tfBMan = input.timeframe("240", "TF ของ Bias (ถ้าปิด Auto)", group=G0, display=display.none)
+int    hLen   = input.int(2, "HTF Swing length", minval=1, maxval=5, group=G0, display=display.none)
+bool   useDW  = input.bool(true, "KEY: PDH/PDL · PWH/PWL", group=G0)
+bool   useAs  = input.bool(true, "KEY: Asia High / Low", group=G0)
+string asiaS  = input.session("0700-1200", "Asia session (เวลาไทย)", group=G0, display=display.none)
+string poMode = input.string("NY Midnight Open (PO3)", "Premium/Discount เทียบกับ", options=["NY Midnight Open (PO3)", "Range TF ของ TS"], group=G0, tooltip="PO3: Bias ลง → Sell เหนือ Open · Bias ขึ้น → Buy ใต้ Open")
+bool   useCE  = input.bool(true, "KEY: CE 0.5 ของไส้ swing TF ใหญ่ (Single liQ)", group=G0)
+bool   use3c  = input.bool(true, "KEY: โมเดล 3 แท่ง HTF (แท่ง 2 กวาดแท่ง 1 แล้วปิดกลับ)", group=G0)
+bool   useEq  = input.bool(true, "KEY: Equal Highs / Lows (EQH / EQL)", group=G0, tooltip="swing High/Low 2 จุดที่สูง/ต่ำเท่ากัน (ห่างไม่เกิน x ATR) และยังไม่ถูกกวาด = BSL / SSL ที่ชัด")
+float  eqA    = input.float(0.1, "EQH / EQL ห่างกันไม่เกิน (x ATR)", minval=0.02, step=0.02, group=G0, display=display.none)
+bool   useM15K = input.bool(true, "KEY: swing M15 (Ts m15)", group=G0, tooltip="swing High/Low ของ M15 ที่ยังไม่ถูกกวาด เป็น KEY (ใช้เมื่อกราฟเล็กกว่า M15)")
+bool   useM30K = input.bool(true, "KEY: swing M30 (Ts m30)", group=G0, tooltip="swing High/Low ของ M30 ที่ยังไม่ถูกกวาด เป็น KEY (ใช้เมื่อกราฟเล็กกว่า M30)")
+bool   useOR  = input.bool(true, "KEY: Opening Range London (02:00-02:30) · NY AM (09:30-10:00)", group=G0, tooltip="High / Low ของ 30 นาทีแรกของ London และ NY AM (เวลา New York) เป็น KEY ให้กวาด")
+string dirMode = input.string("Buy + Sell", "ทิศที่เทรด", options=["Buy + Sell", "Buy อย่างเดียว", "Sell อย่างเดียว"], group=G0)
+bool   useBias = input.bool(true, "เทรดเฉพาะทิศ Bias", group=G0, tooltip="Bias = ทิศ BOS ล่าสุด (ปิดเนื้อเทียนทะลุ swing)")
+string B_M = "โครงสร้าง MTF: H4 + H1 ตรงกัน (ตรงกับตาราง)"
+string biasMode = input.string(B_M, "Bias จาก", options=[B_M, "H4 + H1 ตรงกัน", "TF Bias (H4)", "TF ของ TS (H1)"], group=G0, tooltip="โครงสร้าง MTF = ใช้ Trend H4 + H1 ตัวเดียวกับตาราง MTF (แนะนำ · ไม่ขัดกับตาราง)\nH4 + H1 ตรงกัน = BOS ของ TF ใหญ่ (HTF Swing length) ทั้ง 2 TF ต้องทิศเดียวกัน ถ้าไม่ตรง = – (ไม่เทรด) · M5 ใช้ H4/H1 · TF อื่นตาม TF Pairing")
+string RV_OFF = "ปิด"
+string RV_MK  = "M5 MSS + KEY ซ้อน ≥ 2"
+string RV_TF  = "M15 + M5 กลับทิศ"
+string revMode = input.string(RV_MK, "Reversal: TS / KR / RE สวน Bias ได้เมื่อ", options=[RV_OFF, RV_MK, RV_TF], group=G0, tooltip="M5 MSS + KEY ซ้อน ≥ 2 = โครงสร้าง M5 กลับทิศมาทางไม้แล้ว และ KEY ที่ถูกกวาดซ้อนกันอย่างน้อย 2 อย่าง (เช่น EQL·LOR·M15 หรือ + SMT)\nM15 + M5 กลับทิศ = Trend M15 และ M5 ต้องกลับมาทางไม้ทั้งคู่\nไม้ที่เข้าแบบนี้มีป้าย REV · ดูผลในแถวไม้เงา 'สวน Bias'")
+int    revMin = input.int(2, "Reversal: KEY ซ้อนอย่างน้อย", minval=1, maxval=4, group=G0, display=display.none)
+int    rngLen = input.int(40, "HTF Dealing range (แท่ง HTF)", minval=10, group=G0, display=display.none, tooltip="ใช้หา Premium/Discount และ ERL สำรอง")
+
+string GM = "โครงสร้าง MTF (H4 → M1)"
+bool   useMtf  = input.bool(true, "ไล่โครงสร้าง H4 · H1 · M15 · M5 · M1", group=GM)
+int    mLen    = input.int(3, "Swing length (ทุก TF)", minval=1, maxval=10, group=GM, display=display.none)
+int    mtfMin  = input.int(3, "ไม้ต้องตรงทิศโครงสร้างอย่างน้อย (จำนวน TF) · 0 = ปิด", minval=0, maxval=5, group=GM, display=display.none)
+bool   useM1F  = input.bool(false, "filter MTF นับ M1 ด้วย", group=GM, tooltip="ปิด (แนะนำ) = นับ H4 · H1 · M15 · M5 (4 TF) · M1 สลับทิศบ่อยและมีข้อมูลย้อนหลังแค่ ~13 ชม. ทำให้ผลย้อนหลังไม่นิ่ง")
+string BB_C = "ราคาปิดทะลุ (แบบเดิม)"
+string BB_B = "เนื้อเทียนทะลุ (แท่งทิศเดียวกัน · เนื้อ ≥ X% ของแท่ง)"
+string bosMode = input.string(BB_B, "BOS / CHoCH นับเมื่อ", options=[BB_B, BB_C], group=GM, tooltip="เนื้อเทียนทะลุ = แท่งที่ปิดเลย swing ต้องเป็นแท่งเขียว (ขึ้น) / แดง (ลง) และเนื้อเทียนยาวอย่างน้อย X% ของทั้งแท่ง\nไส้ทะลุแล้วปิดกลับ หรือแท่งไส้ยาวที่ปิดเฉียดเส้น = ไม่นับ\nใช้กับทุก TF · Bias · ตาราง MTF · Reversal")
+float  bosBody = input.float(0.5, "เนื้อเทียนอย่างน้อย (% ของแท่ง)", minval=0.1, maxval=0.9, step=0.05, group=GM, display=display.none)
+bool   showMtfL = input.bool(true, "เส้น BOS / CHoCH ล่าสุดของแต่ละ TF", group=GM)
+int    mlw     = input.int(1, "ความหนาเส้น BOS / CHoCH", minval=1, maxval=3, group=GM, display=display.none)
+bool   showMtfT = input.bool(true, "ตารางโครงสร้าง MTF", group=GM)
+string mtfPos  = input.string("บนขวา", "ตำแหน่งตาราง MTF", options=["บนขวา", "ล่างขวา", "บนซ้าย", "ล่างซ้าย"], group=GM, display=display.none)
+
+string GT = "ความแม่น: SMT · แท่งกวาด"
+string SMT_OFF = "ปิด"
+string SMT_SC  = "ให้คะแนน (+1)"
+string SMT_REQ = "บังคับ (ต้องมี SMT)"
+string smtMode = input.string(SMT_SC, "SMT Divergence", options=[SMT_OFF, SMT_SC, SMT_REQ], group=GT, tooltip="ทองกวาด High แต่คู่เทียบไม่ทำ High ใหม่ (Sell) · ทองกวาด Low แต่คู่เทียบไม่ทำ Low ใหม่ (Buy) = Smart money ไม่ยืนยันการเบรก → TS แข็งขึ้น\nใช้กับคู่ที่วิ่งไปทางเดียวกัน (ทอง–เงิน)")
+string SP_AG  = "เงิน (XAGUSD)"
+string SP_DX  = "DXY (กลับทิศ)"
+string SP_ANY = "เงิน หรือ DXY"
+string SP_ALL = "เงิน และ DXY"
+string smtPair = input.string(SP_ANY, "SMT เทียบกับ", options=[SP_AG, SP_DX, SP_ANY, SP_ALL], group=GT, tooltip="เงิน: วิ่งทางเดียวกับทอง · DXY: วิ่งสวนทอง (ทองกวาด High แต่ DXY ไม่ทำ Low ใหม่ = SMT ▼)")
+string smtSym  = input.symbol("OANDA:XAGUSD", "คู่เทียบ: เงิน", group=GT)
+string smtSym2 = input.symbol("TVC:DXY", "คู่เทียบ: DXY", group=GT)
+bool   reqRej  = input.bool(true, "แท่งกวาดต้องปฏิเสธชัด", group=GT, tooltip="แท่งที่ปิดกลับต้องปิดห่างจากไส้ ≥ X% ของความยาวแท่ง · กวาดแล้วปิดชิดไส้ = แรงยังไม่หมด มักทะลุต่อ")
+float  rejMin  = input.float(0.35, "ปิดกลับอย่างน้อย (% ของแท่ง)", minval=0.1, maxval=0.9, step=0.05, group=GT, display=display.none)
+bool   useFvgE = input.bool(true, "Entry: FVG ของขา displacement เป็นเลเวลซ้อน", group=GT)
+bool   useObE  = input.bool(true, "Entry: Order Block (ICT) + Breaker เป็นเลเวลซ้อน", group=GT, tooltip="OB = แท่งสวนทางแท่งสุดท้ายก่อน displacement (Entry ที่ open)\nBreaker = OB ฝั่งตรงข้ามที่ต้นขาวิ่งเข้าไปกวาด liQ แล้วถูกราคาปิดทะลุ (Entry ที่ CE ของแท่ง)")
+
+string GQ = "Quarterly Theory (AMDX · Daye)"
+string QT_OFF = "ปิด"
+string QT_SC  = "ให้คะแนน (+1)"
+string QT_REQ = "บังคับ (ต้องตรง AMDX)"
+string qtMode = input.string(QT_SC, "AMDX: Manipulation + True Open", options=[QT_OFF, QT_SC, QT_REQ], group=GQ, tooltip="ตรง AMDX = Q1 ของเซสชัน (90 นาทีแรก) ถูกกวาดฝั่งตรงข้ามแล้ว (Manipulation) และ Entry อยู่ฝั่งถูกของ True Open\nBuy: กวาด Low Q1 + Entry ใต้ True Open · Sell: กวาด High Q1 + Entry เหนือ True Open\nเซสชัน (NY): Asia 18-00 · London 00-06 · NY AM 06-12 · NY PM 12-18")
+bool   qtNoA  = input.bool(true, "ไม่เปิดไม้ใหม่ช่วง Q1 ของวัน (Asia 18:00-00:00 NY = Accumulation)", group=GQ, tooltip="เวลาไทย ≈ 06:00-12:00 (ฤดูหนาว US) / 05:00-11:00 (ฤดูร้อน US)")
+bool   useQ1K = input.bool(true, "KEY: High / Low Q1 ของเซสชัน (90 นาทีแรก)", group=GQ)
+bool   showQT = input.bool(true, "เส้น True Open 90 นาที + High/Low Q1", group=GQ)
+bool   showQS  = input.bool(true, "แถบ Quarter ใต้กราฟ (บน 90 นาที · ล่าง วัน)", group=GQ, tooltip="สี: Q1 เทา (A) · Q2 แดง (M) · Q3 เขียว (D) · Q4 ฟ้า (X) · กรอบเข้ม = ช่วงปัจจุบัน\nวางใต้ Low ของช่วงที่แสดง")
+int    qsDays  = input.int(2, "แถบ Quarter: ย้อนหลัง (วัน)", minval=1, maxval=5, group=GQ, display=display.none)
+bool   showQbg = input.bool(false, "แรเงา Quarter ของวัน (Q1 เทา · Q2 แดง · Q3 เขียว · Q4 ฟ้า)", group=GQ, display=display.none)
+
+string G1 = "ยืนยันบน TF ชาร์ต"
+string confMode = input.string("CISD (เร็ว)", "ยืนยันด้วย", options=["CISD (เร็ว)", "MSS (ชัวร์)", "CISD หรือ MSS (อันไหนก่อน)", "CISD + MSS (ครบทั้งคู่)"], group=G1)
+int    sLen     = input.int(3, "Swing length (MSS)", minval=1, group=G1, display=display.none)
+int    armHtf   = input.int(2, "รอยืนยันภายใน (แท่ง TF ของ TS)", minval=1, maxval=6, group=G1, display=display.none)
+float  dispAtr  = input.float(1.0, "Displacement: body ≥ (x ATR)", minval=0.1, step=0.1, group=G1, display=display.none)
+bool   reqDisp  = input.bool(true, "บังคับขายืนยันต้องมี Displacement / FVG", group=G1)
+
+string GK = "Key Alchemist Model (KR) · Re-entry (RE)"
+bool   useKR   = input.bool(true, "KR: รอราคากลับมาที่ KEY หลังกวาด liQ / IDM", group=GK, tooltip="หลัง TS → CISD/MSS: จด KEY ไว้ · รอ pullback ทำ IDM (swing ภายใน) · ราคากวาด IDM → ตั้ง Limit ที่ KEY [CE 0.5] · TP = SSL/BSL ใต้/เหนือ Accumulation")
+string K_QM    = "QM ถ้ามี / CE 0.5"
+string krEnt   = input.string(K_QM, "KR เข้าที่", options=[K_QM, "CE 0.5", "KEY", "จุดสุด (Hidden liQ)"], group=GK, display=display.none, tooltip="QM ถ้ามี = QM key (MSNR) ระหว่างราคากับจุดสุดที่ใกล้ KEY ที่สุด · ไม่มี QM → CE 0.5\nจุดสุด = Hidden liQ model: รอราคากวาด IDM + Hidden liQ แล้วเข้าที่ swing เดิมของ TS")
+int    krLife  = input.int(24, "KR รอได้นาน (แท่ง TF ของ TS)", minval=2, maxval=120, group=GK, display=display.none)
+int    accLen  = input.int(20, "Accumulation: ช่วงแท่ง", minval=5, maxval=100, group=GK, display=display.none)
+float  accA    = input.float(4.0, "Accumulation: กรอบแคบกว่า (x ATR)", minval=1.0, step=0.5, group=GK, display=display.none)
+bool   useRe   = input.bool(true, "RE: Re-entry ที่ key level ใหม่หลัง BOS", group=GK)
+int    maxRe   = input.int(1, "RE สูงสุดต่อ Model", minval=1, maxval=3, group=GK, display=display.none)
+bool   useCT   = input.bool(true, "CT: Continuation ตาม Bias (BOS → Limit ที่ต้นขา BOS ทับเลเวล MSNR)", group=GK)
+
+string G2 = "Entry · OTE × Key Level × MSNR"
+string entMode = input.string("Auto: เลเวลซ้อนกันใน OTE", "เข้าที่", options=["Auto: เลเวลซ้อนกันใน OTE", "OTE 0.705", "CE 0.5 ไส้ HTF", "CISD level", "50% ของขา"], group=G2)
+float  oteLo   = input.float(0.5, "OTE เริ่ม (Fib ของขา)", minval=0.3, maxval=0.9, step=0.01, group=G2, display=display.none)
+float  oteHi   = input.float(0.79, "OTE สุด (Fib ของขา)", minval=0.4, maxval=0.95, step=0.01, group=G2, display=display.none, tooltip="Fib วัดจากปลายขา (0) ถึงจุด TS (1) · Entry ต้องอยู่ระหว่างค่านี้")
+float  confA   = input.float(0.35, "ระยะที่นับว่าเลเวลซ้อนกัน (x ATR)", minval=0.05, step=0.05, group=G2, display=display.none)
+int    pvL     = input.int(3, "MSNR Pivot ซ้าย (ราคาปิด)", minval=1, group=G2, display=display.none)
+int    pvR     = input.int(2, "MSNR Pivot ขวา", minval=1, group=G2, display=display.none)
+float  gapA    = input.float(0.05, "OCL gap ขั้นต่ำ (x ATR)", minval=0.0, step=0.01, group=G2, display=display.none)
+bool   useEOB  = input.bool(true, "MSNR: Engulfing × Strong OB", group=G2)
+bool   useTL   = input.bool(true, "MSNR: Trendline (เส้นแนวโน้มจาก swing ราคาปิด)", group=G2)
+
+string GR = "SL / TP / บริหารไม้"
+float  slA     = input.float(0.3, "SL เลยไส้ TS (x ATR)", minval=0.0, step=0.05, group=GR, display=display.none)
+float  slMinA  = input.float(1.0, "SL ขั้นต่ำ (x ATR)", minval=0.0, step=0.1, group=GR, display=display.none, tooltip="ถ้า Entry ใกล้ SL เกินไป → ขยาย SL ออกให้ได้ระยะนี้ (กันโดนไส้กิน)")
+float  minRR   = input.float(2.0, "TP2 ต้องได้อย่างน้อย (R)", minval=0.5, step=0.1, group=GR, display=display.none)
+float  maxRR   = input.float(4.0, "TP2 ไม่เกิน (R)", minval=1.0, step=0.5, group=GR, display=display.none, tooltip="ERL ไกลเกินนี้ → ใช้ระยะนี้แทน (ไม่ตั้งเป้า 15R-20R ที่ราคาไปไม่ถึง)")
+float  partPct = input.float(50, "ปิดที่ TP1 (%)", minval=0, maxval=100, step=5, group=GR, display=display.none)
+bool   beOn    = input.bool(false, "ถึง TP1 → เลื่อน SL กันทุน (BE)", group=GR, tooltip="ปิด = ถือถึง SL หรือ TP2 (ยังแบ่งปิดที่ TP1 ตาม % ที่ตั้ง)")
+int    fillHtf = input.int(3, "Limit ต้องโดนภายใน (แท่ง HTF) · 0 = ไม่จำกัด", minval=0, group=GR, display=display.none)
+int    maxAct  = input.int(3, "ไม้เปิดพร้อมกันสูงสุด", minval=1, maxval=10, group=GR, display=display.none)
+
+string G3 = "คุณภาพ Setup (Score 0-8)"
+int    minScore = input.int(5, "ตั้ง Limit เฉพาะ Score ≥", minval=0, maxval=8, group=G3, display=display.none, tooltip="1 แต้มต่อข้อ: KEY แข็ง (H4 / PDH-PDL / PWH-PWL / หลาย TF ซ้อน) · TS ในโซน IRL (FVG HTF) · Premium/Discount · CISD+MSS ครบ · Displacement/FVG · Entry ซ้อน ≥ 2 เลเวล · Killzone · ตรง Bias\n≥7 = A+ · 6 = A · 5 = B · ≤4 = C")
+bool   reqPD    = input.bool(false, "บังคับ Sell ใน Premium / Buy ใน Discount", group=G3)
+bool   reqKz    = input.bool(false, "บังคับยืนยันใน Killzone", group=G3)
+string kzLon    = input.session("0200-0500", "London killzone (เวลา New York)", group=G3, display=display.none)
+string kzNy     = input.session("0700-1000", "New York AM killzone (เวลา New York)", group=G3, display=display.none)
+bool   useLc    = input.bool(true, "นับ London Close (เวลา New York) เป็น Killzone", group=G3)
+string kzLc     = input.session("1100-1200", "London Close (เวลา New York)", group=G3, display=display.none)
+bool   useMac   = input.bool(true, "นับ Macro 09:50-10:10 · 10:50-11:10 (NY) เป็น Killzone", group=G3)
+bool   useSB    = input.bool(true, "นับ Silver Bullet (03-04 · 10-11 · 14-15 NY) เป็น Killzone", group=G3)
+
+string GS = "Smooth: คุมไม้ทั้งวัน"
+float  dayMaxR  = input.float(2.0, "ขาดทุนรายวันสูงสุด (R) · 0 = ปิด", minval=0, step=0.5, group=GS, tooltip="ขาดทุนถึงนี้ → หยุดหาไม้จนจบวัน (วันตามเวลา New York)")
+int    maxStrk  = input.int(2, "แพ้ติดกันสูงสุด · 0 = ปิด", minval=0, maxval=10, group=GS, display=display.none)
+int    dayMaxN  = input.int(4, "ไม้สูงสุดต่อวัน · 0 = ไม่จำกัด", minval=0, maxval=20, group=GS, display=display.none)
+int    coolB    = input.int(6, "พักหลังโดน SL (แท่ง)", minval=0, maxval=100, group=GS, display=display.none)
+int    biasHold = input.int(6, "Bias ต้องนิ่งอย่างน้อย (แท่ง)", minval=0, maxval=100, group=GS, display=display.none, tooltip="กัน Bias สลับไปมาแล้วเข้าไม้ทั้ง 2 ทาง")
+float  dupA     = input.float(0.5, "ไม่ตั้ง Limit ซ้ำถ้าห่างจากไม้เดิมไม่เกิน (x ATR)", minval=0, step=0.1, group=GS, display=display.none)
+bool   noOpp    = input.bool(true, "ไม่เปิดไม้สวนทางกับไม้ที่ค้างอยู่", group=GS)
+bool   cxlFlip  = input.bool(true, "Bias เปลี่ยน → ยกเลิก Limit ที่สวน Bias", group=GS)
+
+string G4 = "แสดงผล"
+int    nKeep   = input.int(30, "แสดง Setup ย้อนหลัง", minval=1, maxval=60, group=G4, display=display.none)
+bool   showKey = input.bool(true, "เส้น KEY ของ TF ใหญ่ใกล้ราคา (BSL / SSL)", group=G4)
+int    nKey    = input.int(2, "จำนวนเส้น KEY (ฝั่งละ)", minval=1, maxval=6, group=G4, display=display.none)
+bool   showTL  = input.bool(true, "แสดง Trendline", group=G4)
+bool   showSkip = input.bool(false, "แสดง Setup ที่ไม่ผ่าน filter (✕ + เหตุผลใน tooltip)", group=G4)
+bool   useShd   = input.bool(true, "ไม้เงา: จำลองไม้ที่ถูกข้าม (นับผลใน Dashboard)", group=G4, tooltip="Setup ที่ถูก filter ตัด → จำลองว่าถ้าตั้ง Limit จริงจะได้กี่ R · ไม่นับรวมสถิติจริง")
+bool   showShd  = input.bool(true, "ไม้เงา: วาดกล่องจางบนกราฟ", group=G4, display=display.none)
+bool   showNext = input.bool(true, "ไม้ต่อไป (แผนรอกวาด BSL / SSL)", group=G4)
+bool   showStr = input.bool(true, "เส้น KEY / CE / CISD / MSS ของแต่ละ Setup", group=G4)
+bool   showMs  = input.bool(true, "เลเวล MSNR ใกล้ราคา", group=G4)
+bool   showDO  = input.bool(true, "เส้น NY Midnight Open", group=G4)
+int    nMs     = input.int(2, "จำนวนเลเวล MSNR (ฝั่งละ)", minval=1, maxval=6, group=G4, display=display.none)
+bool   showArm = input.bool(true, "เส้นรอ CISD / MSS (realtime)", group=G4)
+int    lw      = input.int(1, "ความหนาเส้น", minval=1, maxval=3, group=G4, display=display.none)
+int    offs    = input.int(8, "ยื่นไปทางขวา (แท่ง)", minval=2, maxval=60, group=G4, display=display.none)
+string txtSz   = input.string(size.tiny, "ขนาดตัวอักษร", options=[size.tiny, size.small, size.normal], group=G4, display=display.none)
+bool   showDash = input.bool(true, "Dashboard", group=G4)
+bool   showPlan = input.bool(true, "ตารางแผนตั้งไม้ (Entry · SL · TP)", group=G4)
+string planPos  = input.string("ล่างซ้าย", "ตำแหน่งตารางแผนตั้งไม้", options=["ล่างซ้าย", "บนซ้าย", "ล่างขวา", "บนขวา"], group=G4, display=display.none)
+string dashPos  = input.string("ล่างขวา", "ตำแหน่ง Dashboard", options=["ล่างขวา", "บนขวา", "ล่างซ้าย", "บนซ้าย"], group=G4, display=display.none)
+
+string G5 = "สี"
+color colBuy  = input.color(#26a69a, "Buy / TP / แนวรับ", group=G5)
+color colSell = input.color(#ef5350, "Sell / SL / แนวต้าน", group=G5)
+color colKey  = input.color(#f5b041, "KEY / CE 0.5 / TS", group=G5)
+color colCisd = input.color(#7e57c2, "CISD / MSS", group=G5)
+color colTxt  = input.color(#9598a1, "ตัวอักษรรอง", group=G5)
+

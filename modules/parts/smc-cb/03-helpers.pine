@@ -1,0 +1,254 @@
+// ═══ MODULE PART: smc-cb · 03 · HELPERS ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 209–458) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ HELPERS ═════════════════════════
+f_size(string s) =>
+    s == "tiny" ? size.tiny : s == "small" ? size.small : size.normal
+
+f_pos(string s) =>
+    s == "Top Right" ? position.top_right : s == "Bottom Right" ? position.bottom_right : s == "Top Left" ? position.top_left : position.bottom_left
+
+f_lower(string tf) =>
+    switch tf
+        "D"   => "240"
+        "240" => "60"
+        "60"  => "30"
+        "30"  => "15"
+        "15"  => "5"
+        => "3"
+
+f_tfName(string tf) =>
+    switch tf
+        "D"   => "D1"
+        "240" => "H4"
+        "60"  => "H1"
+        "30"  => "M30"
+        "15"  => "M15"
+        "5"   => "M5"
+        "3"   => "M3"
+        "1"   => "M1"
+        => tf
+
+f_sec(string tf) =>
+    switch tf
+        "D"   => 86400
+        "240" => 14400
+        "60"  => 3600
+        "30"  => 1800
+        "15"  => 900
+        "5"   => 300
+        "3"   => 180
+        => 60
+
+f_vis(string tf) =>
+    showAll or f_tfName(tf) == showTf
+
+f_inSess(string s) =>
+    not na(time(timeframe.period, s, sessTz))
+
+// โครงสร้างของ TF หนึ่ง (เรียกผ่าน request.security · ส่งค่าแท่งที่ปิดแล้ว = ไม่ repaint)
+f_struct(int lft, int rgt, int il, bool fb, float dk, int gap, float mb) =>
+    var int   trend   = 0
+    var float sH      = na
+    var float sL      = na
+    var int   sHt     = na
+    var int   sLt     = na
+    var int   sHb     = na
+    var int   sLb     = na
+    var float hiL     = na
+    var int   hiLt    = na
+    var float loH     = na
+    var int   loHt    = na
+    var float iPH     = na
+    var int   iPHt    = na
+    var float iPL     = na
+    var int   iPLt    = na
+    var int   bDir    = 0
+    var int   bT      = na
+    var float bLvl    = na
+    var int   bLvlT   = na
+    var float bOrg    = na
+    var int   bOrgT   = na
+    var bool  bCh     = false
+    var bool  bDisp   = false
+    var int   bodyDnT = na
+    var int   wickDnT = na
+    var int   bodyUpT = na
+    var int   wickUpT = na
+    var float idDn    = na
+    var int   idDnT   = na
+    var float idUp    = na
+    var int   idUpT   = na
+    ph  = ta.pivothigh(high, lft, rgt)
+    pl  = ta.pivotlow(low, lft, rgt)
+    iph = ta.pivothigh(high, il, il)
+    ipl = ta.pivotlow(low, il, il)
+    hh  = ta.highest(high, rgt)
+    hhB = ta.highestbars(high, rgt)
+    ll  = ta.lowest(low, rgt)
+    llB = ta.lowestbars(low, rgt)
+    atr = ta.atr(14)
+    if not na(iph)
+        iPH  := iph
+        iPHt := time[il]
+    if not na(ipl)
+        iPL  := ipl
+        iPLt := time[il]
+    if not na(ph)
+        sH   := ph
+        sHt  := time[rgt]
+        sHb  := bar_index - rgt
+        loH  := ll
+        loHt := time[-llB]
+    if not na(pl)
+        sL   := pl
+        sLt  := time[rgt]
+        sLb  := bar_index - rgt
+        hiL  := hh
+        hiLt := time[-hhB]
+    if not na(sL) and high > hiL
+        hiL  := high
+        hiLt := time
+    if not na(sH) and low < loH
+        loH  := low
+        loHt := time
+    dep = mb * atr
+    bool rawDn = not na(sL) and (fb ? math.max(open, close) < sL - dep : close < sL - dep)
+    bool rawUp = not na(sH) and (fb ? math.min(open, close) > sH + dep : close > sH + dep)
+    // แท่งทะลุต้องห่างจากแท่ง swing อย่างน้อย gap แท่ง · ติดกันเกิน = swing นั้นใช้ไม่ได้
+    bool gapDn = na(sLb) or bar_index - sLb - 1 >= gap
+    bool gapUp = na(sHb) or bar_index - sHb - 1 >= gap
+    bool brkDn = rawDn and gapDn
+    bool brkUp = rawUp and gapUp
+    if rawDn and not gapDn
+        sL  := na
+        hiL := na
+    if rawUp and not gapUp
+        sH  := na
+        loH := na
+    if brkDn
+        bCh     := trend == 1
+        trend   := -1
+        bDir    := -1
+        bT      := time
+        bLvl    := sL
+        bLvlT   := sLt
+        bOrg    := hiL
+        bOrgT   := hiLt
+        bDisp   := math.abs(close - open) >= dk * atr
+        idDn    := iPH
+        idDnT   := iPHt
+        bodyDnT := time
+        sL      := na
+        sLt     := na
+        hiL     := na
+        hiLt    := na
+    else if brkUp
+        bCh     := trend == -1
+        trend   := 1
+        bDir    := 1
+        bT      := time
+        bLvl    := sH
+        bLvlT   := sHt
+        bOrg    := loH
+        bOrgT   := loHt
+        bDisp   := math.abs(close - open) >= dk * atr
+        idUp    := iPL
+        idUpT   := iPLt
+        bodyUpT := time
+        sH      := na
+        sHt     := na
+        loH     := na
+        loHt    := na
+    else
+        if not na(sL) and low < sL
+            wickDnT := time
+        if not na(sH) and high > sH
+            wickUpT := time
+    bool cDn = not na(bodyDnT) and (na(wickDnT) or bodyDnT >= wickDnT)
+    bool cUp = not na(bodyUpT) and (na(wickUpT) or bodyUpT >= wickUpT)
+    [trend[1], bDir[1], bT[1], bLvl[1], bLvlT[1], bOrg[1], bOrgT[1], bCh[1], bDisp[1], cDn[1], cUp[1], idDn[1], idDnT[1], idUp[1], idUpT[1], bodyDnT[1], bodyUpT[1]]
+
+// Bias จากแท่ง D1 เมื่อวาน: 1 = ขึ้น · -1 = ลง · 0 = กลาง
+f_candle() =>
+    rng = high - low
+    pos = rng > 0 ? (close - low) / rng : 0.5
+    bool bear = close < low[1] or (high > high[1] and close < high[1] and close < open)
+    bool bull = close > high[1] or (low < low[1] and close > low[1] and close > open)
+    int c = bull and not bear ? 1 : bear and not bull ? -1 : pos >= 0.67 and close > open ? 1 : pos <= 0.33 and close < open ? -1 : 0
+    c[1]
+
+f_isNew(int t) =>
+    not na(t) and (na(t[1]) or t != t[1])
+
+// โซน OB / Supply / Demand + A / V ของ TF หนึ่ง (เรียกผ่าน request.security)
+f_zdet(float ia, float ba, int mbs, float mz) =>
+    atr = ta.atr(14)
+    bodyC = math.abs(close - open)
+    float st = na
+    float sb = na
+    int   sT = na
+    int   sk = 0
+    float dt = na
+    float db = na
+    int   dT = na
+    int   dk = 0
+    if close < open and bodyC >= ia * atr
+        if close[1] > open[1] and close < low[1]
+            st := high[1]
+            sb := low[1]
+            sT := time[1]
+            sk := 1
+        else
+            int   n  = 0
+            float hb = na
+            float lb = na
+            for k = 1 to mbs
+                if math.abs(close[k] - open[k]) <= ba * atr
+                    n  := k
+                    hb := na(hb) ? high[k] : math.max(hb, high[k])
+                    lb := na(lb) ? low[k] : math.min(lb, low[k])
+                else
+                    break
+            if n > 0 and close < lb
+                st := hb
+                sb := lb
+                sT := time[n]
+                sk := 2
+    if close > open and bodyC >= ia * atr
+        if close[1] < open[1] and close > high[1]
+            dt := high[1]
+            db := low[1]
+            dT := time[1]
+            dk := 1
+        else
+            int   n  = 0
+            float hb = na
+            float lb = na
+            for k = 1 to mbs
+                if math.abs(close[k] - open[k]) <= ba * atr
+                    n  := k
+                    hb := na(hb) ? high[k] : math.max(hb, high[k])
+                    lb := na(lb) ? low[k] : math.min(lb, low[k])
+                else
+                    break
+            if n > 0 and close > hb
+                dt := hb
+                db := lb
+                dT := time[n]
+                dk := 2
+    if not na(st) and mz > 0 and st - sb > mz * atr
+        st := na
+        sT := na
+    if not na(dt) and mz > 0 and dt - db > mz * atr
+        dt := na
+        dT := na
+    bool  isA = close[1] > close[2] and close[1] >= close
+    bool  isV = close[1] < close[2] and close[1] <= close
+    float aP  = isA ? close[1] : na
+    int   aT  = isA ? time[1] : na
+    float vP  = isV ? close[1] : na
+    int   vT  = isV ? time[1] : na
+    [st[1], sb[1], sT[1], sk[1], dt[1], db[1], dT[1], dk[1], aP[1], aT[1], vP[1], vT[1]]
+

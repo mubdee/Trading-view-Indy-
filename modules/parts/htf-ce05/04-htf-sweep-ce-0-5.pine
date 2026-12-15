@@ -1,0 +1,23 @@
+// ═══ MODULE PART: htf-ce05 · 04 · HTF : แท่ง Sweep + CE 0.5 (กลางไส้) + แท่งถัดไป ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 172–190) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ HTF : แท่ง Sweep + CE 0.5 (กลางไส้) + แท่งถัดไป ═══════════════════════
+f_sweep(int n) =>
+    float pLo = ta.lowest(low, n)[1]
+    float pHi = ta.highest(high, n)[1]
+    bool  bSw = low < pLo and close > pLo
+    bool  sSw = high > pHi and close < pHi
+    float bCE = (math.min(open[1], close[1]) + low[1]) / 2
+    float sCE = (math.max(open[1], close[1]) + high[1]) / 2
+    // [1] = แท่ง Sweep · [0] = แท่งถัดไป (liQ) · เป้า = high/low ของกรอบฝั่งตรงข้าม
+    [bSw[1], bCE, low[1], low, sSw[1], sCE, high[1], high, time[1], time, pHi[1], pLo[1]]
+
+// ใช้เฉพาะแท่งที่ปิดแล้ว (ไม่ repaint)
+f_sweepC(int n) =>
+    [a, b, c, d, e, f, g, h, i, j, k, l] = f_sweep(n)
+    [a[1], b[1], c[1], d[1], e[1], f[1], g[1], h[1], i[1], j[1], k[1], l[1]]
+
+[hB, hBCE, hBExt, hBLiq, hS, hSCE, hSExt, hSLiq, hSwT, hNxT, hBTgt, hSTgt] = request.security(syminfo.tickerid, htf, f_sweepC(swLook), lookahead = barmerge.lookahead_on)
+bool newH = ta.change(hNxT) != 0
+

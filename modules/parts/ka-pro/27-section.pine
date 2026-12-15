@@ -1,0 +1,23 @@
+// ═══ MODULE PART: ka-pro · 27 · ตารางแผนตั้งไม้ ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 2102–2120) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–26 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ ตารางแผนตั้งไม้ ═════
+string pPos = planPos == "บนซ้าย" ? position.top_left : planPos == "ล่างขวา" ? position.bottom_right : planPos == "บนขวา" ? position.top_right : position.bottom_left
+var table ptab = table.new(pPos, 1, 8, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
+if showPlan and barstate.islast
+    table.clear(ptab, 0, 0, 0, 7)
+    bool any = false
+    for s0 in plS
+        if str.startswith(s0, "✅")
+            any := true
+    string gw0 = f_gate(bias != 0 ? bias : 1, na)
+    string hd  = pastEnd ? "แผนตั้งไม้ · จบช่วงวิเคราะห์แล้ว (" + str.format_time(rngT1, "dd/MM HH:mm") + ") · ไม่หาไม้ใหม่ · ผลอยู่ใน Dashboard" : any ? "แผนตั้งไม้ · มีไม้ให้ตั้งตอนนี้ ✅" : bias == 0 and useBias ? "แผนตั้งไม้ · ยังไม่ตั้ง: Bias " + b4T + "/" + b1T + " ไม่ตรงกัน → รอ" : gw0 != "" ? "แผนตั้งไม้ · ยังไม่ตั้ง: " + gw0 : "แผนตั้งไม้ · ยังไม่มีไม้ให้ตั้ง → รอเงื่อนไขด้านล่าง"
+    table.cell(ptab, 0, 0, hd, text_color=any ? colKey : chart.fg_color, text_size=size.small, text_halign=text.align_left)
+    int nRow = math.min(plS.size(), 7)
+    if nRow > 0
+        for i = 0 to nRow - 1
+            table.cell(ptab, 0, i + 1, plS.get(i), text_color=plC.get(i), text_size=size.tiny, text_halign=text.align_left)
+    else
+        table.cell(ptab, 0, 1, pastEnd ? "ไม่มีไม้ค้าง · เปลี่ยน 'ถึง' เป็นแท่งล่าสุดเพื่อดูแผนปัจจุบัน" : "ไม่มีแผน · รอราคาเข้าใกล้ KEY ของ TF ใหญ่", text_color=colTxt, text_size=size.tiny, text_halign=text.align_left)
+

@@ -1,0 +1,8 @@
+// ═══ MODULE PART: smc-cb · 13 · HISTORY MARKERS ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1475–1478) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–12 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ HISTORY MARKERS ═════════════════════════
+plotshape(showHist and fillS, "Sell entry", shape.triangledown, location.abovebar, bearCol, size = size.tiny)
+plotshape(showHist and fillB, "Buy entry", shape.triangleup, location.belowbar, bullCol, size = size.tiny)
+

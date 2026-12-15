@@ -1,6 +1,7 @@
 // ═══ MODULE: ka-cisd-key-trend ═══
 // จาก KA PRO: SMT คู่เทียบ · CISD · Trendline MSNR · KEY/.LVL Liquidity ของ TF ใหญ่
 // ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 433–476, 506–524, 633–841)
+// ไฟล์ต้นทางย้ายไปอยู่ที่ modules/parts/ka-pro/ แล้ว (หัวแต่ละไฟล์บอกบรรทัดต้นทาง · ส่วน inputs/helpers ที่ต้องมีก่อนอยู่ในนั้นครบ)
 // ต้องมีก่อน: Inputs/Common ในไฟล์ต้นทางบรรทัด 82–306
 // ส่งออก: ดูในไฟล์
 // ภาระ: request.security ≈ 2 จุด

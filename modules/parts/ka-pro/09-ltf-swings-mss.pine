@@ -1,0 +1,33 @@
+// ═══ MODULE PART: ka-pro · 09 · LTF swings (MSS) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 477–505) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–08 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── LTF swings (MSS) ─────────
+float spH = ta.pivothigh(high, sLen, sLen)
+float spL = ta.pivotlow(low, sLen, sLen)
+var array<float> swHP = array.new<float>()
+var array<int>   swHB = array.new<int>()
+var array<float> swLP = array.new<float>()
+var array<int>   swLB = array.new<int>()
+if not na(spH)
+    swHP.push(spH)
+    swHB.push(bar_index - sLen)
+    if swHP.size() > 30
+        swHP.shift()
+        swHB.shift()
+if not na(spL)
+    swLP.push(spL)
+    swLB.push(bar_index - sLen)
+    if swLP.size() > 30
+        swLP.shift()
+        swLB.shift()
+
+f_swBefore(array<float> P, array<int> B, int b) =>
+    float r = na
+    if P.size() > 0
+        for i = P.size() - 1 to 0
+            if B.get(i) < b
+                r := P.get(i)
+                break
+    r
+

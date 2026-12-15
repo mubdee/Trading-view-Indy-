@@ -1,0 +1,8 @@
+// ═══ MODULE PART: ka-pro · 28 · แรเงาช่วงวิเคราะห์ ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 2121–2124) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–27 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ แรเงาช่วงวิเคราะห์ ═════
+bgcolor(showRng and rngMode != R_N and rngMode != R_D and canRun ? color.new(colKey, 95) : na, title="ช่วงวิเคราะห์")
+bgcolor(showQbg ? (dQ == 0 ? color.new(color.gray, 94) : dQ == 1 ? color.new(colSell, 95) : dQ == 2 ? color.new(colBuy, 95) : color.new(color.blue, 95)) : na, title="Quarter ของวัน")
+

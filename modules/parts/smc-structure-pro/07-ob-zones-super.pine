@@ -1,0 +1,188 @@
+// ═══ MODULE PART: smc-structure-pro · 07 · OB ZONES (จาก Super) ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 593–776) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ OB ZONES (จาก Super) ═══════════════════════════
+bool   obAOk  = obOn and obUseA and timeframe.in_seconds(obTfA) > timeframe.in_seconds(timeframe.period)
+bool   obBOk  = obOn and obUseB and timeframe.in_seconds(obTfB) > timeframe.in_seconds(timeframe.period) and obTfB != obTfA
+bool   obANew = timeframe.change(obTfA)
+bool   obBNew = timeframe.change(obTfB)
+int    obExtMs = int(timeframe.in_seconds(timeframe.period) * 1000 * obExt)
+string obCTxt  = f_tfTxt(timeframe.period)
+string obATxt  = f_tfTxt(obTfA)
+string obBTxt  = f_tfTxt(obTfB)
+
+type ObZone
+    box    bx
+    bool   isSup
+    int    src        // 0 = TF ชาร์ต · 1 = TF ใหญ่ 1 · 2 = TF ใหญ่ 2
+    bool   mitigated
+    float  top
+    float  bot
+    int    createdBar
+    int    touchBar
+    string tfTxt
+    label  lb
+
+var array<ObZone> obZones = array.new<ObZone>()
+
+ob_hidden(ObZone z) =>
+    (obFilter == "Fresh Only" and z.mitigated) or (obHideMitH and z.src > 0 and z.mitigated)
+
+ob_color(ObZone z) =>
+    z.isSup ? (z.src > 0 ? (z.mitigated ? obHSupM : obHSupF) : (z.mitigated ? obCSupM : obCSupF)) : (z.src > 0 ? (z.mitigated ? obHDemM : obHDemF) : (z.mitigated ? obCDemM : obCDemF))
+
+ob_text(ObZone z) =>
+    string t = obShowLbl ? z.tfTxt + (z.isSup ? " Supply OB" : " Demand OB") : ""
+    if obShowSt
+        t := t + (z.mitigated ? " · Mitigated" : " · Fresh")
+    t
+
+method obKill(ObZone z) =>
+    z.bx.delete()
+    if not na(z.lb)
+        z.lb.delete()
+
+ob_trim(bool isSup, int src, int maxN) =>
+    int n = 0
+    for z in obZones
+        if z.isSup == isSup and z.src == src
+            n += 1
+    if n > maxN
+        for i = 0 to obZones.size() - 1
+            ObZone z = obZones.get(i)
+            if z.isSup == isSup and z.src == src
+                z.obKill()
+                obZones.remove(i)
+                break
+
+ob_create(bool isSup, int src, float top, float bot, int t1, string tfTxt) =>
+    if obZones.size() > 0
+        for i = obZones.size() - 1 to 0
+            ObZone o = obZones.get(i)
+            if o.isSup == isSup and o.src == src and bot <= o.top and top >= o.bot
+                o.obKill()
+                obZones.remove(i)
+    ObZone z = ObZone.new(na, isSup, src, false, top, bot, bar_index, na, tfTxt, na)
+    z.bx := box.new(left=t1, top=top, right=time + obExtMs, bottom=bot, xloc=xloc.bar_time, border_color=color(na), border_width=0, bgcolor=ob_color(z))
+    z.lb := label.new(bar_index + 2, isSup ? bot : top, "", style=label.style_label_lower_left, color=cNone, textcolor=isSup ? colR : colS, size=txtSz)
+    obZones.push(z)
+    ob_trim(isSup, src, src == 0 ? obMaxC : obMaxH)
+
+method obMitigate(ObZone z) =>
+    z.touchBar := bar_index
+    if ob_hidden(z)
+        z.bx.set_bgcolor(color(na))
+    else
+        z.bx.set_bgcolor(ob_color(z))
+    z.touchBar
+
+f_obLoad(string sT, string sB, string sS, string st, string sM, int src, string tfTxt) =>
+    array<ObZone> old = array.new<ObZone>()
+    int n0 = obZones.size()
+    if n0 > 0
+        for i = n0 - 1 to 0
+            ObZone z = obZones.get(i)
+            if z.src == src
+                old.push(z)
+                obZones.remove(i)
+    if not na(sT) and str.length(sT) > 0
+        array<string> aT = str.split(sT, ",")
+        array<string> aB = str.split(sB, ",")
+        array<string> aS = str.split(sS, ",")
+        array<string> at = str.split(st, ",")
+        array<string> aM = str.split(sM, ",")
+        int n = math.min(aT.size(), aB.size(), aS.size(), at.size(), aM.size())
+        if n > 0
+            for i = 0 to n - 1
+                float top = str.tonumber(aT.get(i))
+                float bot = str.tonumber(aB.get(i))
+                bool  sup = aS.get(i) == "1"
+                float t1f = str.tonumber(at.get(i))
+                bool  mit = aM.get(i) == "1"
+                if not na(top) and not na(bot) and not na(t1f)
+                    ObZone z = na
+                    int ko = old.size()
+                    if ko > 0
+                        for j = 0 to ko - 1
+                            ObZone o = old.get(j)
+                            if o.isSup == sup and math.abs(o.top - top) <= syminfo.mintick and math.abs(o.bot - bot) <= syminfo.mintick
+                                z := o
+                                old.remove(j)
+                                break
+                    if na(z)
+                        z := ObZone.new(na, sup, src, mit, top, bot, bar_index, na, tfTxt, na)
+                        z.bx := box.new(left=int(t1f), top=top, right=time + obExtMs, bottom=bot, xloc=xloc.bar_time, border_color=color(na), border_width=0, bgcolor=ob_color(z))
+                        z.lb := label.new(bar_index + 2, sup ? bot : top, "", style=label.style_label_lower_left, color=cNone, textcolor=sup ? colR : colS, size=txtSz)
+                    else if mit and not z.mitigated
+                        z.mitigated := true
+                    z.bx.set_bgcolor(ob_hidden(z) ? color(na) : ob_color(z))
+                    obZones.push(z)
+    for o in old
+        o.obKill()
+
+// สร้างโซน: TF ชาร์ต · TF ใหญ่ = โหลดใหม่ทุกครั้งที่แท่ง TF นั้นเปลี่ยน
+var int obLdA = -1
+var int obLdB = -1
+if obOn
+    if obUseC and barstate.isconfirmed
+        if obcS
+            ob_create(true, 0, obcSTop, obcSBot, obcT1, obCTxt)
+        if obcD
+            ob_create(false, 0, obcDTop, obcDBot, obcT1, obCTxt)
+    if obAOk and (obANew or obLdA < 0) and obLdA != bar_index
+        f_obLoad(o1T, o1B, o1S, o1t, o1M, 1, obATxt)
+        obLdA := bar_index
+    if obBOk and (obBNew or obLdB < 0) and obLdB != bar_index
+        f_obLoad(o2T, o2B, o2S, o2t, o2M, 2, obBTxt)
+        obLdB := bar_index
+
+// อัปเดต / Mitigated / ลบ
+if obZones.size() > 0
+    for i = obZones.size() - 1 to 0
+        ObZone z = obZones.get(i)
+        bool rm = false
+        if bar_index > z.createdBar
+            if z.isSup
+                rm := z.src == 0 and (obRemove == "Wick fully through" ? high > z.top : close > z.top)
+                if not rm and not z.mitigated and high >= z.bot
+                    z.mitigated := true
+                    z.obMitigate()
+            else
+                rm := z.src == 0 and (obRemove == "Wick fully through" ? low < z.bot : close < z.bot)
+                if not rm and not z.mitigated and low <= z.top
+                    z.mitigated := true
+                    z.obMitigate()
+        if rm
+            z.obKill()
+            obZones.remove(i)
+        else
+            z.bx.set_right(time + obExtMs)
+
+// แสดงเฉพาะโซนใกล้ราคา N โซนต่อฝั่ง
+ob_tfShow(ObZone z) =>
+    obShowTf == "ทุก TF" or (obShowTf == "เฉพาะ TF ชาร์ต" and z.src == 0) or (obShowTf == "เฉพาะ TF ใหญ่" and z.src > 0)
+
+if barstate.islast and obZones.size() > 0
+    array<float> dS = array.new<float>()
+    array<float> dD = array.new<float>()
+    for z in obZones
+        if ob_tfShow(z) and not ob_hidden(z)
+            float d = close > z.top ? close - z.top : close < z.bot ? z.bot - close : 0.0
+            if z.isSup
+                dS.push(d)
+            else
+                dD.push(d)
+    dS.sort()
+    dD.sort()
+    for z in obZones
+        bool  hidM = ob_hidden(z)
+        float d    = close > z.top ? close - z.top : close < z.bot ? z.bot - close : 0.0
+        array<float> arr = z.isSup ? dS : dD
+        bool  near = obNearN == 0 or (arr.size() > 0 and d <= arr.get(math.min(obNearN, arr.size()) - 1))
+        bool  vis  = ob_tfShow(z) and not hidM and near
+        z.bx.set_bgcolor(vis ? ob_color(z) : color(na))
+        if not na(z.lb)
+            z.lb.set_xy(bar_index + 2, z.isSup ? z.bot : z.top)
+            z.lb.set_text(vis ? ob_text(z) : "")
+

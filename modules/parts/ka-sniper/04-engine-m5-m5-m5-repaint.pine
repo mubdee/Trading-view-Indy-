@@ -1,0 +1,8 @@
+// ═══ MODULE PART: ka-sniper · 04 · ดึงผลจาก Engine (M5) · กราฟ ≤ M5 ใช้แท่ง M5 ที่ปิดแล้ว (ไม่ repaint) ═══
+// ที่มา: tradingview/ka-sniper/main/ka-sniper-main.pine (บรรทัด 429–432) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ ดึงผลจาก Engine (M5) · กราฟ ≤ M5 ใช้แท่ง M5 ที่ปิดแล้ว (ไม่ repaint) ═════
+int eOff = timeframe.in_seconds() <= 300 ? 1 : 0
+[bias, t4, t1, t15, t5, tm1, st, aD, aK, aKT, aC, aExtT, aG, oid, oD, oE, oSL, oTP, oRR, oT0, oT1, oStat, oSc, oG, nW, nL, sumR, nxH, nxHT, nxHG, nxL, nxLT, nxLG, msg] = request.security(syminfo.tickerid, "5", f_eng(eOff), lookahead=barmerge.lookahead_on, calc_bars_count=lookD * 288 + 300)
+

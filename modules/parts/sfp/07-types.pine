@@ -1,0 +1,118 @@
+// ═══ MODULE PART: sfp · 07 · TYPES ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 371–484) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ TYPES ═════════════════════════
+type Level
+    float  price
+    int    bar
+    string tag
+
+type Trade
+    bool  bull
+    int   bar
+    float entry
+    float sl
+    float tp
+    bool  filled
+    float rrv
+    float ext
+    bool  dead  = false
+    bool  armed = true
+    float legHi
+    bool  poiHit = false
+    bool  poiX   = false
+
+type Sig
+    bool   bull
+    float  lvl
+    int    lvlBar
+    string tag
+    int    bar
+    float  ext
+    float  edge
+    float  trig
+    int    trigBar
+    int    expire
+    float  pct
+    int    born
+    float  sl
+    float  tp
+    float  entry
+    float  slV
+    float  rrv
+    bool   filled  = false
+    bool   drawn   = false
+    float  m1P
+    float  m2P
+    bool   m1Fresh = true
+    bool   m2Fresh = true
+    string m1N     = ""
+    string m2N     = ""
+    array<line>  xl
+    array<label> xb
+    label  lb
+    label  ml
+    label  tpLb
+    label  slLb
+    label  m1L
+    label  m2L
+    label  rl
+    line   ln
+    line   wk
+    line   cl
+    line   tpl
+    line   sll
+    line   m1
+    line   m2
+    box    bx
+    box    fx
+    box    sx
+    Trade  tr
+    float  legHi
+    float  zTop
+    float  zBot
+    string zTxt  = ""
+    bool   armed = true
+    line   f0
+    line   fm
+    label  f0L
+    label  fmL
+    int    mssBar
+    bool   poiHit = false
+    bool   poiX   = false
+    float  fvgRef
+
+var array<Level> highsLv = array.new<Level>()
+var array<Level> lowsLv  = array.new<Level>()
+var array<Sig>   actBull = array.new<Sig>()
+var array<Sig>   actBear = array.new<Sig>()
+var array<Sig>   doneBull = array.new<Sig>()
+var array<Sig>   doneBear = array.new<Sig>()
+var array<Trade> trades  = array.new<Trade>()
+var Sig pBull = na
+var Sig pBear = na
+
+var string lastType  = "-"
+var string lastTag   = ""
+var float  lastPrice = na
+var float  lastPct   = na
+var float  lastTrig  = na
+var float  lastEntry = na
+var string lastConf  = ""
+var string lastValid = "-"
+var int    nWin      = 0
+var int    nLoss     = 0
+var int    nNoTp     = 0
+var float  sumWinR   = 0.0
+var int    cSweep    = 0
+var int    cMss      = 0
+var int    cFilt     = 0
+var int    cExp      = 0
+var int    cSlBig    = 0
+var int    cNoTp     = 0
+var int    cNoKL     = 0
+var int    nNoFill   = 0
+var int    cNoFvg    = 0
+var int    cPoi      = 0
+

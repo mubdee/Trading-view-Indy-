@@ -1,0 +1,183 @@
+// ═══ MODULE PART: sweep-mss · 02 · ENGINE (รันบนแท่งของ TF ใหญ่) ═══
+// ที่มา: tradingview/sweep-mss/main/sweep-mss-main.pine (บรรทัด 47–225) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ ENGINE (รันบนแท่งของ TF ใหญ่) ═══════════════════════
+// Sweep = ไส้เลย swing แล้วปิดกลับ · MSS = แท่งปิดด้วยเนื้อทะลุ high/low ต้นขาที่ส่งไป sweep
+// ไส้ทะลุระดับ MSS แล้วปิดกลับ = แค่ sweep ระดับ MSS (รอต่อ) · ทำ Low/High ใหม่เลยไส้ sweep = ยกเลิก
+f_eng(int len, int age, int gp, int win) =>
+    float a14 = ta.atr(14)   // v3: ใช้กรองความลึก Sweep
+    var array<float> hP = array.new<float>()
+    var array<int>   hT = array.new<int>()
+    var array<int>   hB = array.new<int>()
+    var array<float> lP = array.new<float>()
+    var array<int>   lT = array.new<int>()
+    var array<int>   lB = array.new<int>()
+    // Bullish (sweep low)
+    var int   uSt   = 0
+    var float uWick = na
+    var int   uSBar = na
+    var float uMss  = na
+    var int   uMT   = na
+    var bool  uIsw  = false
+    // Bearish (sweep high)
+    var int   dSt   = 0
+    var float dWick = na
+    var int   dSBar = na
+    var float dMss  = na
+    var int   dMT   = na
+    var bool  dIsw  = false
+    bool  uSwEv = false
+    bool  uOkEv = false
+    bool  uFail = false
+    float uSwP  = na
+    int   uSwT  = na
+    float uOkM  = na
+    int   uOkT  = na
+    bool  uOkI  = false
+    bool  dSwEv = false
+    bool  dOkEv = false
+    bool  dFail = false
+    float dSwP  = na
+    int   dSwT  = na
+    float dOkM  = na
+    int   dOkT  = na
+    bool  dOkI  = false
+
+    float ph = ta.pivothigh(high, len, len)
+    float pl = ta.pivotlow(low, len, len)
+    if not na(ph)
+        hP.push(ph)
+        hT.push(time[len])
+        hB.push(bar_index - len)
+        if hP.size() > 100
+            hP.shift()
+            hT.shift()
+            hB.shift()
+    if not na(pl)
+        lP.push(pl)
+        lT.push(time[len])
+        lB.push(bar_index - len)
+        if lP.size() > 100
+            lP.shift()
+            lT.shift()
+            lB.shift()
+
+    // ── เดิน setup เดิม ──
+    if uSt == 1 and bar_index > uSBar
+        if low < uWick
+            uSt   := 0
+            uFail := true
+        else if close > uMss
+            uSt   := 0
+            uOkEv := true
+            uOkM  := uMss
+            uOkT  := uMT
+            uOkI  := uIsw
+        else
+            if high > uMss
+                uIsw := true
+            if bar_index - uSBar > win
+                uSt   := 0
+                uFail := true
+    if dSt == 1 and bar_index > dSBar
+        if high > dWick
+            dSt   := 0
+            dFail := true
+        else if close < dMss
+            dSt   := 0
+            dOkEv := true
+            dOkM  := dMss
+            dOkT  := dMT
+            dOkI  := dIsw
+        else
+            if low < dMss
+                dIsw := true
+            if bar_index - dSBar > win
+                dSt   := 0
+                dFail := true
+
+    // ── หา Sweep ใหม่ ──
+    if lP.size() > 0
+        for i = lP.size() - 1 to 0
+            float p = lP.get(i)
+            if bar_index - lB.get(i) > age
+                lP.remove(i)
+                lT.remove(i)
+                lB.remove(i)
+            else if low < p
+                // v3: ไส้ต้องเลย swing 0.05–2 ATR (ตัดไส้แค่แตะ / ทะลุลึกจนเปลี่ยนเทรนด์)
+                if close > p and bar_index - lB.get(i) >= gp and p - low >= 0.05 * a14 and p - low <= 2.0 * a14 and (na(uSwP) or p < uSwP)
+                    uSwP := p
+                    uSwT := lT.get(i)
+                lP.remove(i)
+                lT.remove(i)
+                lB.remove(i)
+    if hP.size() > 0
+        for i = hP.size() - 1 to 0
+            float p = hP.get(i)
+            if bar_index - hB.get(i) > age
+                hP.remove(i)
+                hT.remove(i)
+                hB.remove(i)
+            else if high > p
+                if close < p and bar_index - hB.get(i) >= gp and high - p >= 0.05 * a14 and high - p <= 2.0 * a14 and (na(dSwP) or p > dSwP)
+                    dSwP := p
+                    dSwT := hT.get(i)
+                hP.remove(i)
+                hT.remove(i)
+                hB.remove(i)
+
+    if not na(uSwP)
+        float m  = na
+        int   mt = na
+        for j = 1 to 300
+            if time[j] < uSwT
+                break
+            if na(m) or high[j] > m
+                m  := high[j]
+                mt := time[j]
+        if not na(m)
+            if uSt == 1
+                uFail := true
+            uSt   := 1
+            uWick := low
+            uSBar := bar_index
+            uMss  := m
+            uMT   := mt
+            uIsw  := false
+            uSwEv := true
+    if not na(dSwP)
+        float m  = na
+        int   mt = na
+        for j = 1 to 300
+            if time[j] < dSwT
+                break
+            if na(m) or low[j] < m
+                m  := low[j]
+                mt := time[j]
+        if not na(m)
+            if dSt == 1
+                dFail := true
+            dSt   := 1
+            dWick := high
+            dSBar := bar_index
+            dMss  := m
+            dMT   := mt
+            dIsw  := false
+            dSwEv := true
+
+    [time, uSwEv, uSwP, uSwT, uWick, uMss, uMT, uOkEv, uOkM, uOkT, uFail, uOkI, uIsw and uSt == 1, dSwEv, dSwP, dSwT, dWick, dMss, dMT, dOkEv, dOkM, dOkT, dFail, dOkI, dIsw and dSt == 1]
+
+// ส่งค่าของแท่ง TF ใหญ่ที่ "ปิดแล้ว" เท่านั้น (ไม่ repaint)
+f_engC(int len, int age, int gp, int win) =>
+    [t, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12] = f_eng(len, age, gp, win)
+    [t[1], a1[1], a2[1], a3[1], a4[1], a5[1], a6[1], a7[1], a8[1], a9[1], a10[1], a11[1], a12[1], b1[1], b2[1], b3[1], b4[1], b5[1], b6[1], b7[1], b8[1], b9[1], b10[1], b11[1], b12[1]]
+
+[x1t, x1a1, x1a2, x1a3, x1a4, x1a5, x1a6, x1a7, x1a8, x1a9, x1a10, x1a11, x1a12, x1b1, x1b2, x1b3, x1b4, x1b5, x1b6, x1b7, x1b8, x1b9, x1b10, x1b11, x1b12] = request.security(syminfo.tickerid, tf1, f_engC(pivLen, liqAge, gap, mssWin), lookahead = barmerge.lookahead_on)
+[x2t, x2a1, x2a2, x2a3, x2a4, x2a5, x2a6, x2a7, x2a8, x2a9, x2a10, x2a11, x2a12, x2b1, x2b2, x2b3, x2b4, x2b5, x2b6, x2b7, x2b8, x2b9, x2b10, x2b11, x2b12] = request.security(syminfo.tickerid, tf2, f_engC(pivLen, liqAge, gap, mssWin), lookahead = barmerge.lookahead_on)
+[x3t, x3a1, x3a2, x3a3, x3a4, x3a5, x3a6, x3a7, x3a8, x3a9, x3a10, x3a11, x3a12, x3b1, x3b2, x3b3, x3b4, x3b5, x3b6, x3b7, x3b8, x3b9, x3b10, x3b11, x3b12] = request.security(syminfo.tickerid, tf3, f_engC(pivLen, liqAge, gap, mssWin), lookahead = barmerge.lookahead_on)
+bool nw1 = ok1 and ta.change(x1t) != 0
+bool nw2 = ok2 and ta.change(x2t) != 0
+bool nw3 = ok3 and ta.change(x3t) != 0
+

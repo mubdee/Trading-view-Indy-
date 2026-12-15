@@ -1,0 +1,11 @@
+// ═══ MODULE PART: smc-cb · 14 · ALERTS ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1479–1486) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–13 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ ALERTS ═════════════════════════
+alertcondition(aNewBuy, "SMC CB: Buy setup ใหม่", "SMC CB — Buy setup (BOS ตาม Bias) | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(aNewSell, "SMC CB: Sell setup ใหม่", "SMC CB — Sell setup (BOS ตาม Bias) | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(fillB, "SMC CB: เข้า Buy", "SMC CB — Buy entry filled | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(fillS, "SMC CB: เข้า Sell", "SMC CB — Sell entry filled | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(winSig, "SMC CB: TP", "SMC CB — TP hit | {{ticker}} {{interval}} @ {{close}}")
+alertcondition(lossSig, "SMC CB: SL", "SMC CB — SL hit | {{ticker}} {{interval}} @ {{close}}")

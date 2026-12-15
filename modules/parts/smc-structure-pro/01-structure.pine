@@ -1,0 +1,44 @@
+// ═══ MODULE PART: smc-structure-pro · 01 · ① STRUCTURE ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 6–45) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ ① STRUCTURE ═══════════════════════════
+GS = "① โครงสร้าง (Structure)"
+swMode  = input.string("IDM sweep (pro)", "ยืนยันสวิงจริงด้วย", options = ["IDM sweep (pro)", "1-candle pullback"], group = GS, tooltip = "IDM: High/Low จะเป็นสวิงจริงเมื่อราคากลับมากวาด IDM (pullback ล่าสุดในขา) แล้วเท่านั้น\nสวิงที่ยังไม่ยืนยัน = internal (หลอก) → เบรกแล้วไม่นับ BOS/CHoCH")
+bool useIdm = swMode == "IDM sweep (pro)"
+idmMode = input.string("First pullback (ICT)", "IDM = pullback ตัวไหน", options = ["First pullback (ICT)", "Latest pullback"], group = GS, tooltip = "First = pullback ที่ถูกต้องตัวแรกหลัง BOS/CHoCH ล็อกไว้ ไม่เลื่อนตาม High/Low ใหม่ (แบบ ICT/SMC มาตรฐาน)\nLatest = pullback ล่าสุดก่อน High/Low ใหม่ (ยืนยันสวิงเร็วกว่า)")
+bool idmFirst = idmMode == "First pullback (ICT)"
+showBos = input.bool(true, "BOS / CHoCH (ต้องปิดแท่ง)", group = GS)
+showHL  = input.bool(true, "HH / HL / LH / LL", group = GS)
+showSW  = input.bool(true, "Strong / Weak High-Low", group = GS)
+showIdm = input.bool(true, "IDM (ที่ยืนยันสวิง + IDM ปัจจุบัน)", group = GS)
+cBull   = input.color(#089981, "Bull", inline = "c", group = GS)
+cBear   = input.color(#f23645, "Bear", inline = "c", group = GS)
+cIdm    = input.color(color.new(color.gray, 10), "IDM", inline = "c", group = GS)
+
+GL = "② Liquidity (LQ)"
+showSwp = input.bool(true, "Sweep ✕ (ไส้ทะลุเลเวลจริงแล้วปิดกลับ = เบรกหลอก)", group = GL)
+showEq  = input.bool(true, "EQH / EQL", group = GL)
+eqTol   = input.float(0.1, "EQ ห่างกันไม่เกิน (x ATR)", 0.01, 1, 0.01, group = GL)
+showPD  = input.bool(true, "PDH / PDL", group = GL)
+cLiq    = input.color(color.orange, "สี LQ", group = GL)
+
+GT = "③ TF ใหญ่"
+tf1E     = input.timeframe("60",  "HTF 1 (OB + เทรนด์)", group = GT)
+tf2E     = input.timeframe("240", "HTF 2 (OB + เทรนด์)", group = GT)
+htfN     = input.int(400, "TF ใหญ่: ขอข้อมูลย้อนหลัง (แท่ง)", minval = 100, maxval = 5000, step = 100, group = GT)
+showDash = input.bool(true, "ตารางเทรนด์เล็ก", group = GT)
+
+GP = "⑤ Price Action (แสดงใน Dashboard · เฉพาะในโซน OB TF ใหญ่กว่า)"
+paOn1  = input.bool(true, "PA M1 (ในโซน OB M5 ขึ้นไป)", group = GP)
+paOn5  = input.bool(true, "PA M5 (ในโซน OB ใหญ่กว่า M5)", group = GP)
+paKeep = input.int(2, "เก็บ PA ที่ปิดแท่งแล้วแต่ยังไม่ได้ใช้", 0, 5, group = GP, tooltip = "ใช้แล้ว = ราคาเบรก High (Buy) / Low (Sell) ของแท่ง PA\nล้มเหลว = ปิดเลยอีกฝั่งของแท่ง PA\nทั้งสองแบบ → ลบออกจาก Dashboard")
+paTol  = input.float(0.1, "เผื่อขอบโซน OB (x ATR)", 0, 2, 0.05, group = GP)
+paSfpN = input.int(10, "SFP: กวาด High/Low ย้อนหลัง (แท่ง)", 3, 50, group = GP)
+paSfp  = input.bool(true, "SFP / Turtle Soup", inline = "p1", group = GP)
+paEng  = input.bool(true, "Engulfing",         inline = "p1", group = GP)
+paPin  = input.bool(true, "Pin bar",           inline = "p1", group = GP)
+paStar = input.bool(true, "Morning/Evening Star", inline = "p2", group = GP)
+paTwz  = input.bool(true, "Tweezer",           inline = "p2", group = GP)
+paDisp = input.bool(true, "Displacement",      inline = "p2", group = GP)
+

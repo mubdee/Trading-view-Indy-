@@ -1,0 +1,38 @@
+// ═══ MODULE PART: sfp · 16 · DASHBOARD ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1866–1899) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–15 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ DASHBOARD ═════════════════════════
+var table dash = table.new(f_pos(dashPos), 2, 12, bgcolor = color.new(#131722, 8), border_color = color.new(color.gray, 75), border_width = 1, frame_color = color.new(color.gray, 50), frame_width = 1)
+if showDash and barstate.islast
+    tc = color.new(color.white, 5)
+    sc = color.new(color.white, 45)
+    total   = nWin + nLoss
+    winRate = total > 0 ? nWin * 100.0 / total : na
+    netR    = sumWinR - nLoss
+    sessTxt = inLon ? "London ●" : inNy ? "New York ●" : inAsia ? "Asia ●" : "-"
+    dash.cell(0, 0, "SFP Pro X v2 · Zone Confluence", text_color = tc, text_size = size.small, bgcolor = color.new(#2962ff, 30))
+    dash.merge_cells(0, 0, 1, 0)
+    dash.cell(0, 1, "HTF Bias", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 1, biasTxt + (biasMode != "Off" ? "  (" + htfTf + ")" : ""), text_color = biasMode == "Off" ? tc : emaBull ? bullCol : emaBear ? bearCol : tc, text_size = size.small)
+    dash.cell(0, 2, "Session", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 2, sessTxt + (useSess ? "  · filter on" : ""), text_color = tc, text_size = size.small)
+    dash.cell(0, 3, "Last", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 3, lastType + (lastTag != "" and lastTag != "Swing" ? " · " + lastTag : ""), text_color = lastType == "Bearish SFP" ? bearCol : lastType == "Bullish SFP" ? bullCol : tc, text_size = size.small)
+    dash.cell(0, 4, "Liq / MSS", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 4, (na(lastPrice) ? "-" : str.tostring(lastPrice, format.mintick)) + "  /  " + (na(lastTrig) ? "-" : str.tostring(lastTrig, format.mintick)), text_color = tc, text_size = size.small)
+    dash.cell(0, 5, "Entry", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 5, (na(lastEntry) ? "-" : str.tostring(lastEntry, format.mintick)) + (lastConf != "" ? "  · " + str.replace_all(lastConf, "Entry · ", "") : ""), text_color = tc, text_size = size.small)
+    dash.cell(0, 6, "Status", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 6, lastValid, text_color = tc, text_size = size.small)
+    dash.cell(0, 7, "Stats (เข้าแล้ว)", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 7, "W " + str.tostring(nWin) + " / L " + str.tostring(nLoss) + (na(winRate) ? "" : "  · " + str.tostring(winRate, "#") + "%") + "  · " + str.tostring(netR, "#.#") + "R", text_color = netR > 0 ? bullCol : netR < 0 ? bearCol : tc, text_size = size.small)
+    dash.cell(0, 8, "Active", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(0, 9, "Funnel", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 9, "Sweep " + str.tostring(cSweep) + " → MSS " + str.tostring(cMss), text_color = tc, text_size = size.small)
+    dash.cell(0, 10, "ตกเงื่อนไข", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 10, "ไม่เกิด MSS " + str.tostring(cExp) + " · ตัวกรอง " + str.tostring(cFilt) + " · SL เกิน " + str.tostring(cSlBig) + " · ไม่มีจุดเข้า " + str.tostring(cNoTp) + (useKL ? " · ไม่มี Key " + str.tostring(cNoKL) : "") + (reqFvg ? " · ไม่มี FVG " + str.tostring(cNoFvg) : ""), text_color = tc, text_size = size.small)
+    dash.cell(0, 11, "ไม่ได้เข้า", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 11, "ไม่ถึง Entry " + str.tostring(nNoFill) + " · ไม่มีเป้า TP ตอนเข้า " + str.tostring(nNoTp) + (poiFibX ? " · แตะ POI แล้วทำ H/L ใหม่ " + str.tostring(cPoi) : ""), text_color = tc, text_size = size.small)
+    dash.cell(1, 8, "▲ " + str.tostring(actBull.size()) + "   ▼ " + str.tostring(actBear.size()) + (useVol ? "  · vol " + (na(lastPct) ? "-" : str.tostring(lastPct, "#.#") + "%") : ""), text_color = tc, text_size = size.small)
+

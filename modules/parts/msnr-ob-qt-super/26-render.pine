@@ -1,0 +1,286 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 26 · Render ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 3135–3416) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–25 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Render ─────────
+// Dashboard SMT: ▲/▼ = ยืนยันแล้ว · ▲?/▼? = เรียลไทม์ (ยังไม่ยืนยัน)
+f_smD(bool on, string tf, int a, bool lu, bool ld) =>
+    on ? "  " + f_tfTxt(tf) + (a == 1 ? " ▲" : a == -1 ? " ▼" : lu ? " ▲?" : ld ? " ▼?" : " ·") : ""
+string dPos = dashPos == "บนขวา" ? position.top_right : dashPos == "ล่างซ้าย" ? position.bottom_left : dashPos == "บนซ้าย" ? position.top_left : position.bottom_right
+var array<line>  hvLn = array.new<line>()
+var array<label> hvLb = array.new<label>()
+f_crTxt(string acc, string nm, int sec, int d, int st) =>
+    string r = acc
+    if sec > chSec and f_crLive(d, st)
+        string one = nm + " " + (d == 1 ? "▲" : "▼") + (st == 1 ? " 50%✓" : "")
+        r := r == "" ? one : r + " · " + one
+    r
+
+// กรอบ CRT ของทิศหลัก (High · 50% · Low) · CRT ที่จบแล้วไม่วาด
+var array<line>  crLn = array.new<line>()
+var array<label> crLb = array.new<label>()
+if barstate.islast
+    for x in crLn
+        line.delete(x)
+    for x in crLb
+        label.delete(x)
+    crLn.clear()
+    crLb.clear()
+    if crtOn and crtLines and styCrS != ""
+        float bH = styCrS == "W" ? crWh : styCrS == "D" ? crDh : cr4h
+        float bL = styCrS == "W" ? crWl : styCrS == "D" ? crDl : cr4l
+        int   bT = styCrS == "W" ? crWt : styCrS == "D" ? crDt : cr4t
+        if not na(bH) and not na(bL) and not na(bT)
+            int xR = time + 8 * timeframe.in_seconds(timeframe.period) * 1000
+            for k = 0 to 2
+                float y = k == 0 ? bH : k == 1 ? (bH + bL) / 2 : bL
+                crLn.push(line.new(bT, y, xR, y, xloc=xloc.bar_time, color=colCRT, width=lw, style=k == 1 ? line.style_dotted : line.style_dashed))
+                crLb.push(label.new(xR, y, styCrS + (k == 0 ? "-CRT H" : k == 1 ? "-CRT 50%" : "-CRT L"), xloc=xloc.bar_time, style=label.style_label_left, color=cNone, textcolor=colCRT, size=txtSz))
+
+var table dash = table.new(dPos, 2, 15, bgcolor=color.new(chart.bg_color, 0), frame_color=color.new(chart.fg_color, 85), frame_width=1, border_width=0)
+
+if barstate.islast
+    array<float> vp = array.new<float>()
+    array<int>   vk = array.new<int>()
+    float  nR = na
+    float  nS = na
+    string tR = ""
+    string tS = ""
+    int    xR = bar_index + offs
+    int    xT = bar_index + 2
+
+    // HTF: ลบเส้นชุดเดิม แล้ววาดเฉพาะเส้นที่แสดง
+    while hvLn.size() > 0
+        line.delete(hvLn.pop())
+    while hvLb.size() > 0
+        label.delete(hvLb.pop())
+    int nH = lvH.size()
+    if nH > 0
+        for i = 0 to nH - 1
+            Lvl  l    = lvH.get(i)
+            bool up   = l.price >= close
+            bool ok   = l.fresh or not freshOnly
+            int  rank = 0
+            if ok
+                float d = math.abs(l.price - close)
+                for j = 0 to nH - 1
+                    if j != i
+                        Lvl m = lvH.get(j)
+                        if (m.fresh or not freshOnly) and (m.price >= close) == up and math.abs(m.price - close) < d
+                            rank += 1
+            if l.fresh and up and l.kind == -1 and (na(nR) or l.price < nR)
+                nR := l.price
+                tR := l.tf + " " + l.tag
+            if l.fresh and not up and l.kind == 1 and (na(nS) or l.price > nS)
+                nS := l.price
+                tS := l.tf + " " + l.tag
+            // โซนที่กำลังรอ Sweep / MSS แสดงเสมอ (แม้เลเวลถูกแตะแล้ว = ไม่ Fresh)
+            bool  act = ss >= 1 and ss <= 3 and math.abs(l.price - zP) <= syminfo.mintick
+            bool  vis = (ok and rank < nShowH) or act
+            color c   = f_col(l.base, l.kind)
+            color cc  = l.fresh ? c : color.new(c, 50)
+            l.ln := na
+            l.lb := na
+            if vis
+                string cf = f_conf(l)
+                vp.push(l.price)
+                vk.push(l.kind)
+                l.ln := line.new(f_barAt(l.t0), l.price, xR, l.price, color=cc, width=lw, style=l.fresh ? line.style_solid : line.style_dotted)
+                l.lb := label.new(xT, l.price, l.tf + " " + l.tag + (cf != "" ? "  ✦ " + cf : "") + (act ? "  ◎ โซน" : ""), style=label.style_label_lower_left, color=cNone, textcolor=cc, size=txtSz)
+                hvLn.push(l.ln)
+                hvLb.push(l.lb)
+
+    // LTF
+    int   nL1 = lvL.size()
+    float ct  = math.max(atr * confA, syminfo.mintick)
+    if nL1 > 0
+        for i = 0 to nL1 - 1
+            Lvl  l      = lvL.get(i)
+            bool ok     = l.fresh or not freshOnly
+            bool merged = false
+            bool near   = not ltfNear
+            if vp.size() > 0
+                for k = 0 to vp.size() - 1
+                    float d = math.abs(l.price - vp.get(k))
+                    if vk.get(k) == l.kind and d <= ct
+                        merged := true
+                    if d <= zoneA * atr
+                        near := true
+            bool  vis = ok and not merged and near
+            color c   = f_col(l.base, l.kind)
+            color cc  = l.fresh ? c : color.new(c, 50)
+            l.ln.set_x2(xR)
+            l.lb.set_xy(xT, l.price)
+            if vis
+                l.ln.set_color(cc)
+                l.ln.set_width(lw)
+                l.ln.set_style(l.fresh ? line.style_solid : line.style_dotted)
+                l.lb.set_text(l.tag)
+                l.lb.set_textcolor(cc)
+            else
+                l.ln.set_color(color.new(c, 100))
+                l.lb.set_text("")
+
+    // แท่งเทียน TF ใหญ่
+    for b in pX
+        b.delete()
+    for ln in pL
+        ln.delete()
+    for lb in pB
+        lb.delete()
+    pX.clear()
+    pL.clear()
+    pB.clear()
+
+    if showDash
+        color  fg   = chart.fg_color
+        color  dim  = color.new(fg, 40)
+        int    sty  = styG
+        string sSrc = styTf
+        string sTxt = (sty == 1 ? "▲ Bullish (" : sty == -1 ? "▼ Bearish (" : "— No trend (") + sSrc + (styCrS != "" ? "-CRT" : "") + ")" + (h1On and h2On ? (story2 == 0 ? " · " + tf2T + " รอยืนยัน" : story1 != 0 and story1 != story2 ? " · " + tf1T + "/" + tf2T + " ไม่ตรง" : "") : "")
+        color  sCol = sty == 1 ? colS : sty == -1 ? colR : dim
+        string arw  = dir == 1 ? "▲ " : "▼ "
+        string stTxt = ss == 0 ? (skip != "" ? skip : inSess ? (obOn and obPoi != "ปิด" ? "รอราคาแตะเลเวล HTF / OB" : "รอราคาแตะเลเวล HTF") : "นอก Session") : ss == 1 ? arw + "ในโซน " + zTxt + " · รอ Sweep" : ss == 2 or ss == 3 ? arw + "Sweep ✓ · รอ MSS " + (dir == 1 ? "> " : "< ") + str.tostring(mLvl, format.mintick) : arw + "MSS ✓ · กำลังมาร์กจุดเข้า"
+        color  stCol = ss == 0 ? dim : dir == 1 ? colS : colR
+        table.cell(dash, 0, 0, "Storyline", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 0, sTxt, text_color=sCol, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(dash, 0, 1, "Next R", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 1, na(nR) ? "—" : str.tostring(nR, format.mintick) + "  " + tR, text_color=colR, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(dash, 0, 2, "Next S", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 2, na(nS) ? "—" : str.tostring(nS, format.mintick) + "  " + tS, text_color=colS, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(dash, 0, 4, "จุดเข้าล่าสุด", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        string lt = "—"
+        color  lc = dim
+        if not na(lastE)
+            float ageH = (bar_index - lastE.bar) * chSec / 3600.0
+            string ag  = ageH >= 24 ? str.tostring(ageH / 24, "#.#") + " วัน" : ageH >= 1 ? str.tostring(ageH, "#.#") + " ชม." : str.tostring(math.round(ageH * 60)) + " นาที"
+            float  rk  = math.max(math.abs(lastE.ep - lastE.sl), syminfo.mintick)
+            lt := (lastE.d == 1 ? "▲ " : "▼ ") + str.tostring(lastE.ep, format.mintick) + " " + lastE.gr + " · SL " + str.tostring(lastE.sl, format.mintick) + " TP " + str.tostring(lastE.tp, format.mintick) + " 1:" + str.tostring(math.abs(lastE.tp - lastE.ep) / rk, "#.#") + " · " + f_enStatS(lastE) + " · " + ag
+            lc := lastE.st < 0 or lastE.st == 2 or lastE.weak ? dim : lastE.d == 1 ? colS : colR
+        table.cell(dash, 1, 4, lt, text_color=lc, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(dash, 0, 3, "Setup", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 3, stTxt, text_color=stCol, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(dash, 0, 5, "Score", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        // Score ของ "จุดเข้าล่าสุด" (ตรงกับแถวด้านบน · Flip ไม่มี Score)
+        string scT = na(lastE) ? "—" : lastE.flip ? lastE.ck : lastE.gr + "  " + lastE.ck
+        color  scC = na(lastE) or lastE.flip ? dim : not lastE.weak ? (lastE.d == 1 ? colS : colR) : fg
+        table.cell(dash, 1, 5, scT, text_color=scC, text_size=size.tiny, text_halign=text.align_right)
+        int    cS   = bar_index - smtUBar <= liqAge and smtUBar >= smtDBar ? 1 : bar_index - smtDBar <= liqAge ? -1 : bar_index - smtUBar <= liqAge ? 1 : 0
+        string sm0  = useSMT ? f_tfTxt(timeframe.period) + (cS == 1 ? " ▲" : cS == -1 ? " ▼" : lu0 ? " ▲?" : ld0 ? " ▼?" : " ·") : "ปิด"
+        int    a1   = f_smtAct(st1, smtU1, smtTf1)
+        int    a2   = f_smtAct(st2, smtU2, smtTf2)
+        string smR  = sm0 + f_smD(smtU1, smtTf1, a1, lu1, ld1) + f_smD(smtU2, smtTf2, a2, lu2, ld2)
+        table.cell(dash, 0, 6, "SMT", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 6, smR, text_color=colSMT, text_size=size.tiny, text_halign=text.align_right)
+        // PRO: OB ใกล้ราคา + Quarter
+        float  obNs = na
+        float  obNd = na
+        string obNsT = ""
+        string obNdT = ""
+        for z in obZones
+            if z.isSup and z.bot >= close and (na(obNs) or z.bot < obNs)
+                obNs  := z.bot
+                obNsT := z.tfTxt
+            if not z.isSup and z.top <= close and (na(obNd) or z.top > obNd)
+                obNd  := z.top
+                obNdT := z.tfTxt
+        string obTx = (na(obNd) ? "D —" : "D " + str.tostring(obNd, format.mintick) + " " + obNdT) + " · " + (na(obNs) ? "S —" : "S " + str.tostring(obNs, format.mintick) + " " + obNsT)
+        table.cell(dash, 0, 7, "OB ใกล้ราคา", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 7, obTx, text_color=fg, text_size=size.tiny, text_halign=text.align_right)
+        // QT แบบรอบ: วัน · 90 นาที · Micro 22.5 นาที
+        array<string> qnm = array.from("Q1 Asia", "Q2 London", "Q3 NY AM", "Q4 NY PM")
+        // แตะที่แถว QT = ดูเหตุผลที่ตัดสิน Q1 (ER · กรอบ · ความลึกที่กวาด)
+        string qD  = qdTxG
+        int    qDd = qdDirG
+        string qDb = qdDbG
+        string qS  = qsTxG
+        int    qSd = qsDirG
+        string qSb = qsDbG
+        // ช่วงปัจจุบัน: TF ที่คำนวณได้ใช้เวลาแท่ง · TF ที่คำนวณไม่ได้ใช้เวลาจริง (แท่งใหญ่คร่อมหลายช่วง)
+        int    qmN = (hour(timenow, "America/New_York") * 60 + minute(timenow, "America/New_York") + 360) % 1440
+        int    qD0 = qtDayOk ? qtDQ : math.floor(qmN / 360)
+        int    qM0 = qt90Ok ? qtMQ : math.floor((qmN % 360) / 90)
+        table.cell(dash, 0, 8, "QT วัน · " + qnm.get(qD0), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 8, qtDayOk ? qD : "ใช้ TF ≤ H1", text_color=qtDayOk and qDd == 1 ? colS : qtDayOk and qDd == -1 ? colR : qtDayOk ? fg : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qtDayOk ? qDb : "")
+        table.cell(dash, 0, 9, "QT 90m · Q" + str.tostring(qM0 + 1), text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 9, qt90Ok ? qS : "ใช้ TF ≤ M30", text_color=qt90Ok and qSd == 1 ? colS : qt90Ok and qSd == -1 ? colR : qt90Ok ? fg : dim, text_size=size.tiny, text_halign=text.align_right, tooltip=qt90Ok ? qSb : "")
+        // CISD ล่าสุด (▲ / ▼ ที่เกิดหลังสุด)
+        bool   cdUp = cdU.bar >= cdD.bar
+        CisdEv cdN  = cdUp ? cdU : cdD
+        string cdTx = "ปิด"
+        if cisdOn
+            cdTx := "—"
+            if cdN.bar >= 0 and not na(cdN.lv)
+                float cdAg = (bar_index - cdN.bar) * chSec / 3600.0
+                string cdA = cdAg >= 24 ? str.tostring(cdAg / 24, "#.#") + " วัน" : cdAg >= 1 ? str.tostring(cdAg, "#.#") + " ชม." : str.tostring(math.round(cdAg * 60)) + " นาที"
+                cdTx := (cdUp ? "▲ " : "▼ ") + (cdN.q ? "qCISD " : "tCISD ") + str.tostring(cdN.lv, format.mintick) + (cdN.key != "" ? " @ " + cdN.key : "") + " · " + cdA
+        table.cell(dash, 0, 11, "CISD ล่าสุด", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 11, cdTx, text_color=not cisdOn or cdN.bar < 0 ? dim : cdUp ? colS : colR, text_size=size.tiny, text_halign=text.align_right)
+        // ⛓ Chain ตอนนี้ (เวลาจริง) + Chain ถัดไป
+        string chD  = chMode == CH_OFF ? "ปิด" : not qt90Ok ? "ใช้ TF ≤ M30" : chMinE < 2 ? "—" : ""
+        color  chDc = dim
+        string chTp = ""
+        if chD == ""
+            int    cN0  = 0
+            int    cS0  = 0
+            int    cP0  = -1
+            string cTx0 = ""
+            int    cSec0 = f_chSec(timenow)
+            bool   cl0  = false
+            bool   cA0  = false
+            // ไล่ทีละช่วงของระดับเล็กสุด (k = 0 = ตอนนี้ · ข้ามเสาร์-อาทิตย์) → Chain ตอนนี้ + Chain ถัดไป
+            int    stp  = qtUOk ? 1350 : 5400
+            int    tB   = timenow - (cSec0 % stp) * 1000
+            string pSg  = ""
+            int    nxT  = na
+            string nxTx = ""
+            int    nxP  = -1
+            for k = 0 to (qtUOk ? 192 : 48)
+                int tk = k == 0 ? timenow : tB + k * stp * 1000
+                int dw = dayofweek(tk + 21600000, "America/New_York")
+                if dw == dayofweek.saturday or dw == dayofweek.sunday
+                    cl0 := k == 0 ? true : cl0
+                    pSg := ""
+                    continue
+                [nK, sK, pK, txK, sxK] = f_chAt(tk)
+                string sg = nK >= chMinE ? txK + "/" + str.tostring(sK) + "/" + str.tostring(nK) : ""
+                if k == 0
+                    cN0  := nK
+                    cS0  := sK
+                    cP0  := pK
+                    cTx0 := txK
+                    cA0  := sg != ""
+                else if sg != "" and sg != pSg
+                    nxT  := tk
+                    nxTx := txK
+                    nxP  := pK
+                    break
+                pSg := sg
+            if cA0
+                int    qx  = qt90Ok and qSd != 0 ? qSd : qDd != 0 ? qDd : sty
+                int    q4x = qDd != 0 ? qDd : qSd
+                string gd  = cP0 == 0 ? "ไม่เทรด" : cP0 == 1 ? "รอ Sweep แล้วเข้าสวน" : cP0 == 2 ? "ตามทิศ " + (qx == 0 ? "(รอทิศ)" : f_arw(qx)) : cP0 == 3 ? "กฎ Q4 " + (q4x == 0 ? "(รอทิศ)" : f_arw(q4x)) : "คาดกลับตัว (รอ Sweep)"
+                chD  := "⛓ " + cTx0 + " · " + f_chPh(cP0) + " → " + gd + " · เหลือ " + f_dur(f_chRem(cSec0, cS0, cN0))
+                chDc := f_chCol(cP0)
+            string nx = na(nxT) ? "" : "ถัดไป ⛓ " + nxTx + " " + f_chQs(nxP) + " " + str.format_time(nxT, "HH:mm", "Asia/Bangkok") + " (อีก " + f_dur(int((nxT - timenow) / 1000)) + ")"
+            if not cA0
+                chD := (cl0 ? "ตลาดปิด" : cTx0 + " ไม่บรรจบ") + (nx != "" ? " · " + nx : "")
+            chTp := (cA0 and nx != "" ? nx + "\n" : "") + "Chain ขั้นต่ำ " + str.tostring(chMinE) + " ระดับ · ตัวเลขเรียง " + (chMo ? "เดือน-" : "") + (chW ? "สัปดาห์-" : "") + "วัน-90m" + (qtUOk ? "-Micro" : "") + " · เวลาไทย"
+        table.cell(dash, 0, 12, "⛓ Chain", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 12, chD, text_color=chDc, text_size=size.tiny, text_halign=text.align_right, tooltip=chTp)
+        // QT สัปดาห์ · เดือน (วันเทรดปัจจุบัน) + เตือนข้อ E
+        int    wq0 = f_wkQ(timenow)
+        int    mq0 = f_moQ(timenow)
+        string ew  = chWQ1 and wq0 == 0 ? "Q1 สัปดาห์" : chFri and wq0 == -1 ? "วันศุกร์" : chMQ1 and mq0 == 0 ? "Q1 เดือน" : ""
+        string wmT = "สัปดาห์ " + (wq0 >= 0 ? "Q" + str.tostring(wq0 + 1) + " " : "— ") + f_wkNm(wq0) + " · เดือน " + (mq0 >= 0 ? "Q" + str.tostring(mq0 + 1) + " (สัปดาห์ที่ " + str.tostring(mq0 + 1) + ")" : "— (นอก Quarter)") + (ew != "" ? " · ⚠ " + ew + " ไม่ตั้งไม้" : "")
+        table.cell(dash, 0, 13, "QT สัปดาห์ · เดือน", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 13, wmT, text_color=ew != "" ? colR : fg, text_size=size.tiny, text_halign=text.align_right)
+        // CRT ที่ยังไม่จบ (TF ที่ใหญ่กว่ากราฟ)
+        string crTx = ""
+        if crtOn
+            crTx := f_crTxt(crTx, "W", 604800, crWd, crWs)
+            crTx := f_crTxt(crTx, "D", 86400, crDd, crDs)
+            crTx := f_crTxt(crTx, "H4", 14400, cr4d, cr4s)
+        table.cell(dash, 0, 14, "CRT", text_color=dim, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(dash, 1, 14, not crtOn ? "ปิด" : crTx == "" ? "— ไม่มี CRT ที่ยังไม่จบ" : crTx, text_color=styCrS != "" ? (styG == 1 ? colS : colR) : dim, text_size=size.tiny, text_halign=text.align_right)
+

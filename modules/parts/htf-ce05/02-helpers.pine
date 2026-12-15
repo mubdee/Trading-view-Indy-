@@ -1,0 +1,26 @@
+// ═══ MODULE PART: htf-ce05 · 02 · HELPERS ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 94–115) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ HELPERS ═══════════════════════
+f_tfStr(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s < 3600 ? "M" + str.tostring(s / 60) : s < 86400 ? "H" + str.tostring(s / 3600) : s < 604800 ? "D" + str.tostring(s / 86400) : tf
+
+f_kStr(int k) =>
+    k == 0 ? f_tfStr(timeframe.period) : k == 1 ? f_tfStr(kTF1) : f_tfStr(kTF2)
+
+f_fade(array<line> ls, array<label> lbs) =>
+    for l in ls
+        if keepDone
+            line.set_color(l, cFade)
+        else
+            line.delete(l)
+    for lb in lbs
+        if keepDone
+            label.set_textcolor(lb, cFade)
+        else
+            label.delete(lb)
+    array.clear(ls)
+    array.clear(lbs)
+

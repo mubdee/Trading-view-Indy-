@@ -32,3 +32,42 @@ indicator("ชื่ออินดี้", "ชื่อสั้น", overlay 
 | `htf-alignment.pine` | 🧩 | HTF Alignment: แท่ง HTF รวม + SMT บนกราฟ (ทั้งอินดี้เป็นโมดูลเดียว) | — | 2 |
 | `sfp-detect.pine` | 🧩 | SFP: Liquidity levels · Sweep detection · สร้าง SFP รอ MSS (จาก SFP Pro X) | inputs บรรทัด 22–163 · FUNCTIONS บรรทัด 519–1463 ในไฟล์ต้นทาง | 0 |
 | `ka-cisd-key-trend.pine` | 🧩 | จาก KA PRO: SMT คู่เทียบ · CISD · Trendline MSNR · KEY/.LVL Liquidity ของ TF ใหญ่ | Inputs/Common ในไฟล์ต้นทางบรรทัด 82–306 | 2 |
+
+## 🗂 `parts/` — เงื่อนไขจากอินดี้ตัวอื่น (แยกเก็บก่อนลบอินดี้ออก)
+
+แต่ละโฟลเดอร์ = อินดี้ 1 ตัว ตัดเป็นส่วนตามหัวข้อในโค้ด · โค้ดเดิมทุกบรรทัด (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม) · ทุกโฟลเดอร์มี README บอกว่าแต่ละส่วนคืออะไร + เอกสารเดิมของอินดี้ (`ORIGINAL-*.md`)
+โมดูล 🧩 ด้านบนที่อ้าง "ไฟล์ต้นทางบรรทัด …" → ส่วนนั้นอยู่ใน `parts/<อินดี้>/` (หัวไฟล์บอกบรรทัดต้นทาง)
+
+| โฟลเดอร์ | มาจาก |
+|---|---|
+| [`parts/htf-alignment`](parts/htf-alignment/README.md) | HTF Alignment PRO |
+| [`parts/htf-ce05`](parts/htf-ce05/README.md) | HTF CE0.5 |
+| [`parts/ka-pro`](parts/ka-pro/README.md) | KA PRO (Key Alchemist) |
+| [`parts/ka-sniper`](parts/ka-sniper/README.md) | KA SNIPER |
+| [`parts/msnr-ob-qt-super`](parts/msnr-ob-qt-super/README.md) | MSNR&OB&QT Super (Pine) |
+| [`parts/msnr-smc-ob-day`](parts/msnr-smc-ob-day/README.md) | MSNR × SMC + OB DAY |
+| [`parts/mtf-sd-ob`](parts/mtf-sd-ob/README.md) | MTF S&D OB (JP7FX) |
+| [`parts/sfp`](parts/sfp/README.md) | SFP Pro X v2 |
+| [`parts/smc-cb`](parts/smc-cb/README.md) | SMC CB |
+| [`parts/smc-structure-pro`](parts/smc-structure-pro/README.md) | SMC Structure PRO |
+| [`parts/sweep-mss`](parts/sweep-mss/README.md) | Sweep + MSS |
+| `parts/openmarket-*` | OpenMarket (wrun .ts · ใช้กับ TradingView ตรง ๆ ไม่ได้): msnr-ob-qt-super · msnr-ob-day · sfp-sbr-rbs · sweep-mss |
+| `parts/archive-*` | LuxAlgo Market Structure/IDM/Sweeps · RJB SFP |
+
+### หาเงื่อนไขเร็ว (เงื่อนไข → ไฟล์)
+
+| เงื่อนไข | ที่อยู่ |
+|---|---|
+| OB / Supply-Demand | `ob.pine` · `parts/mtf-sd-ob` 03–07 · `parts/msnr-ob-qt-super` 12–17 · `parts/msnr-smc-ob-day` 12–17 · `parts/smc-structure-pro` 04, 07 · `parts/sfp` 04 · `parts/htf-ce05` 05 |
+| MSNR (A · V · SBR/RBS · QM · OCL · Trendline) | `msnr.pine` · `msnr-mtf-full.pine` · `parts/htf-ce05` 06 · `parts/ka-pro` 11–12 · `parts/openmarket-msnr-ob-*` 08, 15, 23 |
+| โครงสร้าง SMC (BOS · CHoCH · IDM · swing จริง/หลอก) | `structure-idm.pine` · `parts/smc-structure-pro` 03, 05, 06 · `parts/smc-cb` 08–11 · `parts/ka-pro` 05–07, 25 |
+| MSS | `mss-idm.pine` · `parts/sweep-mss` 02 · `parts/sfp` 08, 12 · `parts/ka-pro` 09, 19 |
+| Sweep / SFP / Turtle Soup | `sweep.pine` · `sfp-detect.pine` · `parts/sfp` 13–15 · `parts/sweep-mss` 02 · `parts/msnr-ob-qt-super` 08 · `parts/ka-pro` 18 · `parts/archive-rjb-sfp` · `parts/archive-luxalgo-ms-idm-sweeps` |
+| Hidden / Single Liquidity · CE 0.5 | `hidden-single-lq.pine` · `parts/htf-ce05` 04, 09 |
+| CISD | `ka-cisd-key-trend.pine` · `parts/ka-pro` 10 · `parts/msnr-ob-qt-super` 21 · `parts/msnr-smc-ob-day` 21 |
+| SMT / SSMT / PSP | `ssmt.pine` · `psp.pine` · `parts/ka-pro` 08 · `parts/msnr-*` 06, 07, 25 · `parts/htf-alignment` 05 |
+| Key liquidity (PDH/PDL · Asia · KEY TF ใหญ่) | `parts/msnr-*` 05 · `parts/ka-pro` 13 · `parts/openmarket-sfp-sbr-rbs` 03, 09 |
+| Breaker / Limit ที่ SBR-RBS | `parts/openmarket-sfp-sbr-rbs` 08 · `parts/sfp` 12 |
+| Displacement · FVG | `parts/sfp` 05 · `sequence.pine` · `parts/htf-alignment` (HTF FVG) |
+| QT / AMDX / ⛓ Chain | `qt-engine.pine` · `parts/msnr-*` 19–20, 23, 27 · `parts/ka-pro` 14, 29 · `parts/htf-alignment` |
+| ออเดอร์ · สถิติ · แผนตั้งไม้ | `parts/ka-pro` 15–17, 22–23, 27 · `parts/htf-ce05` 08, 10 · `parts/sfp` 10 |

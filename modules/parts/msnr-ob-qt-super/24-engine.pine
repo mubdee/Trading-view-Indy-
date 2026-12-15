@@ -1,0 +1,540 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 24 · Engine ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 2546–3081) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–23 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Engine ─────────
+if barstate.isconfirmed and inCalc
+    // ── SMT หลายทามเฟรม
+    if useSMT
+        f_smtTF(st1, smtU1, smtTf1, sn1, g1L, g1H, g1T, x1L, x1H)
+        f_smtTF(st2, smtU2, smtTf2, sn2, g2L, g2H, g2T, x2L, x2H)
+    // ── Sweep ของ TF ใหญ่ (M15 / M30 / H1 / H4) → เส้นบนกราฟเล็ก
+    if showHSw and inDay and hsU1 and hn1
+        f_hswDraw(hsTf1, w1H, w1HT, w1WH, w1L, w1LT, w1WL, w1T)
+    if showHSw and inDay and hsU2 and hn2
+        f_hswDraw(hsTf2, w2H, w2HT, w2WH, w2L, w2LT, w2WL, w2T)
+    if showHSw and inDay and hsU3 and hn3
+        f_hswDraw(hsTf3, w3H, w3HT, w3WH, w3L, w3LT, w3WL, w3T)
+    if showHSw and inDay and hsU4 and hn4
+        f_hswDraw(hsTf4, w4H, w4HT, w4WH, w4L, w4LT, w4WL, w4T)
+    // ── HTF levels: โหลดชุดใหม่จาก TF ใหญ่ทุกครั้งที่แท่ง TF ใหญ่เปลี่ยน (ทะลุ / flip / แตะ คำนวณใน TF นั้นแล้ว)
+    if nb1 or nb2 or not lvBuilt
+        array<Lvl> oldH = lvH.copy()
+        lvH.clear()
+        if h2On
+            f_lvLoad(h2P, h2K, h2B, h2G, h2T, h2F, 2, tf2T, mtH, oldH)
+        if h1On
+            f_lvLoad(h1P, h1K, h1B, h1G, h1T, h1F, 1, tf1T, mtH, oldH)
+        lvBuilt := true
+
+    // ── LTF MSNR levels
+    if not na(ph)
+        if not na(hiP) and not na(loP) and loB > hiB and ph > hiP
+            bqLvl := hiP
+            bqT   := hiT
+            bqBrk := loP
+            bqInv := ph
+        hiP := ph
+        hiT := time[pvR]
+        hiB := bar_index - pvR
+        if useAV
+            f_add(lvL, ph, hiT, -1, "A", 0, "", 60)
+    if not na(pl)
+        if not na(loP) and not na(hiP) and hiB > loB and pl < loP
+            uqLvl := loP
+            uqT   := loT
+            uqBrk := hiP
+            uqInv := pl
+        loP := pl
+        loT := time[pvR]
+        loB := bar_index - pvR
+        if useAV
+            f_add(lvL, pl, loT, 1, "V", 0, "", 60)
+    if not na(bqLvl)
+        if close > bqInv
+            bqLvl := na
+        else if close < bqBrk
+            if useQM
+                f_add(lvL, bqLvl, bqT, -1, "QM", 0, "", 60)
+            bqLvl := na
+    if not na(uqLvl)
+        if close < uqInv
+            uqLvl := na
+        else if close > uqBrk
+            if useQM
+                f_add(lvL, uqLvl, uqT, 1, "QM", 0, "", 60)
+            uqLvl := na
+    if useOCL and bearOCL
+        f_add(lvL, close[1], time[1], -1, "OCL", 0, "", 60)
+    if useOCL and bullOCL
+        f_add(lvL, close[1], time[1], 1, "OCL", 0, "", 60)
+
+    int nL0 = lvL.size()
+    if nL0 > 0
+        for i = nL0 - 1 to 0
+            Lvl l = lvL.get(i)
+            if bar_index > l.born
+                int r = f_break(l, close)
+                if r == 2
+                    l.ln.delete()
+                    l.lb.delete()
+                    lvL.remove(i)
+                else if r == 0
+                    f_touch(l)
+
+    f_prune()
+    int sty = styG
+
+    // ── ติดตามผลจุดเข้า + Flip (Breaker) เมื่อโดน SL
+    if trackEn and enA.size() > 0
+        array<EnT> nf = array.new<EnT>()
+        for x in enA
+            if x.st == 0 and bar_index > x.bar
+                bool up = x.d == 1
+                if not x.touched and (up ? low <= x.ep : high >= x.ep)
+                    x.touched := true
+                bool slHit = up ? low <= x.sl : high >= x.sl
+                bool tpHit = up ? high >= x.tp : low <= x.tp
+                if slHit
+                    f_enClose(x, -1)
+                    if flipOn and not x.flip
+                        int   d2  = -x.d
+                        float ex2 = up ? high : low
+                        for j = 0 to math.min(bar_index - x.bar, 300)
+                            ex2 := up ? math.max(ex2, high[j]) : math.min(ex2, low[j])
+                        float sl2 = ex2 + d2 * -1 * slA * atr
+                        sl2 := up ? math.max(sl2, x.ep + slA * atr) : math.min(sl2, x.ep - slA * atr)
+                        float rk2 = math.max(math.abs(x.ep - sl2), syminfo.mintick)
+                        float tp2 = f_target(d2, rk2 * minRR, x.ep)
+                        if na(tp2)
+                            tp2 := x.ep + d2 * rk2 * fbR
+                        float rr2 = math.abs(tp2 - x.ep) / rk2
+                        // จุดเข้าเดิมจาง (Score ต่ำ / Q1 Asia) → Flip จางด้วย · สวน Storyline = จาง
+                        bool  wkS = needStory and sty != d2
+                        bool  wk2 = x.weak or wkS
+                        // ป้ายสั้น + อยู่ใต้เส้น (ไม่ทับป้ายจุดเข้าเดิมที่ราคาเดียวกัน) · รายละเอียดอยู่ใน tooltip
+                        string t2 = (d2 == 1 ? "▲ Flip" : "▼ Flip") + " · Breaker" + (wkS ? " · สวน Storyline" : x.weak ? " · จากจุดจาง" : "")
+                        string tp2t = "Flip " + (d2 == 1 ? "Buy " : "Sell ") + str.tostring(x.ep, format.mintick) + ": จุดเข้าเดิม (" + (up ? "Buy" : "Sell") + " " + x.gr + ") โดน SL → โซนเดิมกลายเป็น Breaker\nSL " + str.tostring(sl2, format.mintick) + " · TP " + str.tostring(tp2, format.mintick) + " (1:" + str.tostring(rr2, "#.#") + ")"
+                        [le2, lb2] = f_markEntry(d2, x.ep, sl2, tp2, rr2, t2, tp2t, wk2, true)
+                        EnT fe = EnT.new(d2, x.ep, sl2, tp2, bar_index, false, 0, wk2, true, "Flip", le2, lb2, t2, -1, "Flip · ไม่คิด Score (จุดเข้าเดิม " + x.gr + " โดน SL → Breaker)")
+                        nf.push(fe)
+                        if not wk2
+                            alert("MSNR×SMC: เกิดจุดเข้า Flip " + (d2 == 1 ? "▲ " : "▼ ") + str.tostring(x.ep, format.mintick) + " · Breaker | SL อ้างอิง " + str.tostring(sl2, format.mintick) + " | TP อ้างอิง " + str.tostring(tp2, format.mintick) + " | RR 1:" + str.tostring(rr2, "#.#") + " | " + syminfo.ticker, alert.freq_once_per_bar_close)
+                else if tpHit
+                    f_enClose(x, x.touched ? 1 : -3)
+                else if (bar_index - x.bar) * float(chSec) >= enExpH * 3600.0
+                    f_enClose(x, 2)
+        for y in nf
+            f_enAdd(y)
+            lastE := y
+
+    // ── รอ MSS / เช็ก FVG
+    bool zoneAlive = not na(zTime) and time - zTime <= int(zoneH * 3600000)
+    if ss == 3
+        bool fvgOk = dir == 1 ? low > high[2] : high < low[2]
+        if fvgOk
+            ss := 31
+        else
+            line.delete(msL)
+            ss := zoneAlive ? 1 : 0
+    if ss == 2 and bar_index > swBar
+        if (dir == 1 and low < swWk) or (dir == -1 and high > swWk)
+            line.delete(msL)
+            ss := zoneAlive ? 1 : 0
+        else if trigCd and (dir == 1 ? cdU.bar : cdD.bar) >= swBar
+            // CISD ตรงทิศหลัง Sweep → ยืนยันทันที (MSS = คะแนน +1 ถ้าปิดทะลุแล้ว)
+            mssAt := (dir == 1 and close > mLvl) or (dir == -1 and close < mLvl)
+            mDisp := math.abs(close - open)
+            kzHit := kzHit or inKz
+            ss := reqFvg ? 3 : 31
+        else if not trigCd and ((dir == 1 and close > mLvl) or (dir == -1 and close < mLvl))
+            bool dispOk = not reqDisp or math.abs(close - open) >= dispAtr * atr
+            if dispOk
+                mDisp := math.abs(close - open)
+                kzHit := kzHit or inKz
+                ss := reqFvg ? 3 : 31
+            else
+                line.delete(msL)
+                ss := zoneAlive ? 1 : 0
+        else if bar_index - swBar > mssWin
+            line.delete(msL)
+            ss := zoneAlive ? 1 : 0
+        else
+            line.set_x2(msL, time)
+
+    // ── D: Sweep เกิดใน Chain แล้ว Chain จบก่อน MSS → ยกเลิก Setup
+    if ss == 2 and chOn and chGate and swChN > 0 and not chAct
+        line.delete(msL)
+        skip := (dir == 1 ? "▲ " : "▼ ") + "ยกเลิก · Chain " + swChTx + " จบก่อน MSS"
+        ss := zoneAlive ? 1 : 0
+
+    // ── MSS ยืนยัน → ตั้ง Limit ที่เลเวล MSNR
+    if ss == 31
+        int mx = reqFvg ? time[1] : time
+        if showSM and (not trigCd or mssAt)
+            line.set_x2(msL, mx)
+            line.set_style(msL, line.style_solid)
+            line.set_color(msL, dir == 1 ? colS : colR)
+            f_keepL(msL)
+            f_keepB(label.new(mx, mLvl, "MSS", xloc=xloc.bar_time, style=label.style_label_lower_right, color=cNone, textcolor=dir == 1 ? colS : colR, size=txtSz))
+        msL := na
+        // ขาของ MSS: ไส้ sweep → จุดสุดหลัง sweep · 50% = เส้นแบ่ง Premium / Discount
+        float legX = swWk
+        for j = 0 to math.min(bar_index - swBar, 300)
+            legX := dir == 1 ? math.max(legX, high[j]) : math.min(legX, low[j])
+        float eq = (swWk + legX) / 2
+        [ep, et, ov] = f_entry(dir, swWk, mBody, zP, eq)
+        // v3: จุดเข้าอยู่ฝั่ง Premium (ไกลจุด Sweep) → ใช้ CE 50% ของขา MSS แทน
+        if not na(ep) and (dir == 1 ? ep > eq : ep < eq)
+            ep := eq
+            et := "CE 50%"
+            ov := math.abs(eq - zP) <= math.max(atr * confA, syminfo.mintick)
+        bool  inPD  = not na(ep) and (dir == 1 ? ep <= eq : ep >= eq)
+        bool  dOk   = mDisp >= dispAtr * atr
+        // v3: FVG ในขา MSS ที่ยังไม่ถูกเติม (รวม FVG ของแท่ง MSS)
+        bool  fOk   = reqFvg
+        float ext   = dir == 1 ? 1e10 : -1e10
+        for j = 0 to math.min(bar_index - swBar, 300)
+            if fOk
+                break
+            float g2 = dir == 1 ? high[j + 2] : low[j + 2]
+            float g0 = dir == 1 ? low[j] : high[j]
+            if not na(g2) and (dir == 1 ? g0 > g2 and ext > g2 : g0 < g2 and ext < g2)
+                fOk := true
+            ext := dir == 1 ? math.min(ext, low[j]) : math.max(ext, high[j])
+        // PO3: Buy ใต้ Open ของแท่ง TF A (H4) ปัจจุบัน / Sell เหนือ Open · ใช้เมื่อ TF A ใหญ่กว่ากราฟ
+        float oA    = cAO.size() > 0 ? cAO.get(cAO.size() - 1) : na
+        bool  po3   = po3On and not na(ep) and not na(oA) and (dir == 1 ? ep < oA : ep > oA)
+        bool  kzOk  = kzOn and kzHit
+        int   sc    = (swKey ? 1 : 0) + (dOk ? 1 : 0) + (fOk ? 1 : 0) + (ov ? 1 : 0) + (inPD ? 1 : 0) + (kzOk ? 1 : 0) + (smtHit ? 1 : 0) + (po3 ? 1 : 0)
+        // PRO: OB ทับ Entry · AMDX (เฉพาะ TF ที่คำนวณ QT ได้)
+        string obTf  = obOn and obScore ? ob_hit(dir, ep, swBar) : ""
+        bool   obOk  = obTf != ""
+        int    qsDir = qsDirG
+        int    qdDir = qdDirG
+        int    qsUse = qt90Ok ? qsDir : 0
+        int    qtDir = qsUse != 0 ? qsUse : qtDayOk ? qdDir : 0
+        bool   ssOk  = (qt90Ok and f_ssmt(qcS) == dir) or (qtDayOk and f_ssmt(qcD) == dir)
+        bool   smtOk = smtHit or ssOk
+        bool   psp   = pspOn and useSMT and f_psp(bar_index - swBar)
+        bool   amdx  = amdOn and not na(ep) and qtDir == dir
+        // CISD ตรงทิศ เกิดตั้งแต่แท่ง Sweep ถึงแท่ง MSS นี้
+        CisdEv cdE   = dir == 1 ? cdU : cdD
+        bool   cdHit = cdE.bar >= swBar
+        bool   cdOk  = cisdOn and cdHit and (not trigCd or cdE.q)
+        if cdHit and inDay
+            f_cdDraw(cdE, dir)
+        // SSMT แยกแต้ม (ssmtPt) · ปิด = รวมในแต้ม SMT แบบเดิม
+        sc += (obOk ? 1 : 0) + (qtMode == QT_SC and amdx ? 1 : 0) + (ssmtPt ? (ssOk ? 1 : 0) : (smtOk and not smtHit ? 1 : 0)) + (psp ? 1 : 0) + (cdOk ? 1 : 0)
+        // ⛓ Chain: อยู่ใน Chain ตอน Sweep หรือตอน MSS · เฟสใช้ Chain ตอน MSS ก่อน (ไม่มี → ตอน Sweep)
+        bool   chSw  = swChN > 0
+        bool   inCh  = chOn and (chAct or chSw)
+        int    chPU  = chAct ? chP : swChP
+        string chTU  = chAct ? chTx : swChTx
+        // ทิศที่คาด: Q3 = ทิศ QT (90m → วัน → Storyline) · Q4 = กฎ Q4 ของ QT วัน (→ QT 90m)
+        int    chExp = chPU == 2 ? (qtDir != 0 ? qtDir : sty) : chPU == 3 ? (qdDir != 0 ? qdDir : qtDir) : 0
+        bool   chB   = inCh and ((chPU == 1 or chPU == 4) ? chSw and swChP == chPU : (chPU == 2 or chPU == 3) ? chExp == dir : false)
+        bool   chSm  = chSOn and inCh and (ssOk or (cdOk and cdE.q))
+        bool   styOk = storyPt and sty == dir
+        bool   msOk  = trigCd and mssAt
+        sc += (chB ? 1 : 0) + (chSm ? 1 : 0) + (styOk ? 1 : 0) + (msOk ? 1 : 0)
+        // D: แท่ง MSS อยู่ใน Chain + Sweep เกิดก่อน Chain เริ่มไม่เกิน 90 นาที · E: Q1 สัปดาห์ / ศุกร์ / Q1 เดือน
+        bool   chGOk = chAct and not na(swTm) and not na(chT0) and swTm >= chT0 - 5400000
+        string chWhy = chOn and chNoQ1 and inCh and chPU == 0 ? "Chain Q1 (สะสม)" : chOn and chGate and not chGOk ? "นอก Chain" : chWQ1 and chWQ == 0 ? "Q1 สัปดาห์ (จันทร์)" : chFri and chWQ == -1 ? "วันศุกร์" : chMQ1 and chMQ == 0 ? "Q1 เดือน (สัปดาห์แรก)" : ""
+        string qtWhy = qtDayOk and qtNoA and qtDQ == 0 ? "AMDX: Q1 Asia (สะสม)" : amdOn and qtMode == QT_REQ and not amdx ? "AMDX: สวนทิศ QT" : chWhy
+        // v3: ADR หมด / Storyline H1+H4 ไม่ตรง / สวน TDO → จุดเข้าจาง
+        bool dUp  = close > (dHi + dLo) / 2
+        bool adrX = not na(adr5) and not na(dHi) and dHi - dLo >= 0.9 * adr5 and (dir == 1 ? dUp : not dUp)
+        bool styX = needStory and h1On and h2On and (story1 != dir or story2 != dir)
+        bool tdoX = qtDayOk and not na(qdTO) and not na(ep) and (dir == 1 ? ep > qdTO : ep < qdTO)
+        qtWhy := qtWhy != "" ? qtWhy : adrX ? "ADR หมด" : styX ? "Storyline H1/H4 ไม่ตรงกัน" : tdoX ? "สวน Daily Open (TDO)" : ""
+        ckTxt := (swKey ? "✓" : "✗") + "Key " + (dOk ? "✓" : "✗") + "Disp " + (fOk ? "✓" : "✗") + "FVG " + (ov ? "✓" : "✗") + "HTF " + (inPD ? "✓" : "✗") + "PD" + (kzOn ? " " + (kzOk ? "✓" : "✗") + "KZ" : "") + " " + (ssmtPt ? (smtHit ? "✓" : "✗") + "SMT " + (ssOk ? "✓" : "✗") + "SSMT" : (smtHit ? "✓" : ssOk ? "✓S" : "✗") + "SMT") + (po3On ? " " + (po3 ? "✓" : "✗") + "PO3" : "") + (obOn and obScore ? " " + (obOk ? "✓OB " + obTf : "✗OB") : "") + (amdOn ? " " + (amdx ? "✓" : "✗") + "AMDX" : "") + (pspOn and useSMT ? " " + (psp ? "✓" : "✗") + "PSP" : "") + (cisdOn ? " " + (cdOk ? "✓" + (cdE.q ? "qCISD" : "tCISD") + (cdE.key != "" ? "@" + cdE.key : "") : "✗CISD") : "") + (chOn ? " " + (chB ? "✓" : "✗") + "⛓" + (inCh ? chTU + " " + f_chQs(chPU) : "") : "") + (chSOn ? " " + (chSm ? "✓" : "✗") + "⛓S" : "") + (storyPt ? " " + (styOk ? "✓" : "✗") + "Story" : "") + (trigCd ? " " + (msOk ? "✓" : "✗") + "MSS" : "")
+        tSc := sc
+        if na(ep)
+            skip := (dir == 1 ? "▲ " : "▼ ") + "ข้าม · ไม่มีเลเวลใน Discount/Premium"
+            ss   := 0
+        else
+            bool isLow = sc < scMax - minMiss
+            skip   := ""
+            enP    := ep
+            enTxt  := et
+            enOb   := obTf
+            enWeak := isLow or qtWhy != ""
+            enWhy  := isLow ? "Score ต่ำ" : qtWhy
+            ss     := (enWeak and not showWeak) ? 0 : 41
+            if enWeak and not showWeak
+                skip := (dir == 1 ? "▲ " : "▼ ") + "ข้าม · " + enWhy + " · " + f_grade(sc, scMax) + " " + str.tostring(sc) + "/" + str.tostring(scMax)
+    // ── โหมดดูจุดเข้า: มาร์กจุดเข้า + SL/TP อ้างอิงจาง แล้วหาจุดต่อไปทันที (ไม่รอผลไม้)
+    if ss == 41
+        float ep   = enP
+        sigMss := enWeak ? 0 : dir
+        float sl   = dir == 1 ? swWk - slA * atr : swWk + slA * atr
+        float risk = math.max(math.abs(ep - sl), syminfo.mintick)
+        float tp   = f_target(dir, risk * minRR, ep)
+        if na(tp)
+            tp := ep + dir * risk * fbR
+        enP  := ep
+        slP  := sl
+        tpP  := tp
+        rrV  := math.abs(tp - ep) / risk
+        string gr  = f_grade(tSc, scMax) + " " + str.tostring(tSc) + "/" + str.tostring(scMax)
+        string tag = enTxt + (zTxt != "" ? " · " + zTxt : "") + (enOb != "" ? " · OB " + enOb : "")
+        string txt = (dir == 1 ? "▲ จุดเข้า " : "▼ จุดเข้า ") + str.tostring(ep, format.mintick) + " · " + gr + " · " + tag + (enWeak ? " · " + enWhy : "")
+        // MSS ฝั่งตรงข้ามเกิดแล้ว → จุดเข้าเดิมที่ยังเปิดอยู่ฝั่งตรงข้าม = ล้ม
+        if trackEn and enA.size() > 0
+            for x in enA
+                if x.st == 0 and x.d == -dir and x.bar < bar_index
+                    f_enClose(x, -2)
+        [le0, lb0] = f_markEntry(dir, ep, sl, tp, rrV, txt, ckTxt, enWeak, false)
+        EnT ne = EnT.new(dir, ep, sl, tp, bar_index, false, 0, enWeak, false, gr, le0, lb0, txt, tSc, ckTxt)
+        f_enAdd(ne)
+        lastE := ne
+        lastTxt := txt + " · SL " + str.tostring(sl, format.mintick) + " · TP " + str.tostring(tp, format.mintick) + " (1:" + str.tostring(rrV, "#.#") + ") · " + str.format_time(time, "dd/MM HH:mm", "Asia/Bangkok")
+        lastDir := enWeak ? 0 : dir
+        if not enWeak
+            alert("MSNR×SMC: เกิดจุดเข้า " + (dir == 1 ? "▲ " : "▼ ") + str.tostring(ep, format.mintick) + " · " + gr + " · " + tag + " [" + ckTxt + "] | SL อ้างอิง " + str.tostring(sl, format.mintick) + " | TP อ้างอิง " + str.tostring(tp, format.mintick) + " | RR 1:" + str.tostring(rrV, "#.#") + " | " + syminfo.ticker, alert.freq_once_per_bar_close)
+        ss := 0
+
+    // ── โซนหมดอายุ / ราคาวิ่งทะลุโซน
+    if ss == 1
+        bool runThrough = dir == 1 ? close < zP - zoneSw * zAtr - tol : close > zP + zoneSw * zAtr + tol
+        bool runAway    = dir == 1 ? close > zP + zAway * zAtr : close < zP - zAway * zAtr
+        if not zoneAlive or runThrough or runAway
+            ss := 0
+
+    // ── แตะเลเวล HTF Fresh → เปิดโซนรอ Sweep
+    int nH = lvH.size()
+    if nH > 0
+        for i = 0 to nH - 1
+            Lvl l = lvH.get(i)
+            if f_touch(l) and inDay and ss <= 1 and inSess and (not needStory or sty == l.kind)
+                ss    := 1
+                dir   := l.kind
+                zP    := l.price
+                zTxt  := l.tf + " " + l.tag
+                zBar  := bar_index
+                zTime := time
+                skip := ""
+    // ── PRO: แตะโซน OB (TF ใหญ่ / ทุก OB) → เปิดโซนรอ Sweep · ขอบใกล้ราคา = zP
+    if obOn and obPoi != "ปิด" and inDay and ss <= 1 and inSess and obZones.size() > 0
+        for z in obZones
+            int od = z.isSup ? -1 : 1
+            if z.touchBar == bar_index and (obPoi == "ทุก OB" or z.src > 0) and (not needStory or sty == od)
+                ss   := 1
+                dir  := od
+                zP   := z.isSup ? z.bot : z.top
+                zTxt  := z.tfTxt + " OB"
+                zBar  := bar_index
+                zTime := time
+                skip := ""
+
+    // ── Liquidity swings (ไส้) + Sweep
+    if not na(msPH)
+        lsHT := time[mL]
+    if not na(msPL)
+        lsLT := time[mL]
+    float eqT = math.max(eqTol * atr, syminfo.mintick)
+    if not na(sph)
+        bool isEq = false
+        if sHP.size() > 0
+            for i = 0 to sHP.size() - 1
+                if math.abs(sHP.get(i) - sph) <= eqT
+                    sHE.set(i, true)
+                    isEq := true
+        sHP.push(sph)
+        sHB.push(bar_index - sLen)
+        sHT.push(time[sLen])
+        sHE.push(isEq)
+        sHX.push(xPk)
+        if sHP.size() > 60
+            sHP.shift()
+            sHB.shift()
+            sHT.shift()
+            sHE.shift()
+            sHX.shift()
+        // SMT แบบ swing: ทองทำ High ที่สูงกว่า แต่เงินทำ High ที่ต่ำกว่า = Bearish SMT
+        if useSMT and not na(pGH) and not na(pXH) and not na(xPk) and sph > pGH and xPk < pXH
+            smtDBar := bar_index
+            smtDT   := time[sLen]
+            if showSMT and inDay
+                f_smtMark(pHT, pGH, time[sLen], sph, f_tfTxt(timeframe.period), false, chSec * 1000, false)
+        pGH := sph
+        st0.rgh := na
+        st0.rxh := na
+        pHT := time[sLen]
+        pXH := xPk
+    if not na(spl)
+        bool isEq = false
+        if sLP.size() > 0
+            for i = 0 to sLP.size() - 1
+                if math.abs(sLP.get(i) - spl) <= eqT
+                    sLE.set(i, true)
+                    isEq := true
+        sLP.push(spl)
+        sLB.push(bar_index - sLen)
+        sLT.push(time[sLen])
+        sLE.push(isEq)
+        sLX.push(xVal)
+        if sLP.size() > 60
+            sLP.shift()
+            sLB.shift()
+            sLT.shift()
+            sLE.shift()
+            sLX.shift()
+        // SMT แบบ swing: ทองทำ Low ที่ต่ำกว่า แต่เงินทำ Low ที่สูงกว่า = Bullish SMT
+        if useSMT and not na(pGL) and not na(pXL) and not na(xVal) and spl < pGL and xVal > pXL
+            smtUBar := bar_index
+            smtUT   := time[sLen]
+            if showSMT and inDay
+                f_smtMark(pGT, pGL, time[sLen], spl, f_tfTxt(timeframe.period), true, chSec * 1000, false)
+        pGL := spl
+        st0.rgl := na
+        st0.rxl := na
+        pGT := time[sLen]
+        pXL := xVal
+    float  uSwP = na
+    int    uSwT = na
+    bool   uKey = false
+    string uTag = ""
+    float  uX   = na
+    float  dSwP = na
+    int    dSwT = na
+    bool   dKey = false
+    string dTag = ""
+    float  dX   = na
+    if sLP.size() > 0
+        for i = sLP.size() - 1 to 0
+            float p = sLP.get(i)
+            if bar_index - sLB.get(i) > liqAge
+                sLP.remove(i)
+                sLB.remove(i)
+                sLT.remove(i)
+                sLE.remove(i)
+                sLX.remove(i)
+            else if low < p
+                if close > p and bar_index - sLB.get(i) - 1 >= sGap
+                    if sLE.get(i)
+                        uKey := true
+                        uTag := "EQL"
+                    if na(uSwP) or p < uSwP
+                        uSwP := p
+                        uSwT := sLT.get(i)
+                        uX   := sLX.get(i)
+                sLP.remove(i)
+                sLB.remove(i)
+                sLT.remove(i)
+                sLE.remove(i)
+                sLX.remove(i)
+    if sHP.size() > 0
+        for i = sHP.size() - 1 to 0
+            float p = sHP.get(i)
+            if bar_index - sHB.get(i) > liqAge
+                sHP.remove(i)
+                sHB.remove(i)
+                sHT.remove(i)
+                sHE.remove(i)
+                sHX.remove(i)
+            else if high > p
+                if close < p and bar_index - sHB.get(i) - 1 >= sGap
+                    if sHE.get(i)
+                        dKey := true
+                        dTag := "EQH"
+                    if na(dSwP) or p > dSwP
+                        dSwP := p
+                        dSwT := sHT.get(i)
+                        dX   := sHX.get(i)
+                sHP.remove(i)
+                sHB.remove(i)
+                sHT.remove(i)
+                sHE.remove(i)
+                sHX.remove(i)
+    // Key liquidity: PDH/PDL · Asia H/L (ไส้ทะลุแล้วปิดกลับ)
+    bool hitPDL = useKey and pdhOn and not na(pdl) and low < pdl and close > pdl and (na(usedPDL) or pdl != usedPDL)
+    bool hitAL  = useKey and asiaOn and not na(aL) and not inAsia and low < aL and close > aL
+    bool hitPDH = useKey and pdhOn and not na(pdh) and high > pdh and close < pdh and (na(usedPDH) or pdh != usedPDH)
+    bool hitAH  = useKey and asiaOn and not na(aH) and not inAsia and high > aH and close < aH
+    if hitPDL or hitAL
+        float kp = hitPDL ? pdl : aL
+        uKey := true
+        uTag := hitPDL ? "PDL" : "Asia L"
+        if na(uSwP) or kp < uSwP
+            uSwP := kp
+        // ไม่มี swing ติดมา → ขาที่ส่งราคามา Sweep เริ่มที่ swing high ล่าสุด (ระดับ MSS = swing ฝั่งตรงข้ามล่าสุด)
+        if na(uSwT)
+            uSwT := na(lsHT) ? time[math.min(bar_index, 20)] : lsHT
+    if hitPDH or hitAH
+        float kp = hitPDH ? pdh : aH
+        dKey := true
+        dTag := hitPDH ? "PDH" : "Asia H"
+        if na(dSwP) or kp > dSwP
+            dSwP := kp
+        if na(dSwT)
+            dSwT := na(lsLT) ? time[math.min(bar_index, 20)] : lsLT
+
+    // บันทึก Liquidity ที่ถูกกวาดล่าสุด (จุดสำคัญของ CISD) · ทุกแท่ง ไม่ขึ้นกับสถานะ Setup
+    if not na(uSwP) or hitPDL or hitAL
+        lqUBar := bar_index
+        lqULo  := low
+        lqUTag := hitPDL ? "PDL" : hitAL ? "Asia L" : uTag == "EQL" ? "EQL" : "Swing L"
+    if not na(dSwP) or hitPDH or hitAH
+        lqDBar := bar_index
+        lqDHi  := high
+        lqDTag := hitPDH ? "PDH" : hitAH ? "Asia H" : dTag == "EQH" ? "EQH" : "Swing H"
+    // Sweep นับเฉพาะในโซน HTF และตรงทิศ · ระดับ MSS = high/low สุดของขาที่ส่งราคาไป sweep
+    // v3: ไส้ต้องเลยเลเวล 0.05–2 ATR (ตัดไส้แค่แตะ / ทะลุลึกจนเปลี่ยนเทรนด์)
+    bool bullSw = ss == 1 and dir == 1 and not na(uSwP) and low <= zP + zoneSw * zAtr and uSwP - low >= 0.05 * atr and uSwP - low <= 2.0 * atr
+    bool bearSw = ss == 1 and dir == -1 and not na(dSwP) and high >= zP - zoneSw * zAtr and high - dSwP >= 0.05 * atr and high - dSwP <= 2.0 * atr
+    if bullSw or bearSw
+        int   swT = bullSw ? uSwT : dSwT
+        float swP = bullSw ? uSwP : dSwP
+        float m   = na
+        int   mt  = na
+        float mb  = na
+        for j = 1 to 300
+            if time[j] < swT
+                break
+            if bullSw and (na(m) or high[j] > m)
+                m  := high[j]
+                mt := time[j]
+                mb := math.max(open[j], close[j])
+            if bearSw and (na(m) or low[j] < m)
+                m  := low[j]
+                mt := time[j]
+                mb := math.min(open[j], close[j])
+        if not na(m) and ((bullSw and m > close) or (bearSw and m < close))
+            ss    := 2
+            swWk  := bullSw ? low : high
+            swBar := bar_index
+            mLvl  := m
+            mT    := mt
+            mBody := mb
+            swKey := bullSw ? uKey : dKey
+            swTag := bullSw ? uTag : dTag
+            kzHit := inKz
+            swChN  := chAct ? chN : 0
+            swChP  := chAct ? chP : -1
+            swChTx := chAct ? chTx : ""
+            swTm   := time
+            // SMT: เงินไม่ทะลุ swing เดียวกันตอนทอง sweep · หรือมี SMT แบบ swing เกิดไม่นานก่อนหน้า
+            bool swSmt = useSMT and (bullSw ? (not na(uX) and not na(xLo) and xLo > uX) : (not na(dX) and not na(xHi) and xHi < dX))
+            int  dd    = bullSw ? 1 : -1
+            bool htfSm = f_smtAct(st1, smtU1, smtTf1) == dd or f_smtAct(st2, smtU2, smtTf2) == dd
+            htfSm := htfSm or f_smtNow(st1, smtU1, smtTf1) == dd or f_smtNow(st2, smtU2, smtTf2) == dd
+            // v3: SMT TF กราฟต้องอยู่ที่ swing ที่ถูก Sweep (หรือหลังจากนั้น)
+            int  swRef = bullSw ? uSwT : dSwT
+            bool smNear = bullSw ? (bar_index - smtUBar <= liqAge and (na(swRef) or nz(smtUT) >= swRef - chSec * 1000)) : (bar_index - smtDBar <= liqAge and (na(swRef) or nz(smtDT) >= swRef - chSec * 1000))
+            smtHit := swSmt or htfSm or smNear
+            if bullSw and hitPDL
+                usedPDL := pdl
+            if bullSw and hitAL
+                aL := na
+            if bearSw and hitPDH
+                usedPDH := pdh
+            if bearSw and hitAH
+                aH := na
+            if showSM
+                f_evLine(line.new(swT, swP, time, swP, xloc=xloc.bar_time, color=colSw, width=lw, style=line.style_dotted), time)
+                f_sweepMark(time, swWk, "Sweep" + (swTag != "" ? " " + swTag : "") + (swSmt ? " · SMT" : ""), bullSw, swSmt ? colSMT : colSw)
+                if not trigCd
+                    msL := line.new(mt, m, time, m, xloc=xloc.bar_time, color=color.new(bullSw ? colS : colR, 40), width=lw, style=line.style_dashed)
+

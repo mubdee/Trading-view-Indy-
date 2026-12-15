@@ -1,0 +1,413 @@
+// ═══ MODULE PART: smc-cb · 06 · FUNCTIONS ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 600–1008) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–05 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ FUNCTIONS ═════════════════════════
+f_near(Setup s, Zone z) =>
+    s.buy ? z.top : z.bot
+
+f_far(Setup s, Zone z) =>
+    s.buy ? z.bot : z.top
+
+// ความลึกของราคาในขา: 0 = ปลายขา (TP) · 1 = ต้นขา
+f_dep(Setup s, float p) =>
+    d = s.org - s.ext
+    d != 0 and not na(p) ? (p - s.ext) / d : na
+
+f_fibP(Setup s, float f) =>
+    s.ext + (s.org - s.ext) * f
+
+f_buf() =>
+    slBufU == "ATR" ? slBuf * atrC : slBuf * syminfo.mintick
+
+f_sl(Setup s, Zone z) =>
+    s.buy ? z.bot - f_buf() : z.top + f_buf()
+
+// TP: ปลายขา · (โหมด TP ที่ POI + Confirm ไส้) = POI ฝั่งตรงข้ามที่ใกล้สุดก่อนถึงปลายขา
+f_tp(Setup s, float en, float sl) =>
+    float  tp = s.ext
+    string tx = s.buy ? "TP High" : "TP Low"
+    if not s.cBody and cfWick == "TP ที่ POI"
+        rk = math.abs(en - sl)
+        arr = s.buy ? supA : demA
+        float  best = na
+        string bk   = ""
+        if arr.size() > 0
+            for z in arr
+                if not z.dead and not z.touched
+                    p  = s.buy ? z.bot : z.top
+                    ok = s.buy ? (p > en and p < s.ext) : (p < en and p > s.ext)
+                    rr = rk > 0 ? math.abs(p - en) / rk : 0.0
+                    if ok and (minRR <= 0 or rr >= minRR)
+                        if na(best) or (s.buy ? p < best : p > best)
+                            best := p
+                            bk   := z.kind
+        if not na(best)
+            tp := best
+            tx := "TP POI (" + bk + ")"
+    [tp, tx]
+
+// มี swing (เกิดหลัง BOS) อยู่ในโซน / ชิดขอบโซนไหม
+f_liq(Setup s, Zone z) =>
+    bool ok = false
+    tol = liqTol * atrC
+    ps  = s.buy ? lpP : lhP
+    ts  = s.buy ? lpT : lhT
+    if ps.size() > 0
+        for i = ps.size() - 1 to 0
+            if ts.get(i) <= s.bT
+                break
+            p = ps.get(i)
+            if s.buy ? (p <= z.top + tol and p >= z.bot) : (p >= z.bot - tol and p <= z.top)
+                ok := true
+                break
+    ok
+
+// ระดับ confluence ในโซน: [จำนวน (สูงสุด 3), ชื่อ, ราคาเข้า]
+f_conf(Setup s, Zone z) =>
+    tol = confTol * atrC
+    lo  = z.bot - tol
+    hi  = z.top + tol
+    int    cnt  = 0
+    string nm   = ""
+    float  pick = na
+    arr = s.buy ? lvB : lvS
+    if arr.size() > 0
+        for l in arr
+            isMs = l.kind == "A" or l.kind == "V"
+            if ((isMs and useA) or (not isMs and useSBR)) and l.t >= s.orgT and l.p >= lo and l.p <= hi
+                cnt += 1
+                if not str.contains(nm, l.kind)
+                    nm := nm + " + " + l.kind
+                if na(pick) or (entryAt == "Nearest" ? (s.buy ? l.p > pick : l.p < pick) : (s.buy ? l.p < pick : l.p > pick))
+                    pick := l.p
+    if useQM and not na(s.qm) and s.qm >= lo and s.qm <= hi
+        cnt += 1
+        nm := nm + " + QM"
+        if na(pick) or (entryAt == "Nearest" ? (s.buy ? s.qm > pick : s.qm < pick) : (s.buy ? s.qm < pick : s.qm > pick))
+            pick := s.qm
+    [math.min(cnt, 3), nm, pick]
+
+// TF ของโซนใช้ได้: เล็กกว่า Structure TF และไม่เกิน M30
+f_tfOk(Setup s, Zone z) =>
+    f_sec(z.tf) < f_sec(s.tfS) and f_sec(z.tf) <= 1800
+
+// โซน TF อื่นที่ซ้อนทับ: [จำนวน, ชื่อ, ขอบใกล้ราคาของส่วนที่ซ้อน]
+f_ovInfo(Setup s, Zone z) =>
+    int    cnt = 0
+    string nm  = ""
+    float  ie  = f_near(s, z)
+    tolT = f_sec(s.tfS) * 1000
+    arr = s.buy ? demA : supA
+    if arr.size() > 0
+        for o in arr
+            same = o.t == z.t and o.tf == z.tf and o.top == z.top and o.bot == z.bot
+            if not same and not o.dead and f_tfOk(s, o) and o.t >= s.orgT - tolT and math.min(o.top, z.top) >= math.max(o.bot, z.bot)
+                cnt += 1
+                tag = o.kind + " " + f_tfName(o.tf)
+                if not str.contains(nm, tag)
+                    nm := nm + " + " + tag
+                ie := s.buy ? math.min(ie, o.top) : math.max(ie, o.bot)
+    [cnt, nm, ie]
+
+// ★ ของโซน: [คะแนน, ชื่อ, ราคาเข้า, จำนวนที่ซ้อน]
+f_zinfo(Setup s, Zone z) =>
+    [cc, nm, pk] = f_conf(s, z)
+    [oc, onm, ie] = f_ovInfo(s, z)
+    int sc = 0
+    sc += z.touched ? 0 : 1
+    sc += not na(s.idm) and f_dep(s, f_near(s, z)) > f_dep(s, s.idm) ? 1 : 0
+    sc += f_liq(s, z) ? 1 : 0
+    sc += f_dep(s, f_far(s, z)) >= fib2 ? 1 : 0
+    sc += s.disp ? 1 : 0
+    sc += s.cBody ? 1 : 0
+    sc += cc
+    sc += math.min(oc, 3)
+    en = not na(pk) ? pk : ie
+    [sc, z.kind + " " + f_tfName(z.tf) + onm + nm, en, oc + cc]
+
+// เลือกโซน: ซ้อนมากสุด + ใกล้ 0.786 (หรือ ★ สูงสุด)
+f_pick(Setup s, float minFar, float minNear) =>
+    arr = s.buy ? demA : supA
+    Zone  best  = na
+    int   bestS = -1
+    int   bestO = -1
+    float bestZ = na
+    float bestD = na
+    tolT = f_sec(s.tfS) * 1000
+    p7   = f_fibP(s, fib2)
+    if arr.size() > 0
+        for z in arr
+            if z.dead or (reqFresh and z.touched) or z.t < s.orgT - tolT or not f_tfOk(s, z)
+                continue
+            if (z.kind == "OB" and not useOBz) or (z.kind != "OB" and not useSDz)
+                continue
+            dn = f_dep(s, f_near(s, z))
+            df = f_dep(s, f_far(s, z))
+            if na(dn) or na(df) or dn <= 0 or dn >= 1 or df < minFar or dn < minNear
+                continue
+            if reqIdm and not na(s.idm) and dn <= f_dep(s, s.idm)
+                continue
+            [sc, nm, en, ovc] = f_zinfo(s, z)
+            if sc < minScore
+                continue
+            if minRR > 0
+                sl = f_sl(s, z)
+                [tp, tx] = f_tp(s, en, sl)
+                rk = math.abs(en - sl)
+                if rk <= 0 or math.abs(tp - en) / rk < minRR
+                    continue
+            dz = p7 > z.top ? p7 - z.top : p7 < z.bot ? z.bot - p7 : 0.0
+            bool better = pickMode == "★ สูงสุด" ? (sc > bestS or (sc == bestS and dn < bestD)) : (ovc > bestO or (ovc == bestO and (na(bestZ) or dz < bestZ)))
+            if better
+                best  := z
+                bestS := sc
+                bestO := ovc
+                bestZ := dz
+                bestD := dn
+    best
+
+// ย้ายไปโซน 2 (คืน true ถ้าย้ายได้)
+f_toZ2(Setup s) =>
+    bool ok = s.zLvl == 1 and useZ2 and not na(s.z)
+    if ok
+        s.after  := f_dep(s, f_far(s, s.z)) - 1e-9
+        s.zLvl   := 2
+        s.z      := na
+        s.z2     := na
+        s.st     := 0
+        s.filled := false
+        s.entry  := na
+    ok
+
+// หาเวลาแท่งจริงบนกราฟ ที่ราคา = ระดับของ TF ใหญ่ (เส้นจะตรงแท่ง)
+f_mapT(float p, int t0, int span, bool hi) =>
+    int r = t0
+    if not na(p) and not na(t0)
+        tol = syminfo.mintick * 0.5
+        lim = math.min(bar_index, 4400)
+        for k = 0 to lim
+            tk = time[k]
+            if tk < t0
+                break
+            if tk < t0 + span and math.abs((hi ? high[k] : low[k]) - p) <= tol
+                r := tk
+    r
+
+// แท่งแรกบนกราฟที่ปิดทะลุระดับ ภายในแท่งทะลุของ TF ใหญ่
+f_mapBrk(float p, int t0, int span, bool buy) =>
+    int r = t0
+    if not na(p) and not na(t0)
+        lim = math.min(bar_index, 4400)
+        for k = 0 to lim
+            tk = time[k]
+            if tk < t0
+                break
+            if tk < t0 + span and (buy ? close[k] > p : close[k] < p)
+                r := tk
+    r
+
+// ปลายขา = Low (Sell) / High (Buy) ตั้งแต่เวลา t0 จนถึงตอนนี้
+f_extSince(int t0, bool buy) =>
+    float e  = buy ? high : low
+    int   et = time
+    lim = math.min(bar_index, 1900)
+    for k = 0 to lim
+        if time[k] < t0
+            break
+        if buy ? high[k] > e : low[k] < e
+            e  := buy ? high[k] : low[k]
+            et := time[k]
+    [e, et]
+
+// สถานะการทะลุของ TF หนึ่ง หลังเวลา orgT: 1 = เนื้อ · -1 = ล่าสุดเป็นไส้ · 0 = ยังไม่ทะลุ
+f_cStateTF(string tf, bool buy, int orgT) =>
+    st = f_st(tf)
+    bt = buy ? st.bUpT : st.bDnT
+    ok = buy ? st.cUp : st.cDn
+    recent = not na(bt) and bt >= orgT
+    recent and ok ? 1 : recent ? -1 : 0
+
+// QM = ไหล่ซ้าย: body ของ swing ล่าสุดก่อน swing ที่ถูกทะลุ (ต้องต่ำกว่า/สูงกว่าหัว = ต้นขา)
+f_qm(Setup s) =>
+    float q = na
+    ps = s.buy ? lpP : lhP
+    ts = s.buy ? lpT : lhT
+    bs = s.buy ? lpB : lhB
+    if ps.size() > 0
+        for i = ps.size() - 1 to 0
+            if ts.get(i) < s.lvlT
+                p = ps.get(i)
+                if s.buy ? (p > s.org and p < s.lvl) : (p < s.org and p > s.lvl)
+                    q := bs.get(i)
+                break
+    q
+
+// IDM ของขา จาก TF ที่กำหนด (ต้องอยู่ในขา) → [ราคา, เวลาแท่งจริง]
+f_idmFor(string tfE, string tfS, bool buy, float org, int orgT, float ext, int bT) =>
+    stE = f_st(tfE)
+    float id  = buy ? stE.idUp : stE.idDn
+    int   idT = buy ? stE.idUpT : stE.idDnT
+    bool ok = not na(id) and not na(idT) and idT >= orgT and idT <= bT + f_sec(tfS) * 1000 and (buy ? (id > org and id < ext) : (id < org and id > ext))
+    float rp = ok ? id : na
+    int   rt = ok ? f_mapT(id, idT, f_sec(tfE) * 1000, not buy) : na
+    [rp, rt]
+
+f_create(St st, bool buy) =>
+    s = Setup.new()
+    s.buy   := buy
+    s.tfS   := st.tf
+    s.tfC   := f_lower(st.tf)
+    s.tfE   := f_lower(s.tfC)
+    s.idmTf := s.tfE
+    s.choch := st.choch
+    s.disp  := st.disp
+    s.lvl   := st.lvl
+    s.bT    := st.bT
+    s.org   := st.org
+    [e, et] = f_extSince(st.bT, buy)
+    s.ext  := e
+    s.extT := et
+    [id, idT] = f_idmFor(s.tfE, st.tf, buy, st.org, st.orgT, e, st.bT)
+    s.idm  := id
+    s.idmT := idT
+    spS = f_sec(st.tf) * 1000
+    s.bTc  := f_mapBrk(st.lvl, st.bT, spS, buy)
+    s.lvlT := f_mapT(st.lvl, st.lvlT, spS, buy)
+    s.orgT := f_mapT(st.org, st.orgT, spS, not buy)
+    s.qm   := f_qm(s)
+    stC0 = f_st(s.tfC)
+    s.cBt  := stC0.bT
+    s.cSt   := f_cStateTF(s.tfC, buy, s.orgT)
+    s.cBody := s.cSt == 1
+    s
+
+f_del(line l) =>
+    if not na(l)
+        l.delete()
+
+f_del(label l) =>
+    if not na(l)
+        l.delete()
+
+f_del(box b) =>
+    if not na(b)
+        b.delete()
+
+f_clear(Setup s) =>
+    f_del(s.lBos)
+    f_del(s.bBos)
+    f_del(s.lIdm)
+    f_del(s.bIdm)
+    f_del(s.f1)
+    f_del(s.f6)
+    f_del(s.f7)
+    f_del(s.f0)
+    f_del(s.f1L)
+    f_del(s.f6L)
+    f_del(s.f7L)
+    f_del(s.f0L)
+    f_del(s.bx1)
+    f_del(s.bx2)
+    f_del(s.enl)
+    f_del(s.tpl)
+    f_del(s.sll)
+    f_del(s.enLb)
+    f_del(s.tpLb)
+    f_del(s.slLb)
+
+f_draw(Setup s, bool faded, int rt) =>
+    col = faded ? color.new(color.gray, 35) : s.buy ? bullCol : bearCol
+    sz  = f_size(txtSize)
+    lbC = color.new(color.black, 100)
+    tfN = f_tfName(s.tfS)
+    if showBos and not na(s.lvlT)
+        s.lBos := line.new(s.lvlT, s.lvl, s.bTc, s.lvl, xloc = xloc.bar_time, color = col)
+        s.bBos := label.new(math.round((s.lvlT + s.bTc) / 2), s.lvl, tfN + (s.choch ? " CHoCH" : " BOS"), xloc = xloc.bar_time, style = s.buy ? label.style_label_down : label.style_label_up, color = lbC, textcolor = col, size = sz)
+    if showIdm and not na(s.idm)
+        s.lIdm := line.new(s.idmT, s.idm, rt, s.idm, xloc = xloc.bar_time, color = color.new(col, 40), style = line.style_dashed)
+        if not faded
+            s.bIdm := label.new(rt, s.idm, "IDM " + f_tfName(s.idmTf) + (s.idmTf == s.tfC ? " · LQ" : "") + (s.idmSw ? " ✔" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = lbC, textcolor = col, size = sz)
+    if showFib
+        fc = faded ? color.new(color.gray, 60) : color.new(chart.fg_color, 50)
+        p6 = f_fibP(s, fib1)
+        p7 = f_fibP(s, fib2)
+        s.f1 := line.new(s.orgT, s.org, rt, s.org, xloc = xloc.bar_time, color = fc)
+        s.f6 := line.new(s.orgT, p6, rt, p6, xloc = xloc.bar_time, color = fc, style = line.style_dotted)
+        s.f7 := line.new(s.orgT, p7, rt, p7, xloc = xloc.bar_time, color = fc, style = line.style_dotted)
+        s.f0 := line.new(s.orgT, s.ext, rt, s.ext, xloc = xloc.bar_time, color = fc)
+        if not faded
+            s.f1L := label.new(rt, s.org, tfN + " 1 (" + str.tostring(s.org, format.mintick) + ")", xloc = xloc.bar_time, style = label.style_label_left, color = lbC, textcolor = fc, size = size.tiny)
+            s.f6L := label.new(rt, p6, str.tostring(fib1), xloc = xloc.bar_time, style = label.style_label_left, color = lbC, textcolor = fc, size = size.tiny)
+            s.f7L := label.new(rt, p7, str.tostring(fib2), xloc = xloc.bar_time, style = label.style_label_left, color = lbC, textcolor = fc, size = size.tiny)
+            s.f0L := label.new(rt, s.ext, tfN + " 0 (" + str.tostring(s.ext, format.mintick) + ")", xloc = xloc.bar_time, style = label.style_label_left, color = lbC, textcolor = fc, size = size.tiny)
+    zc = s.buy ? zBullCol : zBearCol
+    if not na(s.z)
+        txt = tfN + " · โซน " + str.tostring(s.zLvl) + " · " + s.zTxt + " ★" + str.tostring(s.zSc)
+        s.bx1 := box.new(s.z.t, s.z.top, rt, s.z.bot, xloc = xloc.bar_time, border_color = faded ? color.new(color.gray, 60) : color.new(col, 20), border_width = faded ? 1 : 2, bgcolor = faded ? color.new(color.gray, 90) : zc, text = txt, text_size = size.tiny, text_color = color.new(chart.fg_color, faded ? 50 : 15), text_halign = text.align_right)
+    if showZ2 and not faded and not na(s.z2)
+        [sc2, nm2, pk2, ov2] = f_zinfo(s, s.z2)
+        txt2 = tfN + " · โซน 2 · " + nm2 + " ★" + str.tostring(sc2)
+        s.bx2 := box.new(s.z2.t, s.z2.top, rt, s.z2.bot, xloc = xloc.bar_time, border_color = color.new(col, 60), bgcolor = color.new(zc, 92), text = txt2, text_size = size.tiny, text_color = color.new(chart.fg_color, 40), text_halign = text.align_right)
+    if not na(s.z) and not na(s.entry) and (s.filled or not faded)
+        x1 = s.filled ? s.fillT : time
+        s.enl := line.new(x1, s.entry, rt, s.entry, xloc = xloc.bar_time, color = col, width = 2)
+        s.tpl := line.new(x1, s.tp, rt, s.tp, xloc = xloc.bar_time, color = col, style = line.style_dashed)
+        s.sll := line.new(x1, s.sl, rt, s.sl, xloc = xloc.bar_time, color = color.new(color.gray, 20), style = line.style_dashed)
+        if not faded
+            s.enLb := label.new(rt, s.entry, "Entry " + str.tostring(s.entry, format.mintick) + " · " + s.zTxt, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(col, 85), textcolor = col, size = sz)
+            s.tpLb := label.new(rt, s.tp, s.tpTxt + " " + str.tostring(s.tp, format.mintick) + " · " + str.tostring(s.rr, "#.#") + "R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(col, 80), textcolor = col, size = sz)
+            s.slLb := label.new(rt, s.sl, "SL " + str.tostring(s.sl, format.mintick), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.gray, 80), textcolor = color.gray, size = sz)
+
+// จบ setup: ทำให้จาง + ป้ายผล (setup ที่ยังไม่มีโซน / ไม่ได้แสดง = ไม่เก็บไว้บนกราฟ)
+f_finish(Setup s, string res, color rc) =>
+    s.st  := 3
+    s.why := res
+    f_clear(s)
+    if keepDone and f_vis(s.tfS) and (s.hadZ or s.filled)
+        f_draw(s, true, time)
+        y = s.filled ? s.entry : na(s.z) ? s.lvl : f_near(s, s.z)
+        s.rl := label.new(time, y, f_tfName(s.tfS) + " " + res, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(rc, 75), textcolor = rc, size = size.tiny)
+        doneA.push(s)
+        if doneA.size() > maxDone
+            o = doneA.shift()
+            f_clear(o)
+            f_del(o.rl)
+
+f_status(Setup s) =>
+    string r = "⏳ รอ BOS / CHoCH ตาม Bias"
+    if not na(s)
+        r := switch s.st
+            3 => s.why
+            2 => "● เข้าแล้ว · โซน " + str.tostring(s.zLvl)
+            1 => "⏳ รอแท่งยืนยัน · ปิดเลย " + str.tostring(s.cfLvl, format.mintick)
+            => cfWick == "ไม่เข้า" and s.cSt != 1 ? "⏳ รอ " + f_tfName(s.tfC) + " ทะลุด้วยเนื้อ (ยังไม่ตั้งออเดอร์)" : na(s.z) ? "⏳ ไม่มีโซนผ่านเกณฑ์ (Fib · ★ · Fresh · IDM · RR)" : reqLiq and not f_liq(s, s.z) ? "⏳ โซน " + str.tostring(s.zLvl) + " · รอ swing ที่โซน" : "⏳ รอราคาถึงโซน " + str.tostring(s.zLvl)
+    r
+
+f_sym(Setup s) =>
+    na(s) or s.st == 3 ? "–" : (s.buy ? "▲" : "▼") + (s.st == 2 ? "●" : s.st == 1 or (not na(s.z) and s.cSt == 1) ? "◐" : "○")
+
+// setup สำหรับ Dashboard: เข้าแล้ว > รอยืนยัน > มีโซนพร้อม > รออยู่ · เท่ากัน = TF ใหญ่กว่า
+f_dashSel() =>
+    Setup best = na
+    int   bp   = -1
+    int   bi   = -1
+    for [i, s] in curA
+        if not na(s) and f_vis(s.tfS)
+            p = s.st == 2 ? 5 : s.st == 1 ? 4 : s.st == 0 and not na(s.z) and s.cSt == 1 ? 3 : s.st == 0 ? 2 : 1
+            if p > bp
+                best := s
+                bp   := p
+                bi   := i
+    best
+
+// การทะลุครั้งเดียวกัน: TF เล็กทะลุในแท่งทะลุของ TF ใหญ่ หรือทะลุระดับเดียวกัน
+f_same(int loBT, float loLvl, string hiTf, int hiBT, float hiLvl) =>
+    (loBT >= hiBT and loBT < hiBT + f_sec(hiTf) * 1000) or math.abs(loLvl - hiLvl) <= 0.1 * atrC
+
+// รวม setup ของ TF เล็กเข้ากับ TF ใหญ่ (ลบออกเงียบ ๆ)
+f_drop(Setup s, string byTf) =>
+    s.st  := 3
+    s.why := "รวมเป็น setup " + byTf
+    f_clear(s)
+

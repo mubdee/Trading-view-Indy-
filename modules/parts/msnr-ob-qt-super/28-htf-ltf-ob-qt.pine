@@ -1,0 +1,79 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 28 · จัดป้ายคอลัมน์ขวา (เลเวล HTF/LTF · OB · QT) ไม่ให้ทับกัน ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 3487–3562) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–27 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// ███ จัดป้ายคอลัมน์ขวา (เลเวล HTF/LTF · OB · QT) ไม่ให้ทับกัน ███
+// เรียงตามราคา → ป้ายที่ห่างกันไม่ถึง labSep ดันขึ้นไปทีละขั้น (ราคาเส้นไม่เปลี่ยน แค่ย้ายตัวหนังสือ)
+// ════════════════════════════════════════════════════════════════
+if barstate.islast
+    array<label> cl = array.new<label>()
+    array<float> cy = array.new<float>()
+    for l in lvH
+        if not na(l.lb)
+            if label.get_text(l.lb) != ""
+                cl.push(l.lb)
+                cy.push(l.price)
+    for l in lvL
+        if label.get_text(l.lb) != ""
+            cl.push(l.lb)
+            cy.push(l.price)
+    for z in obZones
+        if not na(z.lb)
+            if label.get_text(z.lb) != ""
+                cl.push(z.lb)
+                cy.push(z.isSup ? z.bot : z.top)
+    for lb in qtLb
+        cl.push(lb)
+        cy.push(label.get_y(lb))
+    // ป้าย SMT? เรียลไทม์ที่อยู่ใกล้แท่งปัจจุบัน (≤ 20 แท่ง) → จัดรวมกับคอลัมน์ขวาให้หลบกัน
+    int tNear = time[math.min(bar_index, 20)]
+    if not na(lvU)
+        if label.get_x(lvU) >= tNear
+            cl.push(lvU)
+            cy.push(label.get_y(lvU))
+    if not na(lvD)
+        if label.get_x(lvD) >= tNear
+            cl.push(lvD)
+            cy.push(label.get_y(lvD))
+    int nCl = cl.size()
+    if nCl > 1
+        array<int> ix = cy.sort_indices()
+        // 1) เรียงตามราคา · ข้อความซ้ำที่ติดกัน (เช่น M5 Demand OB 2 โซนซ้อน) แสดงอันเดียว · ดันขึ้นให้ห่างกัน labSep
+        array<label> ol = array.new<label>()
+        array<float> oy = array.new<float>()
+        array<float> ny = array.new<float>()
+        float  prev  = na
+        string prevT = ""
+        for k = 0 to nCl - 1
+            int    i  = ix.get(k)
+            float  y  = cy.get(i)
+            string tx = label.get_text(cl.get(i))
+            if not na(prev) and tx == prevT and y < prev + labSep
+                label.set_text(cl.get(i), "")
+                continue
+            float y2 = na(prev) ? y : math.max(y, prev + labSep)
+            ol.push(cl.get(i))
+            oy.push(y)
+            ny.push(y2)
+            prev  := y2
+            prevT := tx
+        // 2) กลุ่มป้ายที่ติดกัน: เลื่อนลงให้กึ่งกลางกลุ่มอยู่ตรงเส้นจริง (ไม่ลอยขึ้นไปทางเดียว) · ไม่ชนกลุ่มก่อนหน้า
+        int   m  = ny.size()
+        int   a  = 0
+        float pE = na
+        while a < m
+            int b = a
+            while b + 1 < m and ny.get(b + 1) - ny.get(b) <= labSep * 1.001
+                b += 1
+            float dy = 0.0
+            for k = a to b
+                dy += ny.get(k) - oy.get(k)
+            float sh = math.max(dy / (b - a + 1), 0.0)
+            if not na(pE)
+                sh := math.max(math.min(sh, ny.get(a) - (pE + labSep)), 0.0)
+            for k = a to b
+                ny.set(k, ny.get(k) - sh)
+                label.set_y(ol.get(k), ny.get(k))
+            pE := ny.get(b)
+            a  := b + 1

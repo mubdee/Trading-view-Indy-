@@ -1,0 +1,113 @@
+// ═══ MODULE PART: smc-structure-pro · 04 · OB DETECT (จาก Super) ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 400–508) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ OB DETECT (จาก Super) ═══════════════════════════
+// แท่ง OB = [o+2], แท่ง 2 = [o+1], แท่ง 3 = [o] (แท่งยืนยัน) · แท่งก่อนหน้า OB = [o+3] … [o+2+obPrevN]
+ob_detect(int o, float mh, bool dw) =>
+    float a    = ta.atr(14)
+    bool  wickMode = obCreate == "Wick to Wick"
+    float bTop = math.max(open[o + 2], close[o + 2])
+    float bBot = math.min(open[o + 2], close[o + 2])
+    bool  pSup = true
+    bool  pDem = true
+    if obPrevOn
+        for k = 1 to obPrevN
+            if high[o + 2 + k] > high[o + 2]
+                pSup := false
+            if low[o + 2 + k] < low[o + 2]
+                pDem := false
+    bool  dispOk = obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]
+    // ---- Supply
+    bool  c1S  = obReqOpp ? close[o + 2] > open[o + 2] : true
+    float c3T  = wickMode ? high[o] : math.max(open[o], close[o])
+    float sTop = math.max(high[o + 2], high[o + 1])
+    float sBot = dw ? low[o + 2] : bBot
+    bool  qS   = (not obSweep or high[o + 2] > high[o + 3]) and (not obEngulf or close[o + 1] < low[o + 2]) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
+    bool  sup  = c1S and close[o + 1] < open[o + 1] and c3T < low[o + 2] and pSup and dispOk and qS
+    // ---- Demand
+    bool  c1D  = obReqOpp ? close[o + 2] < open[o + 2] : true
+    float c3B  = wickMode ? low[o] : math.min(open[o], close[o])
+    float dBot = math.min(low[o + 2], low[o + 1])
+    float dTop = dw ? high[o + 2] : bTop
+    bool  qD   = (not obSweep or low[o + 2] < low[o + 3]) and (not obEngulf or close[o + 1] > high[o + 2]) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
+    bool  dem  = c1D and close[o + 1] > open[o + 1] and c3B > high[o + 2] and pDem and dispOk and qD
+    [sup, sTop, sBot, dem, dTop, dBot, time[o + 2]]
+
+[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = ob_detect(0, obMaxHA, obDraw == "Wick")
+
+f_obPush(array<float> zT, array<float> zB, array<int> zS, array<int> zt, array<int> zM, array<int> zN, bool sup, float top, float bot, int t1, int cap) =>
+    // โซนใหม่ทับโซนเดิมฝั่งเดียวกัน → ใช้โซนใหม่
+    int n = zT.size()
+    if n > 0
+        for i = n - 1 to 0
+            if (zS.get(i) == 1) == sup and bot <= zT.get(i) and top >= zB.get(i)
+                zT.remove(i)
+                zB.remove(i)
+                zS.remove(i)
+                zt.remove(i)
+                zM.remove(i)
+                zN.remove(i)
+    zT.push(top)
+    zB.push(bot)
+    zS.push(sup ? 1 : 0)
+    zt.push(t1)
+    zM.push(0)
+    zN.push(bar_index)
+    int c = 0
+    for v in zS
+        if (v == 1) == sup
+            c += 1
+    if c > cap
+        for i = 0 to zS.size() - 1
+            if (zS.get(i) == 1) == sup
+                zT.remove(i)
+                zB.remove(i)
+                zS.remove(i)
+                zt.remove(i)
+                zM.remove(i)
+                zN.remove(i)
+                break
+    c
+
+// TF ใหญ่: เทรนด์ (IDM) + OB คำนวณใน TF นั้นเอง → ชุดเดียวกันทุก TF กราฟ
+f_htfOb(float obMh, bool obDw, int obCap, bool obWickRm, bool idmOn) =>
+    [oS, oST, oSB, oD, oDT, oDB, oT1] = ob_detect(0, obMh, obDw)
+    [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27] = f_ms(idmOn)
+    var array<float> zT = array.new<float>()
+    var array<float> zB = array.new<float>()
+    var array<int>   zS = array.new<int>()
+    var array<int>   zt = array.new<int>()
+    var array<int>   zM = array.new<int>()
+    var array<int>   zN = array.new<int>()
+    int m = zT.size()
+    if m > 0
+        for i = m - 1 to 0
+            if bar_index > zN.get(i)
+                bool  sup = zS.get(i) == 1
+                float tp  = zT.get(i)
+                float bt  = zB.get(i)
+                bool  rm  = sup ? (obWickRm ? high > tp : close > tp) : (obWickRm ? low < bt : close < bt)
+                if rm
+                    zT.remove(i)
+                    zB.remove(i)
+                    zS.remove(i)
+                    zt.remove(i)
+                    zM.remove(i)
+                    zN.remove(i)
+                else if zM.get(i) == 0 and (sup ? high >= bt : low <= tp)
+                    zM.set(i, 1)
+    if oS
+        f_obPush(zT, zB, zS, zt, zM, zN, true, oST, oSB, oT1, obCap)
+    if oD
+        f_obPush(zT, zB, zS, zt, zM, zN, false, oDT, oDB, oT1, obCap)
+    string oTs = zT.join(",")
+    string oBs = zB.join(",")
+    string oSs = zS.join(",")
+    string ots = zt.join(",")
+    string oMs = zM.join(",")
+    [x0[1], oTs[1], oBs[1], oSs[1], ots[1], oMs[1]]
+
+[tA, o1T, o1B, o1S, o1t, o1M] = request.security(syminfo.tickerid, tf1E, f_htfOb(obMaxHAH, obDrawH == "Wick", obMaxH, obRemove == "Wick fully through", useIdm), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[tB, o2T, o2B, o2S, o2t, o2M] = request.security(syminfo.tickerid, tf2E, f_htfOb(obMaxHAH, obDrawH == "Wick", obMaxH, obRemove == "Wick fully through", useIdm), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+

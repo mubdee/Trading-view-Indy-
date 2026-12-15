@@ -1,0 +1,39 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 11 · State ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 852–886) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–10 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── State ─────────
+// MSS: swing ฝั่งตรงข้ามล่าสุด (ความยาว mssLen หรือเท่า sLen)
+int   mL   = mssLen > 0 ? mssLen : sLen
+float msPH = ta.pivothigh(high, mL, mL)
+float msPL = ta.pivotlow(low, mL, mL)
+var int lsHT = na        // เวลา swing high ล่าสุด (ไส้) → ใช้หาระดับ MSS ตอน Sweep Key liquidity
+var int lsLT = na
+
+var float hiP = na
+var int   hiT = na
+var int   hiB = na
+var float loP = na
+var int   loT = na
+var int   loB = na
+var float bqLvl = na
+var int   bqT   = na
+var float bqBrk = na
+var float bqInv = na
+var float uqLvl = na
+var int   uqT   = na
+var float uqBrk = na
+var float uqInv = na
+
+// liquidity swings (ไส้)
+var array<float> sLP = array.new<float>()
+var array<int>   sLB = array.new<int>()
+var array<int>   sLT = array.new<int>()
+var array<bool>  sLE = array.new<bool>()
+var array<bool>  sHE = array.new<bool>()
+var array<float> sLX = array.new<float>()
+var array<float> sHX = array.new<float>()
+var array<float> sHP = array.new<float>()
+var array<int>   sHB = array.new<int>()
+var array<int>   sHT = array.new<int>()
+

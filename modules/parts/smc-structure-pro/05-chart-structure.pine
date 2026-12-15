@@ -1,0 +1,51 @@
+// ═══ MODULE PART: smc-structure-pro · 05 · CHART STRUCTURE ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 509–555) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ CHART STRUCTURE ═══════════════════════════
+[mT, mBrk, mBrkL, mBrkT, mSwp, mSwpL, mSwpT, mCf, mCfL, mCfT, mHiP, mHiT, mLoP, mLoT, mSH, mSHT, mSL, mSLT, mLH, mLHT, mLL, mLLT, mIL, mILT, mIH, mIHT, mHiOk, mLoOk] = f_ms(useIdm)
+float atrC = ta.atr(14)
+
+// BOS / CHoCH — realtime: แท่งยังไม่ปิดแสดงเป็น "BOS ?" / "CHoCH ?" (Break preview) · ปิดแท่งแล้วจึงยืนยัน
+if showBos and mBrk != 0 and not na(mBrkT)
+    color c  = mBrk > 0 ? cBull : cBear
+    bool  ch = math.abs(mBrk) == 2
+    line.new(mBrkT, mBrkL, time, mBrkL, xloc = xloc.bar_time, color = c, style = ch ? line.style_solid : line.style_dashed, width = ch ? 2 : 1)
+    label.new(math.floor((mBrkT + time) / 2), mBrkL, (ch ? "CHoCH" : "BOS") + (barstate.isconfirmed ? "" : " ?"), xloc = xloc.bar_time, style = mBrk > 0 ? label.style_label_down : label.style_label_up, color = cNone, textcolor = c, size = size.tiny)
+
+// IDM ที่ยืนยันสวิง (IDM ที่ถูกแทนที่โดยไม่ถูกกวาดจะไม่ถูกวาด)
+if showIdm and useIdm and mCf != 0 and not na(mCfT)
+    line.new(mCfT, mCfL, time, mCfL, xloc = xloc.bar_time, color = cIdm, style = line.style_dotted)
+    label.new(math.floor((mCfT + time) / 2), mCfL, "IDM", xloc = xloc.bar_time, style = mCf == 1 ? label.style_label_up : label.style_label_down, color = cNone, textcolor = cIdm, size = size.tiny)
+
+// HH / HL / LH / LL + EQH / EQL
+var float pH  = na
+var int   pHT = na
+var float pL  = na
+var int   pLT = na
+if not na(mHiP) and not na(mHiT) and mHiT != nz(pHT)
+    string tg = na(pH) ? "H" : mHiP > pH ? "HH" : "LH"
+    if showHL
+        label.new(mHiT, mHiP, tg, xloc = xloc.bar_time, style = label.style_label_down, color = cNone, textcolor = tg == "HH" ? cBull : cBear, size = size.tiny)
+    if showEq and not na(pH) and math.abs(mHiP - pH) <= atrC * eqTol
+        line.new(pHT, pH, mHiT, mHiP, xloc = xloc.bar_time, color = cLiq, style = line.style_dotted)
+        label.new(math.floor((pHT + mHiT) / 2), math.max(pH, mHiP), "EQH", xloc = xloc.bar_time, style = label.style_label_down, color = cNone, textcolor = cLiq, size = size.tiny)
+    pH  := mHiP
+    pHT := mHiT
+if not na(mLoP) and not na(mLoT) and mLoT != nz(pLT)
+    string tg = na(pL) ? "L" : mLoP < pL ? "LL" : "HL"
+    if showHL
+        label.new(mLoT, mLoP, tg, xloc = xloc.bar_time, style = label.style_label_up, color = cNone, textcolor = tg == "HL" ? cBull : cBear, size = size.tiny)
+    if showEq and not na(pL) and math.abs(mLoP - pL) <= atrC * eqTol
+        line.new(pLT, pL, mLoT, mLoP, xloc = xloc.bar_time, color = cLiq, style = line.style_dotted)
+        label.new(math.floor((pLT + mLoT) / 2), math.min(pL, mLoP), "EQL", xloc = xloc.bar_time, style = label.style_label_up, color = cNone, textcolor = cLiq, size = size.tiny)
+    pL  := mLoP
+    pLT := mLoT
+
+// Sweep ✕ (LQ ถูกกวาด / เบรกหลอก) — วาดครั้งเดียวต่อเลเวล
+var int lastSwpT = na
+if showSwp and mSwp != 0 and not na(mSwpL) and mSwpT != nz(lastSwpT)
+    lastSwpT := mSwpT
+    line.new(mSwpT, mSwpL, time, mSwpL, xloc = xloc.bar_time, color = cLiq, style = line.style_dashed)
+    label.new(bar_index, mSwpL, "✕", style = label.style_label_center, color = cNone, textcolor = cLiq, size = size.small)
+

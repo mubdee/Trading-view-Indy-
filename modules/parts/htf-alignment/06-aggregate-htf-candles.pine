@@ -1,0 +1,43 @@
+// ═══ MODULE PART: htf-alignment · 06 · AGGREGATE HTF CANDLES ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 254–292) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–05 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ AGGREGATE HTF CANDLES ═══════════════════════
+for [i, g] in G
+    if g.on
+        bool isNew = false
+        int  st = time
+        int  q  = 0
+        if g.anch
+            int b = int(math.floor((time - dayStart) / g.ms))
+            isNew := dayNew or b != g.bucket or g.cs.size() == 0
+            st := dayStart + b * g.ms
+            g.bucket := b
+            if g.qm > 0
+                q := (b % 4) + 1
+        else
+            isNew := chg.get(i) or g.cs.size() == 0
+        if isNew
+            if smtChart and g.ms >= smtMinMs and g.cs.size() >= 2
+                f_chartSmt(g)
+            g.cs.push(HC.new(open, high, low, close, st, bar_index, bar_index, bar_index, c1h, c1l, c2h, c2l, q))
+            if g.cs.size() > g.n + 8
+                g.cs.shift()
+        else
+            HC c = g.cs.last()
+            c.c := close
+            if high > c.h
+                c.h  := high
+                c.hB := bar_index
+            if low < c.l
+                c.l  := low
+                c.lB := bar_index
+            if not na(c1h)
+                c.ch1 := na(c.ch1) ? c1h : math.max(c.ch1, c1h)
+            if not na(c1l)
+                c.cl1 := na(c.cl1) ? c1l : math.min(c.cl1, c1l)
+            if not na(c2h)
+                c.ch2 := na(c.ch2) ? c2h : math.max(c.ch2, c2h)
+            if not na(c2l)
+                c.cl2 := na(c.cl2) ? c2l : math.min(c.cl2, c2l)
+

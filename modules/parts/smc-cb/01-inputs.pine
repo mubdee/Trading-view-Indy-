@@ -1,0 +1,92 @@
+// ═══ MODULE PART: smc-cb · 01 · INPUTS ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 16–103) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ INPUTS ═════════════════════════
+grpV = "⓪ แสดง Setup"
+showAll = input.bool(true, "แสดงทุก TF", group = grpV, tooltip = "ติ๊ก = เห็น setup ทุก TF บนกราฟ · Dashboard แสดงตัวที่ใกล้เข้าออเดอร์ที่สุด\nไม่ติ๊ก = แสดงเฉพาะ TF ที่เลือกด้านล่าง (กราฟ + Dashboard + Stats)")
+showTf  = input.string("M15", "ถ้าไม่ติ๊ก: แสดงเฉพาะ", options = ["H4", "H1", "M30", "M15"], group = grpV)
+
+grpB = "① Bias D1"
+biasMode = input.string("Structure + Candle", "Bias", options = ["Structure + Candle", "Structure", "Candle", "Off"], group = grpB, tooltip = "Structure = ทิศของการทะลุ swing D1 ครั้งล่าสุดที่ปิดด้วยเนื้อเทียน\nCandle = แท่ง D1 เมื่อวาน: ปิดเลย High/Low แท่งก่อน · ไส้กวาด High/Low แล้วปิดกลับ · ปิดอยู่ 1/3 บน/ล่างของแท่ง\nStructure + Candle = ใช้ทิศ Structure · ถ้าแท่งเมื่อวานสวนทาง = งดเทรด\nOff = รับทั้งสองฝั่ง")
+dLen     = input.int(3, "D1 Swing Left/Right", minval = 1, group = grpB)
+
+grpS = "② Structure TF (BOS / CHoCH)"
+useH4     = input.bool(true, "H4", inline = "tf", group = grpS)
+useH1     = input.bool(true, "H1", inline = "tf", group = grpS)
+useM30    = input.bool(true, "M30", inline = "tf", group = grpS)
+useM15    = input.bool(true, "M15", inline = "tf", group = grpS, tooltip = "แต่ละ TF มี setup ของตัวเอง (ทำงานพร้อมกัน)\nTF ใหญ่กับ TF เล็กทะลุ swing เดียวกัน / ในแท่งทะลุเดียวกัน = รวมเป็น setup ของ TF ใหญ่สุดตัวเดียว (TF เล็ก = Confirm)\nBOS ใหม่ของ TF เดียวกัน = แทน setup เดิมของ TF นั้น (ถ้ายังไม่เข้า)")
+sLeft     = input.int(5, "Swing: Left", minval = 1, inline = "sw", group = grpS)
+sRight    = input.int(2, "Right", minval = 1, inline = "sw", group = grpS, tooltip = "ใช้กับทุก TF\nLeft = จำนวนแท่งก่อน swing · Right = จำนวนแท่งหลัง swing ที่ต้องไม่ทำ Low/High ใหม่")
+bGap      = input.int(1, "เว้นแท่งระหว่าง swing กับแท่งทะลุ อย่างน้อย", minval = 0, maxval = 20, group = grpS, tooltip = "แท่งที่ทะลุต้องห่างจากแท่ง swing อย่างน้อยกี่แท่ง (นับแท่งที่อยู่ตรงกลาง)\n1 = ต้องมีอย่างน้อย 1 แท่งคั่น · แท่งที่ติดกับ swing ทะลุ = ไม่นับเป็น BOS/CHoCH และ swing นั้นใช้ไม่ได้\n0 = ปิด")
+breakMode = input.string("Close", "ทะลุด้วย", options = ["Close", "Full Body"], group = grpS, tooltip = "Close = ราคาปิดเลย swing\nFull Body = ทั้ง open และ close เลย swing\nทะลุแค่ไส้ = ไม่นับ")
+brkAtr    = input.float(0.05, "ต้องปิดเลยระดับอย่างน้อย (x ATR) · 0 = ปิด", minval = 0, step = 0.01, group = grpS, tooltip = "กันแท่งที่ปิดเลย swing แค่นิดเดียว (ดูด้วยตาเหมือนไม่ทะลุ) · ใช้ ATR(14) ของ TF นั้น\nแท่งที่เลยไม่ถึงระยะนี้ = นับเป็นไส้")
+useChoch  = input.bool(true, "นับ CHoCH ด้วย", group = grpS)
+useDisp   = input.bool(false, "[5] Displacement: แท่งทะลุ body ≥", inline = "dp", group = grpS)
+dispAtr   = input.float(1.0, "x ATR", minval = 0.1, step = 0.1, inline = "dp", group = grpS)
+cancelOpp = input.bool(true, "[9] ยกเลิกถ้า Structure TF ทะลุสวนทาง (ก่อนเข้า)", group = grpS)
+
+grpI = "③ Confirm TF + IDM"
+cfWick   = input.string("ไม่เข้า", "Confirm TF ทะลุด้วยไส้", options = ["ไม่เข้า", "TP ที่ POI"], group = grpI, tooltip = "TF ใหญ่ทะลุด้วยเนื้อ → TF ถัดลงมาต้องทะลุด้วยเนื้อด้วย (หลังต้นขา) ถึงจะเข้า\nไม่เข้า = TF ถัดลงมาทะลุแค่ไส้ / ยังไม่ทะลุ = ไม่เข้าออเดอร์ที่โซนนั้น (กราฟมีโอกาสกลับตัว)\nTP ที่ POI = ยังเข้าได้ แต่ตั้ง TP ที่ POI ก่อนถึง Low/High")
+reAnchor = input.bool(true, "เช็คขาใหม่ของ Confirm TF ด้วย TF ถัดลง", group = grpI, tooltip = "Confirm TF ทำ Low (Sell) / High (Buy) ใหม่ด้วยเนื้อ → เช็คขาใหม่นั้นที่ TF ถัดลงอีกขั้น\n• เนื้อ = ย้ายขา: Fib / โซน / IDM ใช้ขาใหม่\n• ไส้ = ขาใหม่ไม่จริง: ใช้โซนเก่า · High (Sell) / Low (Buy) ของขาใหม่กลายเป็น IDM / LQ ที่ต้องถูกกวาดก่อน")
+iLen     = input.int(2, "IDM swing Left/Right", minval = 1, group = grpI, tooltip = "IDM = swing เล็กล่าสุดบน Entry TF ก่อนแท่งที่ทะลุ (High ฝั่ง Sell / Low ฝั่ง Buy)")
+
+grpZ = "④ โซนเข้า (OB + Demand/Supply + MSNR)"
+zTfMode   = input.bool(true, "หาโซนจากหลาย TF (M30 → กราฟ)", group = grpZ, tooltip = "หา OB / Demand / Supply / A·V จาก M30 · M15 · M5 · M3 และ TF ของกราฟ (เฉพาะ TF ที่เล็กกว่า Structure TF)\nเช่น H4 / H1 ทะลุ → หาจาก M30 ลงไปถึง M1 (เปิดกราฟ M1)")
+pickMode  = input.string("ซ้อนมากสุด + ใกล้ 0.786", "เลือกโซน", options = ["ซ้อนมากสุด + ใกล้ 0.786", "★ สูงสุด"], group = grpZ, tooltip = "ซ้อนมากสุด + ใกล้ 0.786 = เลือกโซนที่มีโซน TF อื่น / A·V · SBR · QM ซ้อนทับมากที่สุด · เท่ากัน = ใกล้ระดับ Fib โซน 2 (0.786) ที่สุด\n★ สูงสุด = แบบเดิม")
+useOBz    = input.bool(true, "OB", inline = "zz", group = grpZ)
+useSDz    = input.bool(true, "Demand / Supply", inline = "zz", group = grpZ)
+useA      = input.bool(true, "A / V (MSNR)", inline = "cf", group = grpZ)
+useSBR    = input.bool(true, "SBR / RBS", inline = "cf", group = grpZ)
+useQM     = input.bool(true, "QM", inline = "cf", group = grpZ, tooltip = "A / V = ยอด / ก้นของ line chart ที่ยัง Fresh\nSBR / RBS = body ของ swing ที่ถูกทะลุ (แนวรับเดิม → แนวต้าน / กลับกัน)\nQM = ไหล่ซ้าย (body ของ swing ก่อน swing ที่ถูกทะลุ)\nระดับที่อยู่ในโซน = +★ (สูงสุด 3) และใช้เป็นราคาเข้า")
+confTol   = input.float(0.1, "ระดับซ้อนโซน: ห่างขอบได้ (x ATR)", minval = 0, step = 0.05, group = grpZ)
+entryAt   = input.string("Nearest", "เข้าที่ระดับ", options = ["Nearest", "Main"], group = grpZ, tooltip = "Nearest = ระดับ confluence ที่ใกล้ราคาที่สุดในโซน (โดนง่าย)\nMain = ระดับที่ลึกสุดในโซน (RR ดีกว่า)\nไม่มีระดับในโซน = ขอบโซนด้านใกล้ราคา")
+minScore  = input.int(3, "คะแนนขั้นต่ำ (★)", minval = 0, maxval = 12, group = grpZ, tooltip = "★ = Fresh + เลย IDM + มี swing ที่โซน + ลึกถึง Fib โซน 2 + Displacement + Confirm เนื้อ + ระดับ A/V · SBR · QM ในโซน (สูงสุด 3) + โซน TF อื่นซ้อนทับ (สูงสุด 3)")
+fib1      = input.float(0.618, "โซน 1: ต้องแตะ Fib ≥", minval = 0.1, maxval = 1.0, step = 0.001, group = grpZ, tooltip = "Fib ลากจากต้นขา (1) ไปปลายขา (0) · ปลายขาเลื่อนตามราคาที่ทำ Low/High ใหม่ จนกว่าจะ sweep IDM")
+useZ2     = input.bool(true, "โซน 2 ถ้าโซน 1 ใช้ไม่ได้ / โดน SL · Fib ≥", inline = "z2", group = grpZ)
+fib2      = input.float(0.786, "", minval = 0.1, maxval = 1.0, step = 0.001, inline = "z2", group = grpZ)
+reqFresh  = input.bool(true, "[1] โซนต้อง Fresh (ไม่เคยมีไส้แตะ)", group = grpZ)
+reqIdm    = input.bool(true, "[2] โซนต้องอยู่เลย IDM", group = grpZ)
+reqLiq    = input.bool(true, "[3] ต้องมี swing (liquidity) ที่โซน", group = grpZ, tooltip = "ตอนราคาถึงโซน ต้องมี swing ของกราฟ (เกิดหลัง BOS) อยู่ในโซนหรือชิดขอบโซน = ราคาเข้าโซนพร้อมกวาด liquidity\nไม่มี = ข้ามไปโซน 2")
+liqLen    = input.int(3, "Swing ของกราฟ: Left/Right", minval = 1, inline = "lq", group = grpZ)
+liqTol    = input.float(0.2, "ห่างขอบได้ (x ATR)", minval = 0, step = 0.05, inline = "lq", group = grpZ)
+entryMode = input.string("Limit", "[4] วิธีเข้า", options = ["Limit", "Confirm"], group = grpZ, tooltip = "Limit = ตั้ง Limit ที่ระดับเข้า\nConfirm = รอราคาเข้าโซน แล้วแท่งปิดหลุด swing ล่าสุดของชุดที่วิ่งเข้าโซน ค่อยเข้าที่ราคาปิด")
+impAtr    = input.float(1.0, "แท่ง Impulse: body ≥ (x ATR)", minval = 0.2, step = 0.1, group = grpZ)
+baseAtr   = input.float(0.5, "แท่งฐาน Supply/Demand: body ≤ (x ATR)", minval = 0.1, step = 0.05, group = grpZ)
+maxBase   = input.int(3, "ฐานสูงสุด (แท่ง)", minval = 1, maxval = 6, group = grpZ)
+maxZAtr   = input.float(3.0, "ขนาดโซนไม่เกิน (x ATR) · 0 = ปิด", minval = 0, step = 0.5, group = grpZ)
+zoneAge   = input.int(3000, "เก็บโซนย้อนหลัง (แท่ง)", minval = 100, maxval = 5000, group = grpZ)
+
+grpR = "⑤ TP / SL"
+minRR    = input.float(1.5, "[7] RR ขั้นต่ำ · 0 = ปิด", minval = 0, step = 0.1, group = grpR)
+slBufU   = input.string("ATR", "[11] SL buffer", options = ["ATR", "Points"], inline = "sb", group = grpR)
+slBuf    = input.float(0.1, "", minval = 0, step = 0.05, inline = "sb", group = grpR, tooltip = "SL = เลยขอบนอกของโซน + buffer\nATR = จำนวนเท่าของ ATR(14)\nPoints = จำนวน tick (เท่ากับ points ใน MT4/MT5) ปรับให้พอกับสเปรด")
+cancelTp = input.bool(true, "[8] ยกเลิกถ้าราคาถึง TP ก่อนเข้า", group = grpR, tooltip = "หลัง sweep IDM แล้ว ถ้าราคาวิ่งไปถึง TP ก่อนย่อมาถึงโซน = ไม่ได้เข้า (ไม่ไล่ราคา)")
+
+grpK = "⑥ Session"
+useSess = input.bool(false, "[10] เข้าเฉพาะ London / NY", group = grpK)
+sessTz  = input.string("UTC", "Timezone ของ Session", group = grpK)
+sessLon = input.session("0700-1000", "London", group = grpK)
+sessNy  = input.session("1230-1530", "New York", group = grpK)
+
+grpD = "การแสดงผล"
+showBos  = input.bool(true, "เส้น BOS", inline = "d0", group = grpD)
+showIdm  = input.bool(true, "IDM", inline = "d0", group = grpD)
+showFib  = input.bool(true, "Fib", inline = "d0", group = grpD)
+showZ2   = input.bool(true, "โซน 2", inline = "d0", group = grpD)
+zExt     = input.int(15, "ยื่นไปทางขวา (แท่ง)", minval = 0, group = grpD)
+bullCol  = input.color(#089981, "Buy", inline = "d2", group = grpD)
+bearCol  = input.color(#f23645, "Sell", inline = "d2", group = grpD)
+zBullCol = input.color(color.new(#00bcd4, 82), "Demand / OB", inline = "zc", group = grpD)
+zBearCol = input.color(color.new(#e040fb, 82), "Supply / OB", inline = "zc", group = grpD)
+txtSize  = input.string("tiny", "ขนาดตัวอักษร", options = ["tiny", "small", "normal"], group = grpD)
+showHist = input.bool(true, "ลูกศรประวัติจุดเข้า", group = grpD)
+keepDone = input.bool(true, "เก็บ setup ที่จบแล้ว (จาง + ป้ายผล)", group = grpD)
+maxDone  = input.int(15, "จำนวน setup ที่จบแล้วที่แสดง", minval = 1, maxval = 25, group = grpD)
+winC     = input.color(#26a69a, "สีผล: TP", inline = "rc", group = grpD)
+lossC    = input.color(#ef5350, "SL", inline = "rc", group = grpD)
+
+grpT = "Dashboard"
+showDash = input.bool(true, "แสดง Dashboard", group = grpT)
+dashPos  = input.string("Top Right", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = grpT)
+

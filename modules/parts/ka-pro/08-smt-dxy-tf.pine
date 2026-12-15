@@ -1,0 +1,48 @@
+// ═══ MODULE PART: ka-pro · 08 · SMT: คู่เทียบ (เงิน · DXY) TF เดียวกับชาร์ต ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 433–476) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–07 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── SMT: คู่เทียบ (เงิน · DXY) TF เดียวกับชาร์ต ─────────
+[svH, svL] = request.security(smtSym, timeframe.period, [high, low], ignore_invalid_symbol=true)
+[dxH, dxL] = request.security(smtSym2, timeframe.period, [high, low], ignore_invalid_symbol=true)
+// hiSide = true: High ช่วงกวาด (W แท่งล่าสุด) ต่ำกว่า High ก่อนหน้า (W..LB) = ไม่ยืนยัน · false: Low ช่วงกวาดสูงกว่า Low ก่อนหน้า
+// เงิน: Sell → hiSide · DXY (กลับทิศ): Sell → Low side
+f_smtX(bool dxy, bool hiSide, int W, int LB) =>
+    bool ok = false
+    if LB > W + 2
+        float rec = na
+        float prv = na
+        for j = 0 to LB
+            float v = dxy ? (hiSide ? dxH[j] : dxL[j]) : (hiSide ? svH[j] : svL[j])
+            if not na(v)
+                if j < W
+                    rec := na(rec) ? v : hiSide ? math.max(rec, v) : math.min(rec, v)
+                else
+                    prv := na(prv) ? v : hiSide ? math.max(prv, v) : math.min(prv, v)
+        ok := not na(rec) and not na(prv) and (hiSide ? rec < prv : rec > prv)
+    ok
+
+// Reversal: M15 + M5 กลับทิศไปทาง d แล้ว (ทั้ง 2 TF trend = d)
+f_rev(int d, string tg) =>
+    int nk = str.split(tg, "·").size() + (str.contains(tg, "SMT") ? 1 : 0) + (str.contains(tg, "sLiQ") ? 1 : 0)
+    revMode == RV_TF ? mT2 == d and mT3 == d : revMode == RV_MK ? mT3 == d and nk >= revMin : false
+
+// จำนวน TF (จาก 5) ที่โครงสร้างตรงกับทิศ d
+f_al(int d) =>
+    (mT0 == d ? 1 : 0) + (mT1 == d ? 1 : 0) + (mT2 == d ? 1 : 0) + (mT3 == d ? 1 : 0) + (useM1F and mT4 == d ? 1 : 0)
+
+// จำนวน TF ที่มีข้อมูลย้อนไปถึงแท่งนี้ (แท่งเก่ามาก M1/M5 อาจไม่มีข้อมูล → ไม่นับ)
+f_av() =>
+    (na(mT0) ? 0 : 1) + (na(mT1) ? 0 : 1) + (na(mT2) ? 0 : 1) + (na(mT3) ? 0 : 1) + (not useM1F or na(mT4) ? 0 : 1)
+
+// เหตุผลที่ไม่ผ่าน filter MTF (ว่าง = ผ่าน)
+f_mtfWhy(int d) =>
+    int n  = f_al(d)
+    int av = f_av()
+    useMtf and mtfMin > 0 and n < math.min(mtfMin, av) ? "โครงสร้าง MTF " + str.tostring(n) + "/" + str.tostring(av) : ""
+
+bool newH1 = timeframe.change(htf)
+bool newH4 = timeframe.change(btf)
+bool newD  = timeframe.change("D")
+bool newW  = timeframe.change("W")
+

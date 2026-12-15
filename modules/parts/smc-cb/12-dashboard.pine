@@ -1,0 +1,69 @@
+// ═══ MODULE PART: smc-cb · 12 · DASHBOARD ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1410–1474) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–11 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ DASHBOARD ═════════════════════════
+var table dash = table.new(f_pos(dashPos), 2, 15, bgcolor = color.new(#131722, 8), border_color = color.new(color.gray, 75), border_width = 1, frame_color = color.new(color.gray, 50), frame_width = 1)
+if showDash and barstate.islast
+    tc = color.new(color.white, 5)
+    sc = color.new(color.white, 45)
+    cur = f_dashSel()
+    int   nW = 0
+    int   nL = 0
+    float sR = 0.0
+    for [i, w] in wA
+        if f_vis(tfList.get(i))
+            nW += w
+            nL += lA.get(i)
+            sR += rA.get(i)
+    total = nW + nL
+    wr    = total > 0 ? nW * 100.0 / total : na
+    netR  = sR - nL
+    bS    = nz(dTr) == 1 ? "▲" : nz(dTr) == -1 ? "▼" : "-"
+    bC    = nz(dCandle) == 1 ? "▲" : nz(dCandle) == -1 ? "▼" : "•"
+    biasTxt = biasMode == "Off" ? "Off · รับทั้งสองฝั่ง" : "Structure " + bS + " · Candle " + bC + (allowBuy ? "  → Buy" : allowSell ? "  → Sell" : "  → งดเทรด")
+    biasCol = biasMode == "Off" ? tc : allowBuy ? bullCol : allowSell ? bearCol : color.orange
+    setTxt = "H4 " + f_sym(curA.get(0)) + "   H1 " + f_sym(curA.get(1)) + "   M30 " + f_sym(curA.get(2)) + "   M15 " + f_sym(curA.get(3))
+    hasS  = not na(cur)
+    sCol  = hasS ? (cur.buy ? bullCol : bearCol) : tc
+    strTxt = hasS ? f_tfName(cur.tfS) + (cur.choch ? " CHoCH " : " BOS ") + (cur.buy ? "▲" : "▼") + " @ " + str.tostring(cur.lvl, format.mintick) + (cur.disp ? " · แรง" : "") : "-"
+    cfTxt  = not hasS ? "-" : f_tfName(cur.tfC) + (cur.cSt == 1 ? " Body ✔ → TP " + (cur.buy ? "High" : "Low") : cur.cSt == -1 ? (cfWick == "ไม่เข้า" ? " ไส้ ✖ → ไม่เข้า (กลับตัว)" : " ไส้ → TP POI") : " ⏳ ยังไม่ทะลุด้วยเนื้อ")
+    cfCol  = not hasS ? tc : cur.cSt == 1 ? bullCol : cur.cSt == -1 ? color.orange : tc
+    idTxt  = hasS ? (na(cur.idm) ? f_tfName(cur.tfE) + " · ไม่พบ IDM" : f_tfName(cur.idmTf) + (cur.idmTf == cur.tfC ? " LQ" : "") + " @ " + str.tostring(cur.idm, format.mintick) + (cur.idmSw ? " · Swept ✔" : " · ⏳ รอ sweep")) : "-"
+    fbTxt  = hasS ? "1 = " + str.tostring(cur.org, format.mintick) + "  /  0 = " + str.tostring(cur.ext, format.mintick) + (cur.reTxt != "" ? "  · " + cur.reTxt : "") : "-"
+    hasZ   = hasS and not na(cur.z) and not na(cur.entry)
+    enTxt  = hasZ ? "โซน " + str.tostring(cur.zLvl) + " · " + cur.zTxt + " @ " + str.tostring(cur.entry, format.mintick) + " ★" + str.tostring(cur.zSc) : "-"
+    tsTxt  = hasZ ? str.tostring(cur.tp, format.mintick) + " / " + str.tostring(cur.sl, format.mintick) + " · " + str.tostring(cur.rr, "#.#") + "R" : "-"
+    dash.cell(0, 0, "SMC CB · " + (showAll ? "ทุก TF" : showTf), text_color = tc, text_size = size.small, bgcolor = color.new(#2962ff, 30))
+    dash.merge_cells(0, 0, 1, 0)
+    dash.cell(0, 1, "D1 Bias", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 1, biasTxt, text_color = biasCol, text_size = size.small)
+    dash.cell(0, 2, "Setups", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 2, setTxt, text_color = tc, text_size = size.small, tooltip = "● เข้าแล้ว · ◐ โซนพร้อม / รอยืนยัน · ○ รออยู่ · – ไม่มี")
+    dash.cell(0, 3, "Structure", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 3, strTxt, text_color = sCol, text_size = size.small)
+    dash.cell(0, 4, "Confirm", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 4, cfTxt, text_color = cfCol, text_size = size.small)
+    dash.cell(0, 5, "IDM", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 5, idTxt, text_color = tc, text_size = size.small)
+    dash.cell(0, 6, "Fib leg", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 6, fbTxt, text_color = tc, text_size = size.small)
+    dash.cell(0, 7, "Entry", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 7, enTxt, text_color = tc, text_size = size.small)
+    dash.cell(0, 8, "TP / SL", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 8, tsTxt, text_color = tc, text_size = size.small)
+    dash.cell(0, 9, "Status", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 9, f_status(cur), text_color = tc, text_size = size.small)
+    dash.cell(0, 10, "Stats (เข้าแล้ว)", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 10, "W " + str.tostring(nW) + " / L " + str.tostring(nL) + (na(wr) ? "" : "  · " + str.tostring(wr, "#") + "%") + "  · " + str.tostring(netR, "#.#") + "R", text_color = netR > 0 ? bullCol : netR < 0 ? bearCol : tc, text_size = size.small)
+    dash.cell(0, 11, "Funnel (ทุก TF)", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 11, "BOS " + str.tostring(cBos) + " → IDM " + str.tostring(cIdm) + " → โซน " + str.tostring(cZone) + " → เข้า " + str.tostring(cFill) + " · ย้ายขา " + str.tostring(nRe) + " · LQ " + str.tostring(nLq) + " · รวม TF " + str.tostring(nMrg), text_color = tc, text_size = size.small)
+    dash.cell(0, 12, "ตกเงื่อนไข", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 12, "สวน Bias " + str.tostring(cBias) + " · ตัวกรอง " + str.tostring(cFilt) + " · ถูกแทน " + str.tostring(nRepl), text_color = tc, text_size = size.small)
+    dash.cell(0, 13, "ไม่ได้เข้า", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 13, "TP ก่อนเข้า " + str.tostring(nTpF) + " · ไม่มี liq " + str.tostring(nNoLiq) + " · เลยจุด 1 " + str.tostring(nOrg) + " · สวนทาง " + str.tostring(nOpp) + " · Confirm ไส้ " + str.tostring(nCf) + " · อื่น ๆ " + str.tostring(nSess + nBreak + nRR), text_color = tc, text_size = size.small)
+    needM3 = useM15 and f_vis("15")
+    warn   = needM3 ? chSec > 180 : chSec > 300
+    dash.cell(0, 14, "กราฟ", text_color = sc, text_size = size.small, text_halign = text.align_left)
+    dash.cell(1, 14, warn ? (needM3 ? "⚠ setup M15 ต้องใช้กราฟ M1–M3" : "⚠ ใช้กับกราฟ M5 หรือต่ำกว่า") : f_tfName(timeframe.period) + " ✔", text_color = warn ? color.orange : tc, text_size = size.small)
+

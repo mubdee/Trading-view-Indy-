@@ -1,0 +1,74 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 27 · QT: เส้น True Open / Q1 + แถบ Quarter ใต้กราฟ (วาดตอนแท่งสุดท้าย) ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 3417–3486) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–26 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// ███ QT: เส้น True Open / Q1 + แถบ Quarter ใต้กราฟ (วาดตอนแท่งสุดท้าย) ███
+// ════════════════════════════════════════════════════════════════
+var array<line>  qtLn = array.new<line>()
+var array<label> qtLb = array.new<label>()
+var array<box>   qtB  = array.new<box>()
+
+f_qtLine(float p, int t0, string txt, color c, string st) =>
+    if not na(p) and not na(t0)
+        int x2 = time + offs * chSec * 1000
+        qtLn.push(line.new(t0, p, x2, p, xloc=xloc.bar_time, color=c, style=st, width=1))
+        // ป้ายอยู่คอลัมน์ขวาเดียวกับเลเวล/OB → จัดไม่ให้ทับกันด้านล่าง
+        qtLb.push(label.new(bar_index + 2, p, txt, style=label.style_label_lower_left, color=cNone, textcolor=c, size=txtSz))
+
+if barstate.islast
+    while qtLn.size() > 0
+        line.delete(qtLn.pop())
+    while qtLb.size() > 0
+        label.delete(qtLb.pop())
+    if qtLines
+        color cTO = color.new(chart.fg_color, 35)
+        if qtDayOk
+            f_qtLine(qdTO, qdTOT, "TDO", cTO, line.style_dashed)
+        if qt90Ok
+            f_qtLine(qsTO, qsTOT, "TO 90m", cTO, line.style_dotted)
+            if qtMQ > 0
+                f_qtLine(qsH, qsHT, "Q1 H" + (qsMH ? " ✓กวาด" : ""), color.new(colR, 30), line.style_dotted)
+                f_qtLine(qsL, qsLT, "Q1 L" + (qsML ? " ✓กวาด" : ""), color.new(colS, 30), line.style_dotted)
+
+// แถบ Quarter: เฉพาะ TF ที่ตรงขอบช่วง (≤ H1) · ข้อความเต็มเมื่อช่วงกว้างพอ · วางฝั่งตรงข้าม Dashboard (ไม่ถูกบัง)
+if qtShow and qtDayOk and barstate.islast
+    while qtB.size() > 0
+        box.delete(qtB.pop())
+    int   nbq = math.min(bar_index, qtDays * int(86400 / math.max(chSec, 1)), 480)
+    float qlo = low
+    float qhi = high
+    for j = 0 to nbq
+        qlo := math.min(qlo, low[j])
+        qhi := math.max(qhi, high[j])
+    float qrg  = math.max(qhi - qlo, atr)
+    float qh   = qrg * 0.035
+    bool  top  = qtPos == "บน" or (qtPos == QTP_AUTO and str.startswith(dashPos, "ล่าง"))
+    // แถว Micro (ถ้ามี) ติดราคา → แถว 90m → แถววันอยู่ด้านนอก
+    bool  uRow = false
+    float yUa  = top ? qhi + qrg * 0.06 : qlo - qrg * 0.03
+    float yUb  = top ? yUa + qh * 0.7 : yUa - qh * 0.7
+    float y9a  = uRow ? yUb : yUa
+    float y9b  = top ? y9a + qh : y9a - qh
+    float yDb  = top ? y9b + qh : y9b - qh
+    int   tCyc = time - qtMin * 60000            // ต้นวัน Quarterly (18:00 NY)
+    int   bpq  = int(21600 / math.max(chSec, 1)) // แท่งต่อ 1 ช่วงของวัน
+    color qTx  = color.new(chart.fg_color, 40)
+    array<color>  qc = array.from(color.new(color.gray, 70), color.new(colR, 75), color.new(colS, 75), color.new(color.blue, 75))
+    array<string> qn = array.from("Q1 A · Asia", "Q2 M · London", "Q3 D · NY AM", "Q4 X · NY PM")
+    // ไม่วาดช่วงอนาคต (ทับ Dashboard น้อยลง)
+    for k = -(qtDays * 4) to qtDQ
+        int    t0  = tCyc + k * 21600000
+        int    qi  = ((k % 4) + 4) % 4
+        bool   cur = k == qtDQ
+        string tx  = bpq >= 24 ? qn.get(qi) : bpq >= 6 ? "Q" + str.tostring(qi + 1) : ""
+        qtB.push(box.new(t0, math.max(y9b, yDb), t0 + 21600000, math.min(y9b, yDb), xloc=xloc.bar_time, border_color=cur ? chart.fg_color : color.new(chart.fg_color, 55), border_width=cur ? 2 : 1, bgcolor=qc.get(qi), text=tx, text_size=size.tiny, text_color=qTx))
+        if qt90Ok
+            for m = 0 to 3
+                int  t1 = t0 + m * 5400000
+                bool c2 = cur and m == qtMQ
+                qtB.push(box.new(t1, math.max(y9a, y9b), t1 + 5400000, math.min(y9a, y9b), xloc=xloc.bar_time, border_color=c2 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c2 ? 2 : 1, bgcolor=qc.get(m)))
+else if barstate.islast and qtB.size() > 0
+    while qtB.size() > 0
+        box.delete(qtB.pop())
+

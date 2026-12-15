@@ -1,0 +1,39 @@
+// ═══ MODULE PART: sweep-mss · 01 · INPUTS ═══
+// ที่มา: tradingview/sweep-mss/main/sweep-mss-main.pine (บรรทัด 12–46) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ INPUTS ═══════════════════════
+string G0 = "ทามเฟรมที่ตรวจจับ (เปิดกราฟเล็ก เช่น M5)"
+bool   u1  = input.bool(true, "TF 1", inline = "a", group = G0, display = display.none)
+string tf1 = input.timeframe("30", "", inline = "a", group = G0, display = display.none)
+bool   u2  = input.bool(true, "TF 2", inline = "b", group = G0, display = display.none)
+string tf2 = input.timeframe("60", "", inline = "b", group = G0, display = display.none)
+bool   u3  = input.bool(true, "TF 3", inline = "c", group = G0, display = display.none)
+string tf3 = input.timeframe("240", "", inline = "c", group = G0, display = display.none)
+
+string G1 = "Sweep / MSS (นับเป็นแท่งของ TF นั้นๆ)"
+int    pivLen = input.int(3, "Swing length", minval = 1, group = G1, display = display.none)
+int    liqAge = input.int(60, "กวาดเฉพาะ swing ที่เกิดภายใน (แท่ง)", minval = 5, group = G1, display = display.none)
+int    gap    = input.int(2, "แท่ง Sweep ต้องห่างจากแท่ง swing อย่างน้อย (แท่ง)", minval = 1, group = G1, display = display.none)
+int    mssWin = input.int(20, "MSS ต้องเกิดภายใน (แท่งหลัง Sweep)", minval = 2, group = G1, display = display.none)
+
+string G3 = "การแสดงผล"
+color  cBull    = input.color(#2962FF, "Bullish (Sweep low → MSS ขึ้น)", group = G3, display = display.none)
+color  cBear    = input.color(#E91E63, "Bearish (Sweep high → MSS ลง)", group = G3, display = display.none)
+color  cWait    = input.color(#787B86, "Sweep ที่รอ MSS", group = G3, display = display.none)
+float  mrgK     = input.float(0.5, "รวมเส้นที่ซ้อนกันระหว่าง TF ถ้าห่างไม่เกิน (x ATR กราฟ)", minval = 0, step = 0.1, group = G3, display = display.none)
+bool   showPend = input.bool(true, "แสดงระดับ MSS ระหว่างรอ (เส้นประ)", group = G3, display = display.none)
+bool   showFail = input.bool(false, "แสดง Sweep ที่ไม่เกิด MSS (จาง)", group = G3, display = display.none)
+bool   showDash = input.bool(true, "แสดง Dashboard", group = G3, display = display.none)
+
+int   chartSec = timeframe.in_seconds(timeframe.period)
+bool  ok1 = u1 and timeframe.in_seconds(tf1) > chartSec
+bool  ok2 = u2 and timeframe.in_seconds(tf2) > chartSec
+bool  ok3 = u3 and timeframe.in_seconds(tf3) > chartSec
+color cNone = color.new(color.white, 100)
+float atrC  = ta.atr(14)
+
+f_tfStr(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s < 3600 ? "M" + str.tostring(s / 60) : s < 86400 ? "H" + str.tostring(s / 3600) : s < 604800 ? "D" + str.tostring(s / 86400) : tf
+

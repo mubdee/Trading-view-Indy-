@@ -1,0 +1,404 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 10 · Helpers ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 452–851) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–09 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Helpers ─────────
+var array<Lvl> lvL = array.new<Lvl>()
+var array<Lvl> lvH = array.new<Lvl>()
+var bool       lvBuilt = false
+var array<line>  hL = array.new<line>()
+var array<label> hB = array.new<label>()
+
+f_keepL(line x) =>
+    hL.push(x)
+    if hL.size() > 40
+        line.delete(hL.shift())
+
+f_keepB(label x) =>
+    hB.push(x)
+    if hB.size() > 40
+        label.delete(hB.shift())
+
+// v3: ลบ Sweep / SMT / MSS ที่ผ่านไปแล้ว (เก่ากว่า 8 ชม.) → เหลือเฉพาะที่ใช้วิเคราะห์ Setup ตอนนี้
+f_prune() =>
+    int lim = time - 8 * 3600000
+    while hL.size() > 0 and math.max(line.get_x1(hL.first()), line.get_x2(hL.first())) < lim
+        line.delete(hL.shift())
+    while hB.size() > 0 and label.get_x(hB.first()) < lim
+        label.delete(hB.shift())
+
+f_col(string base, int kind) =>
+    base == "QM" ? colQM : base == "OCL" ? colOCL : kind == 1 ? colS : colR
+
+f_add(array<Lvl> arr, float p, int t0, int kind, string tag, int src, string tfs, int cap) =>
+    bool  merged = false
+    float mt     = math.max(atr * mrgA, syminfo.mintick)
+    for l in arr
+        if l.kind == kind and math.abs(l.price - p) <= mt
+            if not str.contains(l.tag, tag)
+                l.tag := l.tag + "·" + tag
+            if src > 0 and not str.contains(l.tf, tfs)
+                l.tf  := src > l.src ? tfs + "·" + l.tf : l.tf + "·" + tfs
+                l.src := math.max(l.src, src)
+            merged := true
+            break
+    if not merged
+        color c  = f_col(tag, kind)
+        line  ln = line.new(f_barAt(t0), p, bar_index + offs, p, color=c, width=lw)
+        label lb = label.new(bar_index + 2, p, "", style=label.style_label_lower_left, color=cNone, textcolor=c, size=txtSz)
+        arr.push(Lvl.new(p, t0, bar_index, kind, tag, tag, src, tfs, true, -1, ln, lb))
+        if arr.size() > cap
+            Lvl o = arr.shift()
+            o.ln.delete()
+            o.lb.delete()
+
+// โหลดเลเวล HTF จากสถานะที่คำนวณใน TF นั้น (ชุดเดียวกันทุก TF กราฟ) · เส้นวาดตอนแท่งสุดท้ายเฉพาะเส้นที่แสดง
+// old = ชุดก่อนโหลด: เลเวลที่ถูกแตะบนกราฟระหว่างแท่ง TF ใหญ่ที่ยังไม่ปิด → คงสถานะแตะแล้ว
+f_exactT(int t, int ms, bool lo, float p) =>
+    int   r = t
+    float e = syminfo.mintick / 2
+    for j = 0 to 499
+        int tj = time[j]
+        if na(tj) or tj < t
+            break
+        if tj < t + ms and (lo ? low[j] <= p + e : high[j] >= p - e)
+            r := tj
+    r
+
+f_lvLoad(string sP, string sK, string sB, string sG, string sT, string sF, int src, string tfs, float mt, array<Lvl> old) =>
+    if not na(sP) and str.length(sP) > 0
+        array<string> aP = str.split(sP, ",")
+        array<string> aK = str.split(sK, ",")
+        array<string> aB = str.split(sB, ",")
+        array<string> aG = str.split(sG, ",")
+        array<string> aT = str.split(sT, ",")
+        array<string> aF = str.split(sF, ",")
+        int n = math.min(aP.size(), aK.size(), aB.size(), aG.size(), aT.size(), aF.size())
+        if n > 0
+            for i = 0 to n - 1
+                float p  = str.tonumber(aP.get(i))
+                float kf = str.tonumber(aK.get(i))
+                float tf = str.tonumber(aT.get(i))
+                if not na(p) and not na(kf) and not na(tf)
+                    int    k  = int(kf)
+                    string g  = aG.get(i)
+                    bool   fr = aF.get(i) == "1"
+                    if fr
+                        for o in old
+                            if o.kind == k and o.src == src and math.abs(o.price - p) <= syminfo.mintick and not o.fresh
+                                fr := false
+                                break
+                    bool merged = false
+                    for l in lvH
+                        if l.src != src and l.kind == k and math.abs(l.price - p) <= mt
+                            if not str.contains(l.tag, g)
+                                l.tag := l.tag + "·" + g
+                            if not str.contains(l.tf, tfs)
+                                l.tf := src > l.src ? tfs + "·" + l.tf : l.tf + "·" + tfs
+                            merged := true
+                            break
+                    if not merged
+                        lvH.push(Lvl.new(p, f_exactT(int(tf), timeframe.in_seconds(src == 2 ? tf2E : tf1E) * 1000, k == 1, p), bar_index - 1, k, aB.get(i), g, src, tfs, fr, -1, na, na))
+
+// 0 = ไม่มีอะไร, 1 = กลายเป็น RBS, -1 = กลายเป็น SBR, 2 = ทะลุ (ลบทิ้ง)
+f_break(Lvl l, float c) =>
+    int r = 0
+    if l.kind == -1 and c > l.price + tol
+        if useFlip and l.base == "A"
+            l.kind  := 1
+            l.base  := "RBS"
+            l.tag   := "RBS"
+            l.fresh := true
+            l.born  := bar_index
+            r := 1
+        else
+            r := 2
+    else if l.kind == 1 and c < l.price - tol
+        if useFlip and l.base == "V"
+            l.kind  := -1
+            l.base  := "SBR"
+            l.tag   := "SBR"
+            l.fresh := true
+            l.born  := bar_index
+            r := -1
+        else
+            r := 2
+    r
+
+// true = ไส้แตะเลเวล Fresh ครั้งแรก
+f_touch(Lvl l) =>
+    bool hit = false
+    if l.fresh and bar_index > l.born
+        if (l.kind == -1 and high >= l.price - tol) or (l.kind == 1 and low <= l.price + tol)
+            l.fresh  := false
+            l.ftouch := bar_index
+            hit := true
+    hit
+
+f_conf(Lvl h) =>
+    string s  = ""
+    float  ct = math.max(atr * confA, syminfo.mintick)
+    for m in lvL
+        if m.kind == h.kind and math.abs(m.price - h.price) <= ct
+            s := m.tag
+            break
+    s
+
+// TP: เลเวล HTF Fresh ฝั่งตรงข้ามที่ห่างจาก Entry อย่างน้อย md
+f_target(int dir, float md, float ref) =>
+    float t = na
+    for m in lvH
+        if m.fresh and m.kind == -dir and math.abs(m.price - ref) >= md
+            if dir == 1 and m.price > ref and (na(t) or m.price < t)
+                t := m.price
+            if dir == -1 and m.price < ref and (na(t) or m.price > t)
+                t := m.price
+    t
+
+// Entry: เลือกเลเวล MSNR ในขา MSS (ระหว่างไส้ sweep กับราคาปัจจุบัน)
+f_entry(int d, float wick, float rbs, float zp, float eq) =>
+    array<float>  cp = array.new<float>()
+    array<string> cn = array.new<string>()
+    cp.push(rbs)
+    cn.push(d == 1 ? "RBS" : "SBR")
+    for m in lvL
+        if m.kind == d and m.fresh and m.tag != "A" and m.tag != "V" and ((d == 1 and m.price > wick and m.price < close) or (d == -1 and m.price < wick and m.price > close))
+            cp.push(m.price)
+            cn.push(m.tag)
+    // เลเวล MSNR ของ H1/H4 (A · V · QM · RBS/SBR · OCL) ที่ยัง Fresh ในขา
+    for m in lvH
+        if m.kind == d and m.fresh and ((d == 1 and m.price > wick and m.price < close) or (d == -1 and m.price < wick and m.price > close))
+            cp.push(m.price)
+            cn.push(m.tf + " " + m.tag)
+    float  best = na
+    string bt   = ""
+    for i = 0 to cp.size() - 1
+        float p    = cp.get(i)
+        bool  inPD = d == 1 ? p <= eq : p >= eq
+        bool  pick = na(best)
+        if reqPD and not inPD
+            continue
+        if not pick
+            if entryAt == "Nearest"
+                pick := d == 1 ? p > best : p < best
+            else if entryAt == "Deepest"
+                pick := d == 1 ? p < best : p > best
+            else
+                pick := math.abs(p - zp) < math.abs(best - zp)
+        if pick
+            best := p
+            bt   := cn.get(i)
+    float ct = math.max(atr * confA, syminfo.mintick)
+    bool  ov = not na(best) and math.abs(best - zp) <= ct
+    [best, bt + (ov ? " ✦" : ""), ov]
+
+// วาดแท่ง TF ใหญ่ทางขวา · คืน [ตำแหน่ง x ถัดไป, ระดับป้ายหัวกลุ่ม] · yMin = หัวกลุ่มต้องสูงกว่าระดับนี้ (ไม่ทับหัวกลุ่มก่อนหน้า)
+var array<label> smL = array.new<label>()
+var array<float> smP = array.new<float>()
+var array<int>   smT = array.new<int>()
+var array<int>   smW = array.new<int>()
+// เส้นของ Sweep / SMT ผูกกับป้าย: ป้ายถูกลบเมื่อไร เส้นที่อยู่ช่วงเวลาเดียวกันลบตาม (ไม่มีเส้นค้างไร้ป้าย)
+var array<line>  evL = array.new<line>()
+var array<int>   evT = array.new<int>()
+int labWin = chSec * 1000 * 8          // ป้ายห่างกันไม่ถึง 8 แท่ง + ราคาใกล้ = รวมเป็นป้ายเดียว
+f_evLine(line x, int t) =>
+    evL.push(x)
+    evT.push(t)
+    if evL.size() > 90
+        line.delete(evL.shift())
+        evT.shift()
+f_smDrop() =>
+    label.delete(smL.shift())
+    smP.shift()
+    int t = smT.shift()
+    int w = math.max(smW.shift(), labWin)
+    int n = evL.size()
+    if n > 0
+        for i = n - 1 to 0
+            if math.abs(evT.get(i) - t) <= w
+                line.delete(evL.get(i))
+                evL.remove(i)
+                evT.remove(i)
+f_smtMark(int t1, float p1, int t2, float p2, string nm, bool up, int win, bool htf) =>
+    bool  merged = false
+    float tl     = math.max(labSep, syminfo.mintick)
+    int   n      = smL.size()
+    if n > 0
+        for i = n - 1 to 0
+            if math.abs(smP.get(i) - p2) <= tl and math.abs(smT.get(i) - t2) <= math.max(win, smW.get(i), labWin)
+                label lb  = smL.get(i)
+                string tx = label.get_text(lb)
+                if not str.contains(tx, "SMT")
+                    label.set_text(lb, tx + " · SMT " + nm)
+                    label.set_textcolor(lb, colSMT)
+                else if not str.contains(tx, " " + nm)
+                    label.set_text(lb, tx + (str.endswith(tx, "SMT") ? " " : " · ") + nm)
+                merged := true
+                break
+    if not merged
+        f_evLine(line.new(t1, p1, t2, p2, xloc=xloc.bar_time, color=colSMT, width=lw, style=htf ? line.style_dashed : line.style_dotted), t2)
+        label lb = label.new(t2, p2, "SMT " + nm, xloc=xloc.bar_time, style=up ? label.style_label_up : label.style_label_down, color=cNone, textcolor=colSMT, size=txtSz)
+        smL.push(lb)
+        smP.push(p2)
+        smT.push(t2)
+        smW.push(win)
+        if smL.size() > 30
+            f_smDrop()
+
+// ป้าย Sweep: ถ้ามีป้าย SMT ที่จุดเดียวกันอยู่แล้ว → ใส่ "Sweep ..." ไว้หน้าป้ายเดิม
+f_sweepMark(int t, float p, string txt, bool up, color col) =>
+    bool  merged = false
+    float tl     = math.max(labSep, syminfo.mintick)
+    int   n      = smL.size()
+    if n > 0
+        for i = n - 1 to 0
+            if math.abs(smP.get(i) - p) <= tl and math.abs(smT.get(i) - t) <= math.max(chSec * 1000 * (sLen + 1), smW.get(i), labWin)
+                label lb  = smL.get(i)
+                string tx = label.get_text(lb)
+                if not str.contains(tx, "Sweep")
+                    label.set_text(lb, str.replace(txt, " · SMT", "") + " · " + tx)
+                    label.set_textcolor(lb, colSMT)
+                merged := true
+                break
+    if not merged
+        label lb = label.new(t, p, txt, xloc=xloc.bar_time, style=up ? label.style_label_up : label.style_label_down, color=cNone, textcolor=col, size=txtSz)
+        smL.push(lb)
+        smP.push(p)
+        smT.push(t)
+        smW.push(chSec * 1000 * (sLen + 1))
+        if smL.size() > 30
+            f_smDrop()
+
+// หาแท่งบนกราฟที่ทำ High/Low จริงภายในแท่ง TF ใหญ่ (เปิดที่เวลา t ยาว ms) → คืนเวลาแท่งนั้น
+
+// ป้าย Sweep TF ใหญ่: ถ้ามีป้าย Sweep / SMT ที่ไส้เดียวกันอยู่แล้ว → ใส่ "Sweep H4" ไว้หน้าป้ายเดิม (ไม่ซ้อน)
+f_hswMark(int t, float p, string nm, bool up, int win) =>
+    bool   merged = false
+    float  tl     = math.max(labSep, syminfo.mintick)
+    string tx0    = "Sweep " + nm
+    int    n      = smL.size()
+    if n > 0
+        for i = n - 1 to 0
+            if math.abs(smP.get(i) - p) <= tl and math.abs(smT.get(i) - t) <= math.max(win, smW.get(i), labWin)
+                label  lb = smL.get(i)
+                string tx = label.get_text(lb)
+                if not str.contains(tx, tx0)
+                    label.set_text(lb, tx0 + " · " + tx)
+                merged := true
+                break
+    if not merged
+        label lb = label.new(t, p, tx0, xloc=xloc.bar_time, style=up ? label.style_label_up : label.style_label_down, color=cNone, textcolor=colSw, size=txtSz)
+        smL.push(lb)
+        smP.push(p)
+        smT.push(t)
+        smW.push(win)
+        if smL.size() > 30
+            f_smDrop()
+
+// วาด Sweep ของ TF ใหญ่บนกราฟเล็ก: เส้นประจาก swing → แท่งที่ไส้ทะลุ (ชี้แท่งกราฟเล็กที่ทำ High/Low จริง)
+f_hswDraw(string tf, float sH, int sHT, float wH, float sL, int sLT, float wL, int bt) =>
+    if timeframe.in_seconds(tf) > chSec
+        string nm = f_tfTxt(tf)
+        int    ms = timeframe.in_seconds(tf) * 1000
+        if not na(sH) and not na(sHT)
+            int a = f_exactT(sHT, ms, false, sH)
+            int b = f_exactT(bt, ms, false, wH)
+            f_evLine(line.new(a, sH, b, sH, xloc=xloc.bar_time, color=colSw, width=lw, style=line.style_dashed), b)
+            f_hswMark(b, wH, nm, false, ms)
+        if not na(sL) and not na(sLT)
+            int a = f_exactT(sLT, ms, true, sL)
+            int b = f_exactT(bt, ms, true, wL)
+            f_evLine(line.new(a, sL, b, sL, xloc=xloc.bar_time, color=colSw, width=lw, style=line.style_dashed), b)
+            f_hswMark(b, wL, nm, true, ms)
+
+// SMT ของ TF ใหญ่: ทอง LL + เงิน HL = Bullish · ทอง HH + เงิน LH = Bearish → วาดเส้นบนกราฟเล็ก
+f_smtTF(SmtTF s, bool on, string tf, bool nw, float gl, float gh, int gt, float xl, float xh) =>
+    if on and nw and timeframe.in_seconds(tf) > chSec
+        string nm = f_tfTxt(tf)
+        int    ms = timeframe.in_seconds(tf) * 1000
+        if not na(gl) and not na(xl)
+            int tL = f_exactT(gt, ms, true, gl)
+            if not na(s.gl) and not na(s.xl) and gl < s.gl and xl > s.xl
+                s.ub := bar_index
+                if showSMT and inDay
+                    f_smtMark(s.glt, s.gl, tL, gl, nm, true, ms, true)
+            s.gl  := gl
+            s.glt := tL
+            s.xl  := xl
+            s.rgl := na
+            s.rxl := na
+        if not na(gh) and not na(xh)
+            int tH = f_exactT(gt, ms, false, gh)
+            if not na(s.gh) and not na(s.xh) and gh > s.gh and xh < s.xh
+                s.db := bar_index
+                if showSMT and inDay
+                    f_smtMark(s.ght, s.gh, tH, gh, nm, false, ms, true)
+            s.gh  := gh
+            s.ght := tH
+            s.xh  := xh
+            s.rgh := na
+            s.rxh := na
+
+// SMT ของ TF ใหญ่ยังสด (เกิดไม่เกิน smtLive แท่งของ TF นั้น) · คืน 1 / -1 / 0 (ล่าสุดชนะ)
+f_smtAct(SmtTF s, bool on, string tf) =>
+    int  w  = math.round(smtLive * timeframe.in_seconds(tf) / math.max(chSec, 1))
+    bool ok = on and useSMT and timeframe.in_seconds(tf) > chSec
+    bool u  = ok and bar_index - s.ub <= w
+    bool d  = ok and bar_index - s.db <= w
+    u and d ? (s.ub >= s.db ? 1 : -1) : u ? 1 : d ? -1 : 0
+
+// SMT เรียลไทม์: ทองทะลุ swing ล่าสุดที่ยืนยันแล้ว แต่เงินยังไม่ทะลุ swing เดียวกัน
+// เก็บ Low/High ต่ำสุด/สูงสุดตั้งแต่ swing ยืนยัน (คำนวณใหม่ทุก tick) · วาดเส้นจาง อัปเดตตามราคา · เงินทะลุตาม = ลบเส้น
+f_smtLive(SmtTF s, bool ok, float rL, int rLT, float rXL, float rH, int rHT, float rXH, bool htf) =>
+    bool u = false
+    bool d = false
+    if ok
+        if na(s.rgl) or low < s.rgl
+            s.rgl  := low
+            s.rglt := time
+        if not na(xLo)
+            s.rxl := na(s.rxl) ? xLo : math.min(s.rxl, xLo)
+        if na(s.rgh) or high > s.rgh
+            s.rgh  := high
+            s.rght := time
+        if not na(xHi)
+            s.rxh := na(s.rxh) ? xHi : math.max(s.rxh, xHi)
+        u := not na(rL) and not na(rXL) and not na(s.rxl) and s.rgl < rL and s.rxl > rXL
+        d := not na(rH) and not na(rXH) and not na(s.rxh) and s.rgh > rH and s.rxh < rXH
+    color c = color.new(colSMT, 50)
+    if u and smtRT and showSMT
+        if na(s.lu)
+            s.lu := line.new(rLT, rL, s.rglt, s.rgl, xloc=xloc.bar_time, color=c, width=lw, style=htf ? line.style_dashed : line.style_dotted)
+        else
+            line.set_xy1(s.lu, rLT, rL)
+            line.set_xy2(s.lu, s.rglt, s.rgl)
+    else if not na(s.lu)
+        line.delete(s.lu)
+        s.lu := na
+    if d and smtRT and showSMT
+        if na(s.ld)
+            s.ld := line.new(rHT, rH, s.rght, s.rgh, xloc=xloc.bar_time, color=c, width=lw, style=htf ? line.style_dashed : line.style_dotted)
+        else
+            line.set_xy1(s.ld, rHT, rH)
+            line.set_xy2(s.ld, s.rght, s.rgh)
+    else if not na(s.ld)
+        line.delete(s.ld)
+        s.ld := na
+    [u, d]
+
+// SMT เรียลไทม์ ณ ตอนนี้ของ TF ใหญ่ (ใช้นับแต้มตอน Sweep) · 1 / -1 / 0
+f_smtNow(SmtTF s, bool on, string tf) =>
+    int r = 0
+    if on and useSMT and smtRT and timeframe.in_seconds(tf) > chSec
+        float gl = na(s.rgl) ? low : math.min(s.rgl, low)
+        float gh = na(s.rgh) ? high : math.max(s.rgh, high)
+        float xl = na(s.rxl) ? xLo : math.min(s.rxl, xLo)
+        float xh = na(s.rxh) ? xHi : math.max(s.rxh, xHi)
+        r := not na(s.gl) and not na(s.xl) and not na(xl) and gl < s.gl and xl > s.xl ? 1 : not na(s.gh) and not na(s.xh) and not na(xh) and gh > s.gh and xh < s.xh ? -1 : 0
+    r
+
+// เลือกจุดที่ไกลสุด (Low ต่ำสุด / High สูงสุด) ของ TF ที่มี SMT เรียลไทม์ → ไว้วางป้ายเดียว
+f_pk(bool on, float p, int t, float bp, int bt, bool lo) =>
+    bool tk = on and not na(p) and (na(bp) or (lo ? p < bp : p > bp))
+    [tk ? p : bp, tk ? t : bt]
+

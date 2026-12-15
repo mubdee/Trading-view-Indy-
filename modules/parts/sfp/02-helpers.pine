@@ -1,0 +1,38 @@
+// ═══ MODULE PART: sfp · 02 · HELPERS ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 164–197) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ HELPERS ═════════════════════════
+f_size(string s) =>
+    s == "tiny" ? size.tiny : s == "small" ? size.small : size.normal
+
+f_pos(string s) =>
+    s == "Top Right" ? position.top_right : s == "Bottom Right" ? position.bottom_right : s == "Top Left" ? position.top_left : position.bottom_left
+
+f_autoLTF() =>
+    s = timeframe.in_seconds()
+    s <= 60 ? timeframe.period : s <= 300 ? "1" : s <= 3600 ? "5" : s <= 14400 ? "15" : s <= 86400 ? "60" : "240"
+
+f_inSess(string s) =>
+    not na(time(timeframe.period, s, sessTz))
+
+ltf      = ltfMode == "Auto" ? f_autoLTF() : ltfMan
+conf     = confirmClose ? barstate.isconfirmed : true
+bt       = math.max(open, close)
+bb       = math.min(open, close)
+body     = bt - bb
+atrV     = ta.atr(14)
+rejBody  = rejMode == "Body"
+fullBody = breakMode == "Full Body"
+useConf  = entryMode == "Zone + Confluence"
+useMsnr  = str.contains(entryMode, "MSNR")
+useOB    = entryMode == "OB + FVG"
+useFVG   = entryMode == "MSNR + FVG" or entryMode == "OB + FVG" or (useConf and showFvgX)
+wickZone = entryMode == "Sweep Wick"
+
+// Sessions
+inAsia = f_inSess(asiaSess)
+inLon  = f_inSess(sessLon)
+inNy   = f_inSess(sessNy)
+sessOk = not useSess or inLon or inNy
+

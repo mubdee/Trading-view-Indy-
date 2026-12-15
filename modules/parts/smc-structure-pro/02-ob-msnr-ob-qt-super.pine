@@ -1,0 +1,55 @@
+// ═══ MODULE PART: smc-structure-pro · 02 · ④ OB (จาก MSNR&OB&QT Super) ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 46–96) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ ④ OB (จาก MSNR&OB&QT Super) ═══════════════════════════
+string OBG1 = "OB · การวาด & ป้าย"
+bool   obOn       = input.bool(true, "เปิดโซน OB (Supply / Demand)", group=OBG1)
+string obCreate   = input.string("Wick to Wick", "Imbalance (การเกิดโซน)", options=["Wick to Wick", "Wick to Open"], group=OBG1, tooltip="Wick to Wick = ไส้แท่ง 3 ต้องไม่แตะไส้แท่ง OB (FVG เต็ม)\nWick to Open = ใช้ตัวเนื้อแท่ง 3 เทียบกับไส้แท่ง OB (หลวมกว่า)")
+string obDraw     = input.string("Wick", "วาดโซนจาก (TF ชาร์ต)", options=["Wick", "Open"], group=OBG1)
+string obDrawH    = input.string("Open", "วาดโซนจาก (TF ใหญ่)", options=["Wick", "Open"], group=OBG1)
+bool   obShowLbl  = input.bool(true, "แสดงป้ายในโซน (เช่น H4 Demand OB)", group=OBG1)
+bool   obShowSt   = input.bool(false, "แสดงสถานะ Fresh / Mitigated ในป้าย", group=OBG1)
+int    obExt      = input.int(15, "ยื่นโซนไปทางขวา (แท่ง)", minval=0, maxval=200, group=OBG1)
+
+string OBG0 = "OB · คัดคุณภาพ"
+bool   obReqOpp   = input.bool(false, "แท่ง OB ต้องเป็นสีตรงข้าม (แบบ JP7FX)", group=OBG0)
+bool   obPrevOn   = input.bool(true, "แท่งก่อนหน้าห้ามทำไส้เกินแท่ง OB", group=OBG0, inline="obp")
+int    obPrevN    = input.int(2, "แท่ง", minval=1, maxval=10, group=OBG0, inline="obp")
+bool   obSweep    = input.bool(true, "แท่ง OB ต้องกวาดไส้แท่งก่อนหน้า", group=OBG0)
+bool   obEngulf   = input.bool(true, "แท่งถัดไปต้องปิดกลืนแท่ง OB", group=OBG0)
+float  obDispA    = input.float(0.0, "Displacement: เนื้อแท่ง 2 ≥ (x ATR) · 0 = ปิด", minval=0.0, step=0.1, group=OBG0)
+float  obMaxHA    = input.float(3.0, "ความสูงโซนไม่เกิน (x ATR) · 0 = ปิด", minval=0.0, step=0.5, group=OBG0)
+float  obMaxHAH   = input.float(1.5, "TF ใหญ่: ความสูงโซนไม่เกิน (x ATR ของ TF นั้น) · 0 = ปิด", minval=0.0, step=0.5, group=OBG0)
+string obRemove   = input.string("Wick fully through", "ลบโซนเมื่อ", options=["Wick fully through", "Close beyond"], group=OBG0)
+string obFilter   = input.string("All Active", "แสดงโซน", options=["All Active", "Fresh Only"], group=OBG0)
+
+string OBG2 = "OB · Timeframe"
+bool   obUseC     = input.bool(true, "โซน TF ชาร์ต", group=OBG2, inline="obc")
+int    obMaxC     = input.int(5, "สูงสุด/ฝั่ง", minval=1, maxval=30, group=OBG2, inline="obc")
+bool   obUseA     = input.bool(true, "โซน HTF 1", group=OBG2)
+bool   obUseB     = input.bool(true, "โซน HTF 2", group=OBG2)
+string obTfA      = tf1E
+string obTfB      = tf2E
+int    obMaxH     = input.int(4, "TF ใหญ่: สูงสุด/ฝั่ง/TF", minval=1, maxval=30, group=OBG2)
+string obShowTf   = input.string("ทุก TF", "แสดงโซน OB บนกราฟ", options=["ทุก TF", "เฉพาะ TF ชาร์ต", "เฉพาะ TF ใหญ่"], group=OBG2)
+int    obNearN    = input.int(2, "แสดงเฉพาะโซนใกล้ราคา (ฝั่งละ) · 0 = ทั้งหมด", minval=0, maxval=10, group=OBG2)
+bool   obHideMitH = input.bool(true, "ซ่อนโซน TF ใหญ่ที่ Mitigated แล้ว", group=OBG2)
+color  obCSupF    = input.color(color.new(color.red, 88),    "TF ชาร์ต Supply Fresh / Mitigated", group=OBG2, inline="obcs")
+color  obCSupM    = input.color(color.new(color.gray, 88),   "", group=OBG2, inline="obcs")
+color  obCDemF    = input.color(color.new(color.green, 88),  "TF ชาร์ต Demand Fresh / Mitigated", group=OBG2, inline="obcd")
+color  obCDemM    = input.color(color.new(color.gray, 88),   "", group=OBG2, inline="obcd")
+color  obHSupF    = input.color(color.new(color.purple, 80), "TF ใหญ่ Supply Fresh / Mitigated", group=OBG2, inline="obhs")
+color  obHSupM    = input.color(color.new(color.gray, 85),   "", group=OBG2, inline="obhs")
+color  obHDemF    = input.color(color.new(color.teal, 80),   "TF ใหญ่ Demand Fresh / Mitigated", group=OBG2, inline="obhd")
+color  obHDemM    = input.color(color.new(color.gray, 85),   "", group=OBG2, inline="obhd")
+
+color  cNone = #00000000
+color  colR  = cBear
+color  colS  = cBull
+string txtSz = size.small
+
+f_tfTxt(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s >= 2419200 ? "MN" : s >= 604800 ? "W" + str.tostring(s / 604800) : s >= 86400 ? "D" + str.tostring(s / 86400) : s >= 3600 ? "H" + str.tostring(s / 3600) : "M" + str.tostring(s / 60)
+

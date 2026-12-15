@@ -1,0 +1,12 @@
+// ═══ MODULE PART: ka-pro · 07 · Bias: โครงสร้าง MTF (H4 + H1 ตัวเดียวกับตาราง) หรือ BOS ของ TF ใหญ่ ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 425–432) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Bias: โครงสร้าง MTF (H4 + H1 ตัวเดียวกับตาราง) หรือ BOS ของ TF ใหญ่ ─────────
+bool useMB = biasMode == B_M
+int  bias4 = useMB ? nz(mT0) : nz(bias4r)
+int  bias1 = useMB ? nz(mT1) : nz(bias1r)
+int  bias  = biasMode == "TF Bias (H4)" ? bias4 : biasMode == "TF ของ TS (H1)" ? bias1 : bias4 == bias1 ? bias4 : 0
+string b4T = useMB ? "H4" : btfT
+string b1T = useMB ? "H1" : htfT
+

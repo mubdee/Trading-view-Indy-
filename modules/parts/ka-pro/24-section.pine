@@ -1,0 +1,227 @@
+// ═══ MODULE PART: ka-pro · 24 · ป้ายด้านขวา: รวมป้ายที่ราคาใกล้กันอัตโนมัติ (ไม่ทับกัน) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1708–1930) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–23 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ ป้ายด้านขวา: รวมป้ายที่ราคาใกล้กันอัตโนมัติ (ไม่ทับกัน) ═════
+var array<float>  rlP = array.new<float>()
+var array<string> rlS = array.new<string>()
+var array<color>  rlC = array.new<color>()
+var array<string> rlT = array.new<string>()
+var array<line>   dL  = array.new<line>()
+var array<label>  dB  = array.new<label>()
+int tR0 = time + offs * chSec * 1000     // ปลายเส้นด้านขวา (เวลา)
+
+f_rl(float p, string s, color c, string tip) =>
+    if not na(p)
+        rlP.push(p)
+        rlS.push(s)
+        rlC.push(c)
+        rlT.push(tip)
+
+// เส้นยึดเวลา: เริ่มที่แท่งเทียนที่สร้างเลเวลจริง → ยื่นไปทางขวา
+f_ln(int t0, float p, color c, string st) =>
+    if not na(p) and not na(t0)
+        dL.push(line.new(t0, p, tR0, p, xloc=xloc.bar_time, color=c, width=1, style=st))
+
+f_nearK(array<KL> a, bool above, int n) =>
+    array<KL> out = array.new<KL>()
+    float last = close
+    for j = 1 to n
+        KL best = na
+        for k in a
+            bool side = above ? k.p > last : k.p < last
+            if side and (na(best) or (above ? k.p < best.p : k.p > best.p))
+                best := k
+        if na(best)
+            break
+        out.push(best)
+        last := best.p
+    out
+
+f_near(array<Lv> a, bool above, int n) =>
+    array<Lv> out = array.new<Lv>()
+    float last = close
+    for k = 1 to n
+        Lv best = na
+        for l in a
+            bool side = above ? l.p > last : l.p < last
+            if side and (na(best) or (above ? l.p < best.p : l.p > best.p))
+                best := l
+        if na(best)
+            break
+        out.push(best)
+        last := best.p
+    out
+
+var array<string> plS = array.new<string>()
+var array<color>  plC = array.new<color>()
+
+f_side(bool s) =>
+    s ? "SELL" : "BUY"
+
+if barstate.islast
+    while dL.size() > 0
+        line.delete(dL.pop())
+    while dB.size() > 0
+        label.delete(dB.pop())
+    rlP.clear()
+    rlS.clear()
+    rlC.clear()
+    rlT.clear()
+    // รอ CISD / MSS
+    if showArm and armed
+        f_ln(time[math.min(bar_index - aExtB, 999)], aCisd, color.new(colCisd, 30), line.style_dashed)
+        f_rl(aCisd, (aCH ? "CISD ✓" : "CISD?") + (isS ? " ▼" : " ▲"), colCisd, "กวาด " + aTag + " · รอแท่งปิดทะลุ CISD " + f_px(aCisd))
+        f_ln(time[math.min(bar_index - aExtB, 999)], aMss, color.new(colCisd, 55), line.style_dotted)
+        f_rl(aMss, aMH ? "MSS ✓" : "MSS?", colTxt, "MSS " + f_px(aMss))
+        if not barstate.isconfirmed and not aCH and not na(aCisd) and (isS ? close < aCisd : close > aCisd)
+            dB.push(label.new(bar_index, isS ? low : high, "CISD กำลังเกิด · รอปิดแท่ง", style=isS ? label.style_label_up : label.style_label_down, color=cNone, textcolor=colCisd, size=txtSz))
+    // Model KR ที่รอ
+    if showArm and useKR
+        for z in zones
+            if z.nKR == 0
+                float kp = f_krE(z)
+                color zc = z.dir == -1 ? colSell : colBuy
+                f_ln(time[math.min(bar_index - z.born, 999)], kp, color.new(zc, 40), line.style_dashed)
+                f_rl(kp, "KR " + (z.dir == -1 ? "▼" : "▲") + (z.idmHit ? " Limit" : " รอ IDM"), zc, "Key Alchemist Model · " + z.tag + " · Entry " + f_px(kp) + (na(z.idm) ? "" : " · IDM " + f_px(z.idm)))
+                if not na(z.idm) and not z.idmHit
+                    f_ln(time[10], z.idm, color.new(colTxt, 40), line.style_dotted)
+                    f_rl(z.idm, "IDM", colTxt, "Inducement: ราคาต้องกวาดก่อน")
+    // Trendline: วาดเฉพาะเส้นที่อยู่ใกล้ราคา (≤ 3 ATR) · ยื่นไปข้างหน้า 3 แท่ง
+    if showTL
+        if not na(tlBear) and math.abs(tlBear - close) <= 3 * atr
+            dL.push(line.new(tlBearT, tlBearY, time + 3 * chSec * 1000, tlBear + tlBearS * 3, xloc=xloc.bar_time, color=color.new(colSell, 45), width=1))
+            f_rl(tlBear, "TL", colSell, "Trendline ขาลง (MSNR) " + f_px(tlBear))
+        if not na(tlBull) and math.abs(tlBull - close) <= 3 * atr
+            dL.push(line.new(tlBullT, tlBullY, time + 3 * chSec * 1000, tlBull + tlBullS * 3, xloc=xloc.bar_time, color=color.new(colBuy, 45), width=1))
+            f_rl(tlBull, "TL", colBuy, "Trendline ขาขึ้น (MSNR) " + f_px(tlBull))
+    // KEY ของ TF ใหญ่ + ไม้ต่อไป
+    if showKey
+        array<KL> nBSL = f_nearK(kHi, true, nKey)
+        int jb = 0
+        for k in nBSL
+            bool nx = showNext and jb == 0
+            f_ln(k.t, k.p, color.new(colKey, nx ? 15 : 45), line.style_dashed)
+            f_rl(k.p, k.tag + " BSL" + (nx ? " ← NEXT ▼" + (useBias and bias != -1 ? " ✗Bias" : "") : ""), nx ? colSell : colKey, "ไม้ต่อไป SELL: รอไส้กวาด " + f_px(k.p) + " แล้วปิดกลับ → CISD → Limit ที่ OTE / KEY")
+            jb += 1
+        array<KL> nSSL = f_nearK(kLo, false, nKey)
+        int js = 0
+        for k in nSSL
+            bool nx = showNext and js == 0
+            f_ln(k.t, k.p, color.new(colKey, nx ? 15 : 45), line.style_dashed)
+            f_rl(k.p, k.tag + " SSL" + (nx ? " ← NEXT ▲" + (useBias and bias != 1 ? " ✗Bias" : "") : ""), nx ? colBuy : colKey, "ไม้ต่อไป BUY: รอไส้กวาด " + f_px(k.p) + " แล้วปิดกลับ → CISD → Limit ที่ OTE / KEY")
+            js += 1
+    // CT ถัดไป
+    if showNext and useCT and useBias and bias != 0 and swLP.size() > 0 and swHP.size() > 0
+        float brk = bias == -1 ? swLP.last() : swHP.last()
+        int   brT = time[math.min(bar_index - (bias == -1 ? swLB.last() : swHB.last()), 999)]
+        if na(ctLast) or brk != ctLast
+            f_ln(brT, brk, color.new(colCisd, 40), line.style_dotted)
+            f_rl(brk, "NEXT CT " + (bias == -1 ? "▼ ปิดใต้" : "▲ ปิดเหนือ"), colCisd, "แท่งปิดทะลุ " + f_px(brk) + " (BOS ตาม Bias) → Limit ที่ต้นขา BOS ถ้าทับเลเวล MSNR")
+    // MSNR ใกล้ราคา
+    if showMs
+        array<Lv> ra = f_near(resL, true, nMs)
+        array<Lv> sa = f_near(supL, false, nMs)
+        for l in ra
+            f_ln(l.t, l.p, color.new(colSell, 55), line.style_dotted)
+            f_rl(l.p, l.tag, color.new(colSell, 20), "MSNR แนวต้าน " + l.tag + " " + f_px(l.p))
+        for l in sa
+            f_ln(l.t, l.p, color.new(colBuy, 55), line.style_dotted)
+            f_rl(l.p, l.tag, color.new(colBuy, 20), "MSNR แนวรับ " + l.tag + " " + f_px(l.p))
+    // NY Midnight Open (PO3)
+    if showDO and not na(dOpen)
+        f_ln(dOpenT, dOpen, color.new(chart.fg_color, 60), line.style_dotted)
+        f_rl(dOpen, "NY Open", color.new(chart.fg_color, 30), "NY Midnight Open · Bias ลง: Sell เหนือเส้นนี้ · Bias ขึ้น: Buy ใต้เส้นนี้")
+    if showQT and not na(sTO)
+        f_ln(sTOT, sTO, color.new(colCisd, 50), line.style_dotted)
+        f_rl(sTO, "TO 90m", colCisd, "True Open 90 นาที (ต้น Q2 ของเซสชัน) · Buy ใต้เส้นนี้ / Sell เหนือเส้นนี้")
+    if showQT and mQ > 0
+        f_ln(sQ1HT, sQ1H, color.new(colTxt, sMH ? 75 : 50), line.style_dotted)
+        f_rl(sQ1H, "Q1 H" + (sMH ? " ✓กวาด" : ""), colTxt, "High ของ Q1 เซสชัน (Accumulation)")
+        f_ln(sQ1LT, sQ1L, color.new(colTxt, sML ? 75 : 50), line.style_dotted)
+        f_rl(sQ1L, "Q1 L" + (sML ? " ✓กวาด" : ""), colTxt, "Low ของ Q1 เซสชัน (Accumulation)")
+    if showDO and not na(nyO) and time - nyOT < 86400000
+        f_ln(nyOT, nyO, color.new(chart.fg_color, 70), line.style_dotted)
+        f_rl(nyO, "NY 9:30", color.new(chart.fg_color, 40), "NY Open 09:30 (เวลา New York) · ราคาอ้างอิงของ NY AM")
+    // ═ แผนตั้งไม้: ✅ ตั้งเลย · 📍 ถืออยู่ · ⏳ รอเงื่อนไข · ✗ ห้ามเทรด ═
+    plS.clear()
+    plC.clear()
+    for t in act
+        bool   s  = t.dir == -1
+        string nm = t.typ == 0 ? "TS" : t.typ == 1 ? "KR" : t.typ == 2 ? "RE" : "CT"
+        if t.st == 2
+            plS.push("✅ ตั้งเลย · " + f_side(s) + " LIMIT " + f_px(t.e) + " · SL " + f_px(t.sl) + " · TP1 " + f_px(t.t1) + " · TP2 " + f_px(t.t2) + " (" + nm + ")")
+        else
+            plS.push("📍 ถืออยู่ · " + f_side(s) + " เข้า " + f_px(t.e) + " · SL " + (t.t1Hit and beOn ? f_px(t.e) + " (กันทุน)" : f_px(t.sl)) + " · TP2 " + f_px(t.t2) + " (" + nm + ")")
+        plC.push(s ? colSell : colBuy)
+    // KR ที่รอ: รู้ราคา Entry แล้ว รอเงื่อนไข IDM
+    if useKR
+        for z in zones
+            if z.nKR == 0
+                bool  s  = z.dir == -1
+                float e  = f_krE(z)
+                float sl = s ? z.ext + slA * atr : z.ext - slA * atr
+                if math.abs(e - sl) < slMinA * atr
+                    sl := s ? e + slMinA * atr : e - slMinA * atr
+                [t2, lq] = f_t2(s, e, math.abs(e - sl))
+                string w = useBias and bias != z.dir and not f_rev(z.dir, z.tag) ? "สวน Bias" : f_mw(z.dir, bias) != "" ? f_mw(z.dir, bias) : f_gate(z.dir, e)
+                string cd = na(z.idm) ? "รอ pullback ทำ IDM ก่อน" : "ตั้งได้หลังราคากวาด IDM " + f_px(z.idm)
+                plS.push((w == "" ? "⏳ " : "✗ ") + "KR " + f_side(s) + " LIMIT " + f_px(e) + " · SL " + f_px(sl) + " · TP " + f_px(t2) + " · " + (w == "" ? cd : w))
+                plC.push(w == "" ? (s ? colSell : colBuy) : colTxt)
+    // CT ล่วงหน้า: ถ้าแท่งปิดทะลุ swing ตาม Bias → Limit ที่ต้นขา
+    if useCT and useBias and not pastEnd and bias != 0 and swLP.size() > 0 and swHP.size() > 0
+        bool  s   = bias == -1
+        float brk = s ? swLP.last() : swHP.last()
+        float org = s ? swHP.last() : swLP.last()
+        if (na(ctLast) or brk != ctLast) and (s ? org > close and brk < close : org < close and brk > close)
+            float sl = s ? org + slA * atr : org - slA * atr
+            if math.abs(org - sl) < slMinA * atr
+                sl := s ? org + slMinA * atr : org - slMinA * atr
+            [t2, lq] = f_t2(s, org, math.abs(org - sl))
+            [tg, nTag] = f_tags(org, s, cz, na, na, s ? tlBear : tlBull)
+            string w = nTag == 0 ? "ต้นขาไม่ทับเลเวล MSNR" : f_mtfWhy(bias) != "" ? f_mtfWhy(bias) : f_gate(bias, org)
+            plS.push((w == "" ? "⏳ " : "✗ ") + "CT " + f_side(s) + " LIMIT " + f_px(org) + " · SL " + f_px(sl) + " · TP " + f_px(t2) + " · " + (w == "" ? "ตั้งเมื่อแท่งปิด" + (s ? "ใต้ " : "เหนือ ") + f_px(brk) : w))
+            plC.push(w == "" ? (s ? colSell : colBuy) : colTxt)
+            if w == ""
+                f_ln(time[math.min(bar_index - (s ? swHB.last() : swLB.last()), 999)], org, color.new(s ? colSell : colBuy, 35), line.style_dashed)
+                f_rl(org, "PLAN CT " + f_side(s) + " LIMIT", s ? colSell : colBuy, "ถ้าแท่งปิด" + (s ? "ใต้ " : "เหนือ ") + f_px(brk) + " → " + f_side(s) + " LIMIT " + f_px(org) + " · SL " + f_px(sl) + " · TP " + f_px(t2))
+    // TS: กวาดแล้วรอ CISD
+    if armed
+        string w = useBias and bias != aDir and not f_rev(aDir, aTag) ? "สวน Bias" : f_mw(aDir, bias)
+        plS.push((w == "" ? "⏳ " : "✗ ") + "TS " + f_side(isS) + " · กวาด " + aTag + " แล้ว · รอแท่งปิด" + (isS ? "ใต้" : "เหนือ") + " CISD " + f_px(aCisd) + " → อินดี้ตั้ง Limit ที่ OTE/KEY ให้" + (w == "" ? "" : " · " + w))
+        plC.push(w == "" ? (isS ? colSell : colBuy) : colTxt)
+    else if not pastEnd
+        array<KL> nb1 = f_nearK(kHi, true, 1)
+        array<KL> ns1 = f_nearK(kLo, false, 1)
+        if nb1.size() > 0 and allowS
+            bool ok = not useBias or bias == -1 or f_rev(-1, nb1.get(0).tag)
+            plS.push((ok ? "⏳ " : "✗ ") + "TS SELL · รอไส้กวาด " + nb1.get(0).tag + " " + f_px(nb1.get(0).p) + " แล้วปิดกลับใต้ → CISD → อินดี้ตั้ง Limit" + (ok ? "" : " · สวน Bias (อย่าตั้งรอ)"))
+            plC.push(ok ? colSell : colTxt)
+        if ns1.size() > 0 and allowB
+            bool ok = not useBias or bias == 1 or f_rev(1, ns1.get(0).tag)
+            plS.push((ok ? "⏳ " : "✗ ") + "TS BUY · รอไส้กวาด " + ns1.get(0).tag + " " + f_px(ns1.get(0).p) + " แล้วปิดกลับเหนือ → CISD → อินดี้ตั้ง Limit" + (ok ? "" : " · สวน Bias (อย่าตั้งรอ)"))
+            plC.push(ok ? colBuy : colTxt)
+    // วาดป้าย: เรียงราคา แล้วรวมป้ายที่ใกล้กัน (< 0.35 ATR)
+    int nR = rlP.size()
+    if nR > 0
+        array<int> idx = rlP.sort_indices()
+        float  gP = na
+        string gS = ""
+        string gT = ""
+        color  gC = na
+        for q = 0 to nR
+            bool flush = q == nR
+            int  ii    = flush ? 0 : idx.get(q)
+            float pq   = flush ? na : rlP.get(ii)
+            if not flush and not na(gP) and math.abs(pq - gP) <= 0.35 * atr
+                gS := gS + " · " + rlS.get(ii)
+                gT := gT + "\n" + rlT.get(ii)
+            else
+                if not na(gP)
+                    dB.push(label.new(tR0, gP, gS, xloc=xloc.bar_time, style=label.style_label_left, color=cNone, textcolor=gC, size=size.tiny, tooltip=gT))
+                if not flush
+                    gP := pq
+                    gS := rlS.get(ii)
+                    gT := rlT.get(ii)
+                    gC := rlC.get(ii)
+

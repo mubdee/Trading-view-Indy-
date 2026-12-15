@@ -1,0 +1,112 @@
+// ═══ MODULE PART: ka-pro · 11 · MSNR levels (จากราคาปิด · แนวคิดเดียวกับ MSNR × SMC) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 525–632) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–10 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── MSNR levels (จากราคาปิด · แนวคิดเดียวกับ MSNR × SMC) ─────────
+type Lv
+    float  p
+    string tag
+    int    b
+    int    t        // เวลาแท่งที่สร้างเลเวล (วาดเส้นตรงกับแท่งเทียนเป๊ะ)
+
+var array<Lv>    resL = array.new<Lv>()
+var array<Lv>    supL = array.new<Lv>()
+var array<float> chP  = array.new<float>()
+var array<int>   chB  = array.new<int>()
+var array<int>   chT  = array.new<int>()
+var array<float> clP  = array.new<float>()
+var array<int>   clB  = array.new<int>()
+var array<int>   clT  = array.new<int>()
+
+f_push(array<Lv> a, float p, string tag, int b, int t, float mt) =>
+    bool merged = false
+    for l in a
+        if math.abs(l.p - p) <= mt
+            if not str.contains(l.tag, tag)
+                l.tag := l.tag + "·" + tag
+            merged := true
+            break
+    if not merged
+        a.push(Lv.new(p, tag, b, t))
+        if a.size() > 40
+            a.shift()
+
+// QM: lowSide = true → ฝั่ง Buy (L1 ก่อนจุดทะลุ, L2 ต่ำกว่า L1 หลังจุดนั้น) · false → ฝั่ง Sell
+f_qm(array<float> P, array<int> B, array<int> T, int b, bool lowSide) =>
+    float p1 = na
+    int   t1 = na
+    float p2 = na
+    if P.size() > 0
+        for i = P.size() - 1 to 0
+            int   bi = B.get(i)
+            float pi = P.get(i)
+            if bi > b
+                p2 := na(p2) ? pi : lowSide ? math.min(p2, pi) : math.max(p2, pi)
+            else if bi < b and na(p1)
+                p1 := pi
+                t1 := T.get(i)
+    bool ok = not na(p1) and not na(p2) and (lowSide ? p2 < p1 : p2 > p1)
+    [ok ? p1 : na, t1]
+
+float cH    = ta.pivothigh(close, pvL, pvR)
+float cL    = ta.pivotlow(close, pvL, pvR)
+float gapSz = math.abs(open - close[1])
+bool  bearOCL = close[1] < open[1] and close < open and gapSz >= math.max(gapA * atr, syminfo.mintick)
+bool  bullOCL = close[1] > open[1] and close > open and gapSz >= math.max(gapA * atr, syminfo.mintick)
+float mrg = math.max(atr * 0.15, syminfo.mintick)
+
+if msRun
+    if not na(cH)
+        f_push(resL, cH, "A", bar_index - pvR, time[pvR], mrg)
+        chP.push(cH)
+        chB.push(bar_index - pvR)
+        chT.push(time[pvR])
+        if chP.size() > 30
+            chP.shift()
+            chB.shift()
+            chT.shift()
+    if not na(cL)
+        f_push(supL, cL, "V", bar_index - pvR, time[pvR], mrg)
+        clP.push(cL)
+        clB.push(bar_index - pvR)
+        clT.push(time[pvR])
+        if clP.size() > 30
+            clP.shift()
+            clB.shift()
+            clT.shift()
+    if bearOCL
+        f_push(resL, close[1], "OCL", bar_index - 1, time[1], mrg)
+    if bullOCL
+        f_push(supL, close[1], "OCL", bar_index - 1, time[1], mrg)
+    // Engulfing × Strong OB: แท่ง OB กวาด Low/High แท่งก่อน แล้วแท่งถัดไปกลืนปิดเหนือ/ใต้แท่ง OB
+    if useEOB
+        if close > open and close[1] < open[1] and low[1] < low[2] and close > high[1]
+            f_push(supL, open[1], "EOB", bar_index - 1, time[1], mrg)
+        if close < open and close[1] > open[1] and high[1] > high[2] and close < low[1]
+            f_push(resL, open[1], "EOB", bar_index - 1, time[1], mrg)
+    // แนวต้านถูกปิดทะลุขึ้น → RBS (+ Bullish QM)
+    if resL.size() > 0
+        for i = resL.size() - 1 to 0
+            Lv l = resL.get(i)
+            if close > l.p + tol
+                resL.remove(i)
+                if not str.contains(l.tag, "RBS") and not str.contains(l.tag, "SBR")
+                    f_push(supL, l.p, "RBS", l.b, l.t, mrg)
+                if str.contains(l.tag, "A")
+                    [q, qt] = f_qm(clP, clB, clT, l.b, true)
+                    if not na(q)
+                        f_push(supL, q, "QM", l.b, qt, mrg)
+    // แนวรับถูกปิดทะลุลง → SBR (+ Bearish QM)
+    if supL.size() > 0
+        for i = supL.size() - 1 to 0
+            Lv l = supL.get(i)
+            if close < l.p - tol
+                supL.remove(i)
+                if not str.contains(l.tag, "RBS") and not str.contains(l.tag, "SBR")
+                    f_push(resL, l.p, "SBR", l.b, l.t, mrg)
+                if str.contains(l.tag, "V")
+                    [q, qt] = f_qm(chP, chB, chT, l.b, false)
+                    if not na(q)
+                        f_push(resL, q, "QM", l.b, qt, mrg)
+
+

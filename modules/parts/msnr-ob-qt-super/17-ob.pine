@@ -1,0 +1,90 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 17 · สีแท่ง OB ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 1455–1540) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–16 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── สีแท่ง OB ─────────
+
+// ════════════════════════════════════════════════════════════════
+// ███ MODULE QT / AMDX: Quarterly Theory (Daye) จาก KA PRO DEV v9.10-9.12 ███
+// วัน (เวลา New York · เริ่ม 18:00): Q1 A Asia 18-00 · Q2 M London 00-06 · Q3 D NY AM 06-12 · Q4 X NY PM 12-18 · แต่ละ Q แบ่ง 90 นาที × 4
+// True Open 90m = open ต้น Q2 (90 นาที) ของเซสชัน · True Day Open = open 00:00 NY
+// AMDX ตรง = Q1 ของเซสชันถูกกวาดฝั่งตรงข้าม (Manipulation) + Entry อยู่ฝั่งถูกของ True Open
+// ════════════════════════════════════════════════════════════════
+string QTG = "QT · Quarterly Theory (AMDX)"
+string QT_OFF = "ปิด"
+string QT_SC  = "ให้คะแนน (+1)"
+string QT_REQ = "บังคับ (ต้องตรง AMDX)"
+string qtMode  = input.string(QT_SC, "AMDX: ทิศจุดเข้าตรงทิศที่แบบรอบ QT คาด", options=[QT_OFF, QT_SC, QT_REQ], group=QTG, tooltip="ใช้ผลเดียวกับแถว QT ใน Dashboard: ทิศที่ D คาด (สวน M) หรือทิศ Inversion ถ้าผิดคาด\nดู QT 90m ก่อน ถ้ายังไม่มีทิศ → ใช้ QT วัน\nตรง = ✓AMDX (+1) · สวน / ไม่มีทิศ = ✗AMDX")
+bool   qtNoA   = input.bool(true, "ไม่ตั้ง Limit ใหม่ช่วง Q1 ของวัน (Asia 18:00-00:00 NY = Accumulation)", group=QTG, tooltip="เวลาไทย ≈ 06:00-12:00 (ฤดูหนาว US) / 05:00-11:00 (ฤดูร้อน US)")
+bool   qtLines = input.bool(true, "เส้น True Open 90m · True Day Open · High/Low Q1 เซสชัน", group=QTG)
+bool   qtShow  = input.bool(true, "แถบ Quarter ใต้กราฟ (บน 90 นาที · ล่าง วัน)", group=QTG, tooltip="สี: Q1 เทา (A) · Q2 แดง (M) · Q3 เขียว (D) · Q4 ฟ้า (X) · กรอบเข้ม = ช่วงปัจจุบัน")
+int    qtDays  = input.int(2, "แถบ Quarter: ย้อนหลัง (วัน)", minval=1, maxval=5, group=QTG)
+string QTP_AUTO = "อัตโนมัติ (ฝั่งตรงข้าม Dashboard)"
+string qtPos   = input.string("ล่าง", "แถบ Quarter: ตำแหน่ง", options=[QTP_AUTO, "ล่าง", "บน"], group=QTG, tooltip="ล่าง = ใต้กราฟแบบเดิม (ค่าเริ่ม)\nอัตโนมัติ: Dashboard อยู่ล่าง → แถบไปอยู่บน\nแถบแสดงเฉพาะกราฟ ≤ H1 · แถว 90 นาทีเฉพาะ ≤ M30")
+bool   qtBg    = input.bool(false, "แรเงา Quarter ของวันบนกราฟ", group=QTG)
+float  qtSideM = input.float(1.2, "QT: กรอบแคบ (สะสม) ถ้า ≤ (x ค่าเฉลี่ยกรอบของ 16 ช่วงก่อน)", minval=0.1, step=0.1, group=QTG, tooltip="ใช้ตัดสินแบบรอบ (AMDX / XAMD / AAMD / MDAX / XXMD / DMDX) ทุกระดับ: วัน · 90m · Micro\nกว้างเกิน 1.25 เท่าของเกณฑ์นี้ + ปิดใกล้ปลาย = Q1 วิ่งแรง (D)\nประวัติยังไม่พอ → ใช้ ATR H1 ด้านล่าง")
+float  qtSideD = input.float(2.5, "สำรอง (ประวัติ < 4 ช่วง): กรอบแคบ วัน ≤ (x ATR H1)", minval=0.1, step=0.1, group=QTG)
+float  qtSideS = input.float(1.0, "สำรอง (ประวัติ < 4 ช่วง): กรอบแคบ 90m ≤ (x ATR H1)", minval=0.1, step=0.1, group=QTG)
+float  qtErA   = input.float(0.3, "QT ER: Q1 ต่ำกว่านี้ = ไซด์เวย์ (A ↔)", minval=0.05, maxval=0.9, step=0.05, group=QTG, tooltip="Efficiency Ratio (Kaufman) ของ Q1 = |ปิด − เปิด| ÷ ระยะที่ราคาวิ่งไปมาทั้งหมดในช่วง (0-1)\nต่ำ = วนไปมา (สะสม) · สูง = วิ่งทางเดียว\nQ1 เป็น A เมื่อกรอบแคบ หรือ ER ต่ำกว่าค่านี้ (แม้ไส้จิ้มกรอบเก่านิดหน่อย)")
+float  qtErT   = input.float(0.5, "QT ER: Q1 วิ่งแรง (D) ต้อง ER ตั้งแต่", minval=0.1, maxval=1.0, step=0.05, group=QTG, tooltip="Q1 วิ่งแรง (D) = กรอบกว้าง + ปิดใกล้ปลาย + ER ถึงค่านี้ (ราคาไปทางเดียวจริง)")
+float  qtSwD   = input.float(0.15, "QT: หลอก (M) / ปิดทะลุ (X) ต้องเกินกรอบเก่าอย่างน้อย (x เกณฑ์กรอบแคบ)", minval=0.0, maxval=1.0, step=0.05, group=QTG, tooltip="ไส้เกินกรอบ Q4 รอบก่อนน้อยกว่านี้ = ไม่นับว่ากวาด (กันไส้จิ้ม 1-2 จุดกลายเป็น 'หลอก')\nQ1 ไซด์เวย์ที่ปิดเกินกรอบเก่าน้อยกว่านี้ = ยังเป็น A\nใช้กับการกวาดของ Q2 ด้วย")
+
+int qtMin = (hour(time, "America/New_York") * 60 + minute(time, "America/New_York") + 360) % 1440
+int qtDQ  = math.floor(qtMin / 360)              // 0..3 = Q1 Asia · Q2 London · Q3 NY AM · Q4 NY PM
+int qtMQ  = math.floor((qtMin % 360) / 90)       // 0..3 = 90 นาที ในเซสชัน
+
+var float qsH  = na      // Q1 ของเซสชัน
+var float qsL  = na
+var int   qsHT = na
+var int   qsLT = na
+var float qsTO = na      // True Open 90 นาที
+var int   qsTOT = na
+var bool  qsMH = false   // Q1 High ถูกกวาด → หา SELL
+var bool  qsML = false   // Q1 Low ถูกกวาด → หา BUY
+var float qdH  = na      // Q1 ของวัน (Asia)
+var float qdL  = na
+var bool  qdMH = false
+var bool  qdML = false
+var float qdTO = na      // True Day Open (00:00 NY)
+var int   qdTOT = na
+if qtDQ != qtDQ[1]
+    qsH  := high
+    qsL  := low
+    qsHT := time
+    qsLT := time
+    qsTO := na
+    qsMH := false
+    qsML := false
+    if qtDQ == 0
+        qdH  := high
+        qdL  := low
+        qdMH := false
+        qdML := false
+    if qtDQ == 1
+        qdTO  := open
+        qdTOT := time
+else if qtMQ == 0
+    if high > qsH
+        qsH  := high
+        qsHT := time
+    if low < qsL
+        qsL  := low
+        qsLT := time
+else
+    if qtMQ == 1 and qtMQ[1] == 0
+        qsTO  := open
+        qsTOT := time
+    if high > qsH
+        qsMH := true
+    if low < qsL
+        qsML := true
+if qtDQ == 0 and qtDQ[1] == 0
+    qdH := math.max(qdH, high)
+    qdL := math.min(qdL, low)
+if qtDQ > 0 and not na(qdH)
+    if high > qdH
+        qdMH := true
+    if low < qdL
+        qdML := true
+
+

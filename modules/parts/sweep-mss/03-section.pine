@@ -1,0 +1,50 @@
+// ═══ MODULE PART: sweep-mss · 03 · ตำแหน่งแท่งจริงบนกราฟเล็ก ═══
+// ที่มา: tradingview/sweep-mss/main/sweep-mss-main.pine (บรรทัด 226–271) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ ตำแหน่งแท่งจริงบนกราฟเล็ก ═══════════════════════
+// จำว่าในแต่ละแท่ง TF ใหญ่ High / Low อยู่ที่แท่งไหนของกราฟ → เส้นและป้ายวางตรงไส้จริง
+f_trk(string tf) =>
+    var array<int> K  = array.new<int>()
+    var array<int> HT = array.new<int>()
+    var array<int> LT = array.new<int>()
+    var float rh = na
+    var float rl = na
+    var int   th = na
+    var int   tl = na
+    int ot = time(tf)
+    if ot != ot[1] and not na(ot[1])
+        K.push(ot[1])
+        HT.push(th)
+        LT.push(tl)
+        if K.size() > 300
+            K.shift()
+            HT.shift()
+            LT.shift()
+        rh := na
+        rl := na
+    if na(rh) or high > rh
+        rh := high
+        th := time
+    if na(rl) or low < rl
+        rl := low
+        tl := time
+    [K, HT, LT]
+
+f_at(array<int> K, array<int> V, int t) =>
+    int r = t
+    int n = K.size()
+    if n > 0 and not na(t)
+        for i = n - 1 to 0
+            int k = K.get(i)
+            if k == t
+                r := V.get(i)
+                break
+            if k < t
+                break
+    r
+
+[k1, hT1, lT1] = f_trk(tf1)
+[k2, hT2, lT2] = f_trk(tf2)
+[k3, hT3, lT3] = f_trk(tf3)
+

@@ -1,0 +1,27 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 15 · อัปเดต / Mitigated / ลบ ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 1404–1426) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–14 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── อัปเดต / Mitigated / ลบ ─────────
+if obZones.size() > 0
+    for i = obZones.size() - 1 to 0
+        ObZone z = obZones.get(i)
+        bool rm = false
+        if bar_index > z.createdBar
+            // โซน TF ใหญ่: ลบตามสถานะใน TF นั้น (โหลดใหม่ตอนแท่ง TF ใหญ่เปลี่ยน) · บนกราฟแค่มาร์กแตะ
+            if z.isSup
+                rm := z.src == 0 and (obRemove == "Wick fully through" ? high > z.top : close > z.top)
+                if not rm and not z.mitigated and high >= z.bot
+                    z.mitigated := true
+                    z.obMitigate()
+            else
+                rm := z.src == 0 and (obRemove == "Wick fully through" ? low < z.bot : close < z.bot)
+                if not rm and not z.mitigated and low <= z.top
+                    z.mitigated := true
+                    z.obMitigate()
+        if rm
+            z.obKill()
+            obZones.remove(i)
+        else
+            z.bx.set_right(time + obExtMs)
+

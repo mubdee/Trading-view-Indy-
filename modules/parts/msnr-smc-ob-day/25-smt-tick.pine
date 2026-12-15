@@ -1,0 +1,57 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 25 · SMT เรียลไทม์ (ทุก tick · ไม่รอแท่งปิด) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 2935–2987) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–24 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── SMT เรียลไทม์ (ทุก tick · ไม่รอแท่งปิด) ─────────
+bool on1 = inCalc and useSMT and smtU1 and timeframe.in_seconds(smtTf1) > chSec
+bool on2 = inCalc and useSMT and smtU2 and timeframe.in_seconds(smtTf2) > chSec
+[lu0, ld0] = f_smtLive(st0, inCalc and useSMT, pGL, pGT, pXL, pGH, pHT, pXH, false)
+[lu1, ld1] = f_smtLive(st1, on1, st1.gl, st1.glt, st1.xl, st1.gh, st1.ght, st1.xh, true)
+[lu2, ld2] = f_smtLive(st2, on2, st2.gl, st2.glt, st2.xl, st2.gh, st2.ght, st2.xh, true)
+// ป้ายเดียวต่อฝั่ง รวมชื่อ TF (ไม่ซ้อนกัน) · วางห่างจากไส้ 0.6 ATR ไม่ให้ทับป้าย Sweep / SMT จริง
+string lvUt = (lu0 ? " " + f_tfTxt(timeframe.period) : "") + (lu1 ? " " + f_tfTxt(smtTf1) : "") + (lu2 ? " " + f_tfTxt(smtTf2) : "")
+string lvDt = (ld0 ? " " + f_tfTxt(timeframe.period) : "") + (ld1 ? " " + f_tfTxt(smtTf1) : "") + (ld2 ? " " + f_tfTxt(smtTf2) : "")
+float lpU = na
+int   ltU = na
+float lpD = na
+int   ltD = na
+[pu0, tu0] = f_pk(lu0, st0.rgl, st0.rglt, lpU, ltU, true)
+[pu1, tu1] = f_pk(lu1, st1.rgl, st1.rglt, pu0, tu0, true)
+[pu2, tu2] = f_pk(lu2, st2.rgl, st2.rglt, pu1, tu1, true)
+pu4 = pu2
+tu4 = tu2
+[pd0, td0] = f_pk(ld0, st0.rgh, st0.rght, lpD, ltD, false)
+[pd1, td1] = f_pk(ld1, st1.rgh, st1.rght, pd0, td0, false)
+[pd2, td2] = f_pk(ld2, st2.rgh, st2.rght, pd1, td1, false)
+pd4 = pd2
+td4 = td2
+var label lvU = na
+var label lvD = na
+color lvC = color.new(colSMT, 25)
+if smtRT and showSMT and lvUt != "" and not na(pu4)
+    float y = pu4 - 0.6 * atr
+    if na(lvU)
+        lvU := label.new(tu4, y, "SMT?" + lvUt, xloc=xloc.bar_time, style=label.style_label_up, color=cNone, textcolor=lvC, size=txtSz)
+    else
+        label.set_xy(lvU, tu4, y)
+        label.set_text(lvU, "SMT?" + lvUt)
+else if not na(lvU)
+    label.delete(lvU)
+    lvU := na
+if smtRT and showSMT and lvDt != "" and not na(pd4)
+    float y = pd4 + 0.6 * atr
+    if na(lvD)
+        lvD := label.new(td4, y, "SMT?" + lvDt, xloc=xloc.bar_time, style=label.style_label_down, color=cNone, textcolor=lvC, size=txtSz)
+    else
+        label.set_xy(lvD, td4, y)
+        label.set_text(lvD, "SMT?" + lvDt)
+else if not na(lvD)
+    label.delete(lvD)
+    lvD := na
+bool smtLiveNew = barstate.isrealtime and smtRT and ((lvUt != "" and lvUt != lvUt[1]) or (lvDt != "" and lvDt != lvDt[1]))
+if smtLiveNew
+    alert("MSNR×SMC: SMT เรียลไทม์" + (lvUt != "" ? " ▲ Bullish" + lvUt : "") + (lvDt != "" ? " ▼ Bearish" + lvDt : "") + " · " + syminfo.ticker + " " + str.tostring(close, format.mintick), alert.freq_once_per_bar)
+
+alertcondition(sigMss == 1, "จุดเข้า ▲", "MSNR×SMC: เกิดจุดเข้า ▲ (Sweep + MSS ขึ้น)")
+alertcondition(sigMss == -1, "จุดเข้า ▼", "MSNR×SMC: เกิดจุดเข้า ▼ (Sweep + MSS ลง)")
+

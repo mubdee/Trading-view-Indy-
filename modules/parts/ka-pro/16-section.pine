@@ -1,0 +1,193 @@
+// ═══ MODULE PART: ka-pro · 16 · ไม้ (หลายไม้พร้อมกันได้) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 926–1114) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–15 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── ไม้ (หลายไม้พร้อมกันได้) ─────────
+type Tr
+    int    dir
+    int    st          // 2 = รอ Limit · 3 = ในไม้
+    float  e
+    float  sl
+    float  t1
+    float  t2
+    float  rr1
+    float  rr2
+    int    b0
+    int    typ         // 0 = TS · 1 = KR · 2 = RE · 3 = CT
+    int    bF    = na
+    bool   t1Hit = false
+    int    sk    = -1         // ไม้เงา: หมวดเหตุผลที่ถูกข้าม
+    bool   rv    = false      // ไม้ Reversal (สวน Bias) → ไม่ยกเลิกตอน Bias สวน
+    box    bxR
+    box    bxW
+    line   l1
+    label  lb
+
+// Key Alchemist Model: KEY ที่รอราคากลับมา (KR) + Re-entry หลัง BOS (RE)
+type KZ
+    int    dir
+    float  key
+    float  ce
+    float  ext
+    float  leg            // ปลายขา / Low-High ของ Accumulation (TP1)
+    int    base           // แต้มจาก TS: KEY แข็ง · IRL · Premium/Discount
+    int    born
+    string tag
+    float  idm    = na
+    bool   idmHit = false
+    float  sw     = na    // swing ฝั่ง TP ล่าสุด (สำหรับ BOS)
+    int    swB    = na
+    int    nKR    = 0
+    int    nRe    = 0
+    float  ent    = na    // Entry KR ที่ล็อกตอนเกิด Model
+
+// KR Entry: QM key (MSNR) ระหว่างราคากับจุดสุด ใกล้ KEY ที่สุด · ไม่มี → CE 0.5
+f_krCalc(KZ z) =>
+    bool  s = z.dir == -1
+    float q = na
+    if krEnt == K_QM
+        array<Lv> a = s ? resL : supL
+        for l in a
+            if str.contains(l.tag, "QM") and (s ? l.p > close and l.p <= z.ext : l.p < close and l.p >= z.ext)
+                if na(q) or math.abs(l.p - z.key) < math.abs(q - z.key)
+                    q := l.p
+    krEnt == "KEY" ? z.key : krEnt == "จุดสุด (Hidden liQ)" ? z.ext : not na(q) ? q : z.ce
+
+f_krE(KZ z) =>
+    na(z.ent) ? f_krCalc(z) : z.ent
+
+var array<Tr> act   = array.new<Tr>()
+var array<float> tR = array.new<float>(4, 0.0)   // Net R แยกประเภท
+var array<int>   tN = array.new<int>(4, 0)
+var float ctLast = na                              // swing ที่ CT ใช้ไปแล้ว
+var array<KZ> zones = array.new<KZ>()
+
+// Setup ที่ TS แล้ว รอยืนยัน (ทีละอัน · TS ใหม่แทนที่อันเก่า)
+var bool   armed = false
+var int    aDir  = 0
+var float  aKey  = na
+var int    aKT   = na
+var float  aCE   = na
+var string aTag  = ""
+var float  aExt  = na
+var int    aExtB = na
+var float  aCisd = na
+var float  aMss  = na
+var int    aArm  = na
+var int    aBias = 0
+var bool   aStr  = false
+var bool   aIrl  = false
+var bool   aPd   = false
+var bool   aCH   = false
+var bool   aMH   = false
+var bool   aSmt  = false
+var label  aTsLb = na
+var float  pSwH  = na     // BSL ที่เพิ่งโดนกวาด (Single liQ)
+var int    pSwHB = na
+var float  pSwL  = na
+var int    pSwLB = na
+
+// สถิติ / Dashboard
+var int    nW    = 0
+var int    nL    = 0
+var int    nBE   = 0
+var int    nC    = 0
+var float  sumR  = 0.0
+var string lastTxt = "-"
+var string lastE   = "-"
+var string lastSl  = "-"
+var color  lastC   = colTxt
+
+var array<line>  gL = array.new<line>()
+var array<label> gB = array.new<label>()
+var array<box>   gX = array.new<box>()
+
+f_keepL(line x) =>
+    gL.push(x)
+    if gL.size() > nKeep * 5
+        line.delete(gL.shift())
+
+f_keepB(label x) =>
+    gB.push(x)
+    if gB.size() > nKeep * 4
+        label.delete(gB.shift())
+
+f_keepX(box x) =>
+    gX.push(x)
+    if gX.size() > nKeep * 2
+        box.delete(gX.shift())
+
+f_grade(int sc) =>
+    sc >= 7 ? "A+" : sc == 6 ? "A" : sc == 5 ? "B" : "C"
+
+// อยู่ฝั่งถูก (ระหว่างราคาปัจจุบันกับจุด TS)
+f_ok(float p, bool isS, float near, float lim) =>
+    not na(p) and (isS ? p > near and p < lim : p < near and p > lim)
+
+// TP2 = Liquidity ฝั่งตรงข้ามตัวถัดไปที่ได้ ≥ Min R (ไม่เกิน Max R)
+f_t2(bool s, float e, float risk) =>
+    float t2   = s ? e - maxRR * risk : e + maxRR * risk
+    bool  liq  = false
+    float best = na
+    array<KL> opp = s ? kLo : kHi
+    if opp.size() > 0
+        for k = 0 to opp.size() - 1
+            float kp = opp.get(k).p
+            float rr = (s ? e - kp : kp - e) / risk
+            if rr >= minRR and rr <= maxRR and (na(best) or math.abs(kp - e) < math.abs(best - e))
+                best := kp
+    if not na(best)
+        t2  := best
+        liq := true
+    [t2, liq]
+
+// ป้ายเลเวลที่ซ้อนกันที่ราคา e (ใช้กับ KR / RE)
+f_tags(float e, bool s, float cz, float ceV, float keyV, float tlV) =>
+    string tg = ""
+    int    n  = 0
+    if not na(ceV) and math.abs(ceV - e) <= cz
+        tg := "CE"
+        n  += 1
+    if not na(keyV) and math.abs(keyV - e) <= cz
+        tg := tg == "" ? "KEY" : tg + "·KEY"
+        n  += 1
+    if not na(tlV) and math.abs(tlV - e) <= cz
+        tg := tg == "" ? "TL" : tg + "·TL"
+        n  += 1
+    array<Lv> ms = s ? resL : supL
+    for l in ms
+        if math.abs(l.p - e) <= cz and not str.contains(tg, l.tag)
+            tg := tg == "" ? l.tag : tg + "·" + l.tag
+            n  += 1
+    [tg, n]
+
+// เปิด Limit + วาดกล่อง Risk/Reward · ป้ายสั้น (รายละเอียดใน tooltip)
+f_open(int typ, int dir, float e, float sl, float t1, float t2, bool liqT, string gr, string info) =>
+    bool   s    = dir == -1
+    color  cS   = s ? colSell : colBuy
+    float  risk = math.abs(e - sl)
+    float  rr1  = math.abs(t1 - e) / risk
+    float  rr2  = math.abs(t2 - e) / risk
+    string nm   = (typ == 0 ? "TS" : typ == 1 ? "KR" : typ == 2 ? "RE" : "CT") + (s ? " ▼ " : " ▲ ") + gr
+    string tip  = nm + " · " + info + "\nEntry " + f_px(e) + " · SL " + f_px(sl) + "\nTP1 " + f_px(t1) + " (" + str.tostring(rr1, "#.#") + "R) · TP2 " + f_px(t2) + " (" + str.tostring(rr2, "#.#") + "R" + (liqT ? " liQ" : "") + ")"
+    box   bR = box.new(bar_index, e, bar_index + offs, sl, border_color=color.new(colSell, 60), border_width=1, bgcolor=color.new(colSell, 88))
+    box   bW = box.new(bar_index, e, bar_index + offs, t2, border_color=color.new(colBuy, 60), border_width=1, bgcolor=color.new(colBuy, 90))
+    line  l1 = line.new(bar_index, t1, bar_index + offs, t1, color=color.new(colBuy, 20), width=lw, style=line.style_dashed)
+    label lb = label.new(bar_index, e, nm + " · " + (s ? "SELL" : "BUY") + " LIMIT " + f_px(e), style=label.style_label_right, color=cNone, textcolor=cS, size=txtSz, tooltip=tip)
+    f_keepX(bR)
+    f_keepX(bW)
+    f_keepL(l1)
+    f_keepB(lb)
+    dS.set(0, dS.get(0) + 1)
+    act.push(Tr.new(dir=dir, st=2, e=e, sl=sl, t1=t1, t2=t2, rr1=rr1, rr2=rr2, b0=bar_index, typ=typ, bxR=bR, bxW=bW, l1=l1, lb=lb, rv=useBias and bias != dir))
+    alert("KA PRO · " + syminfo.ticker + " · " + nm + " LIMIT " + f_px(e) + " · SL " + f_px(sl) + " · TP1 " + f_px(t1) + " · TP2 " + f_px(t2) + " · " + info, alert.freq_once_per_bar_close)
+
+// นับเหตุผลที่ Setup ถูกข้าม (แสดงใน Dashboard)
+var array<string> skNm = array.from("สวน Bias", "MTF", "Score ต่ำ", "นอก KZ", "ไม่มี Disp", "ไม่อยู่ P/D", "ไม้เต็ม", "วิ่งเลย OTE", "ไม่ทับ MSNR", "คุมไม้/วัน", "TS ไม่เกิด CISD", "TS โดนทะลุ", "กวาดอ่อน", "ไม่มี SMT", "AMDX")
+var array<int>    skN  = array.new<int>(15, 0)
+f_skK(string why) =>
+    str.startswith(why, "สวน Bias") ? 0 : str.startswith(why, "โครงสร้าง MTF") ? 1 : str.startswith(why, "Score") ? 2 : str.startswith(why, "นอก Killzone") ? 3 : str.startswith(why, "ไม่มี Displacement") ? 4 : str.startswith(why, "ไม่อยู่ Premium") ? 5 : str.startswith(why, "ไม้เต็ม") ? 6 : str.startswith(why, "ราคาวิ่งเลย") ? 7 : str.startswith(why, "ไม่มีเลเวล MSNR") ? 8 : str.startswith(why, "TS ไม่เกิด") ? 10 : str.startswith(why, "TS โดนทะลุ") ? 11 : str.startswith(why, "กวาดอ่อน") ? 12 : str.startswith(why, "ไม่มี SMT") ? 13 : str.startswith(why, "AMDX") ? 14 : 9
+f_skCnt(string why) =>
+    int k = f_skK(why)
+    skN.set(k, skN.get(k) + 1)
+

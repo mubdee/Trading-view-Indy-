@@ -1,0 +1,95 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 12 · MODULE OB PRO: Supply & Demand / Orderblocks (TF ชาร์ต + H1 + H4) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 879–969) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–11 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// ███ MODULE OB PRO: Supply & Demand / Orderblocks (TF ชาร์ต + H1 + H4) ███
+// · คัดคุณภาพ: กวาดแท่งก่อนหน้า · ถูกแท่งถัดไปกลืน · Displacement · ความสูงโซนไม่เกิน x ATR
+// · ใช้ใน Engine: Entry ทับ OB = +1 Score · OB TF ใหญ่เป็น POI ได้ (รอ Sweep → MSS เหมือนเลเวล MSNR)
+// · วางก่อน Engine เพื่อให้ Engine เห็นโซน OB ของแท่งนั้น · ชื่อตัวแปรขึ้นต้น ob*
+// ════════════════════════════════════════════════════════════════
+string OBG1 = "OB · การวาด & ป้าย"
+bool   obOn       = input.bool(true, "เปิดโซน OB (Supply / Demand)", group=OBG1)
+string obCreate   = input.string("Wick to Wick", "Imbalance (การเกิดโซน)", options=["Wick to Wick", "Wick to Open"], group=OBG1, tooltip="Wick to Wick = ไส้แท่ง 3 ต้องไม่แตะไส้แท่ง OB (FVG เต็ม)\nWick to Open = ใช้ตัวเนื้อแท่ง 3 เทียบกับไส้แท่ง OB (หลวมกว่า)")
+string obDraw     = input.string("Wick", "วาดโซนจาก (TF ชาร์ต)", options=["Wick", "Open"], group=OBG1, tooltip="Wick = ขอบโซนจากไส้แท่ง OB\nOpen = ขอบโซนจากตัวเนื้อแท่ง OB (โซนแคบกว่า)")
+string obDrawH    = input.string("Open", "วาดโซนจาก (TF ใหญ่)", options=["Wick", "Open"], group=OBG1, tooltip="โซน H1/H4 จากไส้มักสูงมากบนกราฟเล็ก → ค่าเริ่ม Open (ขอบในจากเนื้อแท่ง · ขอบนอกยังเป็นไส้)")
+bool   obShowLbl  = input.bool(true, "แสดงป้ายในโซน (เช่น H4 Demand OB)", group=OBG1)
+bool   obShowSt   = input.bool(false, "แสดงสถานะ Fresh / Mitigated ในป้าย", group=OBG1)
+int    obExt      = input.int(15, "ยื่นโซนไปทางขวา (แท่ง)", minval=0, maxval=200, group=OBG1)
+bool   obShowMid  = input.bool(false, "เส้น 50%", group=OBG1, inline="obmid", tooltip="ค่าเริ่ม = ปิด เพื่อไม่ให้เส้นเต็มเพดาน 500 เส้น (TradingView จะลบเส้นเก่าสุดของสคริปต์ทิ้งเอง เช่น เส้น MSNR / SMT)")
+color  obMidCol   = input.color(color.new(color.gray, 20), "", group=OBG1, inline="obmid")
+string obMidStIn  = input.string("Dashed", "สไตล์", options=["Solid", "Dashed", "Dotted"], group=OBG1, inline="obmid")
+bool   obMidDel   = input.bool(true, "ลบเส้น 50% เมื่อราคาแตะ", group=OBG1)
+
+string OBG0 = "OB · คัดคุณภาพ"
+bool   obReqOpp   = input.bool(false, "แท่ง OB ต้องเป็นสีตรงข้าม (แบบ JP7FX)", group=OBG0, tooltip="เปิด = Demand OB ต้องเป็นแท่งแดง / Supply OB ต้องเป็นแท่งเขียว\nปิด = แท่ง OB เป็นสีอะไรก็ได้")
+bool   obPrevOn   = input.bool(true, "แท่งก่อนหน้าห้ามทำไส้เกินแท่ง OB", group=OBG0, inline="obp", tooltip="Demand: แท่งก่อนหน้าห้ามมีไส้ต่ำกว่า Low ของแท่ง OB\nSupply: แท่งก่อนหน้าห้ามมีไส้สูงกว่า High ของแท่ง OB")
+int    obPrevN    = input.int(2, "แท่ง", minval=1, maxval=10, group=OBG0, inline="obp")
+bool   obSweep    = input.bool(true, "แท่ง OB ต้องกวาดไส้แท่งก่อนหน้า", group=OBG0, tooltip="Demand: Low แท่ง OB < Low แท่งก่อนหน้า · Supply: High แท่ง OB > High แท่งก่อนหน้า")
+bool   obEngulf   = input.bool(true, "แท่งถัดไปต้องปิดกลืนแท่ง OB", group=OBG0, tooltip="Demand: แท่ง 2 ปิดเหนือ High แท่ง OB · Supply: แท่ง 2 ปิดใต้ Low แท่ง OB")
+float  obDispA    = input.float(0.0, "Displacement: เนื้อแท่ง 2 ≥ (x ATR) · 0 = ปิด", minval=0.0, step=0.1, group=OBG0)
+float  obMaxHA    = input.float(3.0, "ความสูงโซนไม่เกิน (x ATR) · 0 = ปิด", minval=0.0, step=0.5, group=OBG0, tooltip="ตัดโซนที่สูงเกิน (SL จะกว้างเกินไป) · ATR ของ TF นั้น")
+float  obMaxHAH   = input.float(1.5, "TF ใหญ่: ความสูงโซนไม่เกิน (x ATR ของ TF นั้น) · 0 = ปิด", minval=0.0, step=0.5, group=OBG0, tooltip="โซน H1/H4 มักใหญ่ → ตั้งแยกให้แคบกว่า TF ชาร์ต")
+string obRemove   = input.string("Wick fully through", "ลบโซนเมื่อ", options=["Wick fully through", "Close beyond"], group=OBG0, tooltip="Wick = ไส้ทะลุทั้งโซน\nClose = แท่งปิดเลยขอบโซน")
+string obFilter   = input.string("All Active", "แสดงโซน", options=["All Active", "Fresh Only"], group=OBG0)
+
+string OBG2 = "OB · Timeframe & ใช้ใน Setup"
+bool   obUseC     = input.bool(true, "โซน TF ชาร์ต", group=OBG2, inline="obc")
+int    obMaxC     = input.int(5, "สูงสุด/ฝั่ง", minval=1, maxval=30, group=OBG2, inline="obc")
+bool   obUseA     = input.bool(true, "โซน HTF 1 (TF เดียวกับเลเวล)", group=OBG2)
+bool   obUseB     = input.bool(true, "โซน HTF 2 (TF เดียวกับเลเวล)", group=OBG2)
+string obTfA      = tf1E
+string obTfB      = tf2E
+int    obMaxH     = input.int(4, "TF ใหญ่: สูงสุด/ฝั่ง/TF", minval=1, maxval=30, group=OBG2)
+string obShowTf   = input.string("ทุก TF", "แสดงโซน OB บนกราฟ", options=["ทุก TF", "เฉพาะ TF ชาร์ต", "เฉพาะ TF ใหญ่"], group=OBG2, tooltip="ซ่อน/แสดงบนกราฟอย่างเดียว · Engine ยังใช้โซนที่ซ่อนอยู่ใน Score / POI ตามปกติ\nถ้าไม่ต้องการให้ใช้เลย → ติ๊กปิด 'โซน TF ใหญ่ 1 / 2' ด้านบน")
+int    obNearN    = input.int(2, "แสดงเฉพาะโซนใกล้ราคา (ฝั่งละ) · 0 = ทั้งหมด", minval=0, maxval=10, group=OBG2, tooltip="1 = เห็น Demand ใกล้ราคา 1 โซน + Supply ใกล้ราคา 1 โซน")
+bool   obHideMitH = input.bool(true, "ซ่อนโซน TF ใหญ่ที่ Mitigated แล้ว (Engine ยังใช้)", group=OBG2, tooltip="กล่องเทาใหญ่ของ H1/H4 ที่ราคาแตะแล้วจะไม่บังกราฟเล็ก")
+bool   obScore    = input.bool(true, "Score +1 เมื่อ Entry ทับโซน OB", group=OBG2, tooltip="โซน OB ที่ยังไม่ถูกลบ (Fresh หรือ Mitigated) ทิศเดียวกับไม้ · Dashboard บอก TF ของ OB ที่ทับ")
+string obPoi      = input.string("OB TF ใหญ่", "OB เป็น POI (เปิดโซนรอ Sweep)", options=["ปิด", "OB TF ใหญ่", "ทุก OB"], group=OBG2, tooltip="ราคาแตะโซน OB → เปิดโซนรอ Sweep → MSS เหมือนแตะเลเวล MSNR HTF (ใช้ Storyline เหมือนกัน)")
+color  obCSupF    = input.color(color.new(color.red, 88),    "TF ชาร์ต Supply Fresh / Mitigated", group=OBG2, inline="obcs")
+color  obCSupM    = input.color(color.new(color.gray, 88),   "", group=OBG2, inline="obcs")
+color  obCDemF    = input.color(color.new(color.green, 88),  "TF ชาร์ต Demand Fresh / Mitigated", group=OBG2, inline="obcd")
+color  obCDemM    = input.color(color.new(color.gray, 88),   "", group=OBG2, inline="obcd")
+color  obHSupF    = input.color(color.new(color.purple, 80), "TF ใหญ่ Supply Fresh / Mitigated", group=OBG2, inline="obhs")
+color  obHSupM    = input.color(color.new(color.gray, 85),   "", group=OBG2, inline="obhs")
+color  obHDemF    = input.color(color.new(color.teal, 80),   "TF ใหญ่ Demand Fresh / Mitigated", group=OBG2, inline="obhd")
+color  obHDemM    = input.color(color.new(color.gray, 85),   "", group=OBG2, inline="obhd")
+
+obMidSt = switch obMidStIn
+    "Solid"  => line.style_solid
+    "Dotted" => line.style_dotted
+    => line.style_dashed
+
+// แท่ง OB = [o+2], แท่ง 2 = [o+1], แท่ง 3 = [o] (แท่งยืนยัน) · แท่งก่อนหน้า OB = [o+3] … [o+2+obPrevN]
+ob_detect(int o, float mh, bool dw) =>
+    float a    = ta.atr(14)
+    bool  wickMode = obCreate == "Wick to Wick"
+    float bTop = math.max(open[o + 2], close[o + 2])
+    float bBot = math.min(open[o + 2], close[o + 2])
+    bool  pSup = true
+    bool  pDem = true
+    if obPrevOn
+        for k = 1 to obPrevN
+            if high[o + 2 + k] > high[o + 2]
+                pSup := false
+            if low[o + 2 + k] < low[o + 2]
+                pDem := false
+    bool  dispOk = obDispA <= 0 or math.abs(close[o + 1] - open[o + 1]) >= obDispA * a[o + 1]
+    // ---- Supply
+    bool  c1S  = obReqOpp ? close[o + 2] > open[o + 2] : true
+    float c3T  = wickMode ? high[o] : math.max(open[o], close[o])
+    float sTop = math.max(high[o + 2], high[o + 1])
+    float sBot = dw ? low[o + 2] : bBot
+    bool  qS   = (not obSweep or high[o + 2] > high[o + 3]) and (not obEngulf or close[o + 1] < low[o + 2]) and (mh <= 0 or sTop - sBot <= mh * a[o + 1])
+    bool  sup  = c1S and close[o + 1] < open[o + 1] and c3T < low[o + 2] and pSup and dispOk and qS
+    // ---- Demand
+    bool  c1D  = obReqOpp ? close[o + 2] < open[o + 2] : true
+    float c3B  = wickMode ? low[o] : math.min(open[o], close[o])
+    float dBot = math.min(low[o + 2], low[o + 1])
+    float dTop = dw ? high[o + 2] : bTop
+    bool  qD   = (not obSweep or low[o + 2] < low[o + 3]) and (not obEngulf or close[o + 1] > high[o + 2]) and (mh <= 0 or dTop - dBot <= mh * a[o + 1])
+    bool  dem  = c1D and close[o + 1] > open[o + 1] and c3B > high[o + 2] and pDem and dispOk and qD
+    [sup, sTop, sBot, dem, dTop, dBot, time[o + 2]]
+
+[obcS, obcSTop, obcSBot, obcD, obcDTop, obcDBot, obcT1] = ob_detect(0, obMaxHA, obDraw == "Wick")
+

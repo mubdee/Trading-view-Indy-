@@ -1,0 +1,41 @@
+// ═══ MODULE PART: smc-structure-pro · 06 · LIVE LEVELS ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 556–592) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–05 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ LIVE LEVELS ═══════════════════════════
+int extMs = int(timeframe.in_seconds(timeframe.period) * 1000 * 10)
+var line  lS  = line.new(time, close, time, close, xloc = xloc.bar_time, width = 2)
+var line  lW  = line.new(time, close, time, close, xloc = xloc.bar_time, style = line.style_dashed)
+var line  lI  = line.new(time, close, time, close, xloc = xloc.bar_time, style = line.style_dashed)
+var line  lPH = line.new(time, close, time, close, xloc = xloc.bar_time, style = line.style_dotted)
+var line  lPL = line.new(time, close, time, close, xloc = xloc.bar_time, style = line.style_dotted)
+var label bS  = label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = cNone, size = size.small)
+var label bW  = label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = cNone, size = size.small)
+var label bI  = label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = cNone, size = size.small)
+var label bPH = label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = cNone, size = size.small)
+var label bPL = label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = cNone, size = size.small)
+
+f_lvl(line l, label lb, bool on, int x1, float y, string txt, color c) =>
+    if on and not na(y) and not na(x1)
+        l.set_xy1(x1, y)
+        l.set_xy2(time + extMs, y)
+        l.set_color(c)
+        lb.set_xy(time + extMs, y)
+        lb.set_text(txt)
+        lb.set_textcolor(c)
+    else
+        l.set_color(cNone)
+        lb.set_text("")
+
+[pdh, pdl, dT] = request.security(syminfo.tickerid, "D", [high[1], low[1], time], lookahead = barmerge.lookahead_on)
+bool pdOn = showPD and timeframe.in_seconds() < 86400
+
+if barstate.islast
+    bool up = mT == 1
+    f_lvl(lS, bS, showSW, up ? mSLT : mSHT, up ? mSL : mSH, up ? "Strong Low" : "Strong High", up ? cBull : cBear)
+    f_lvl(lW, bW, showSW, up ? mLHT : mLLT, up ? mLH : mLL, up ? "Weak High · BSL" : "Weak Low · SSL", cLiq)
+    bool liveIdm = showIdm and useIdm and (up ? not mHiOk : not mLoOk)
+    f_lvl(lI, bI, liveIdm, up ? mILT : mIHT, up ? mIL : mIH, "IDM (รอกวาด)", cIdm)
+    f_lvl(lPH, bPH, pdOn, dT, pdh, "PDH", cLiq)
+    f_lvl(lPL, bPL, pdOn, dT, pdl, "PDL", cLiq)
+

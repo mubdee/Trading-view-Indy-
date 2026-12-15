@@ -1,0 +1,45 @@
+// ═══ MODULE PART: mtf-sd-ob · 03 · DETECTION ═══
+// ที่มา: tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (บรรทัด 92–132) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════ DETECTION ═════════════════════
+// แท่ง OB (แท่ง 1) = [o+2], แท่ง 2 = [o+1], แท่ง 3 = [o] (แท่งยืนยัน)
+// แท่งก่อนหน้า OB = [o+3] ... [o+2+prevN]
+detect(int o) =>
+    bool wickMode = creationMode == "Wick to Wick"
+    float obBodyTop = math.max(open[o + 2], close[o + 2])
+    float obBodyBot = math.min(open[o + 2], close[o + 2])
+    // ---- เช็คแท่งก่อนหน้า
+    bool prevOkSup = true
+    bool prevOkDem = true
+    if usePrevFilter
+        for k = 1 to prevN
+            if high[o + 2 + k] > high[o + 2]
+                prevOkSup := false
+            if low[o + 2 + k] < low[o + 2]
+                prevOkDem := false
+    // ---- Supply : (แท่ง OB) + แท่ง SELL + imbalance ด้านล่าง
+    bool  c1OkSup = requireOpp ? close[o + 2] > open[o + 2] : true
+    bool  c2Bear  = close[o + 1] < open[o + 1]
+    float c3Top   = wickMode ? high[o] : math.max(open[o], close[o])
+    bool  sup     = c1OkSup and c2Bear and c3Top < low[o + 2] and prevOkSup
+    float sTop    = math.max(high[o + 2], high[o + 1])
+    float sBot    = drawMode == "Wick" ? low[o + 2] : obBodyBot
+    // ---- Demand : (แท่ง OB) + แท่ง BUY + imbalance ด้านบน
+    bool  c1OkDem = requireOpp ? close[o + 2] < open[o + 2] : true
+    bool  c2Bull  = close[o + 1] > open[o + 1]
+    float c3Bot   = wickMode ? low[o] : math.min(open[o], close[o])
+    bool  dem     = c1OkDem and c2Bull and c3Bot > high[o + 2] and prevOkDem
+    float dBot    = math.min(low[o + 2], low[o + 1])
+    float dTop    = drawMode == "Wick" ? high[o + 2] : obBodyTop
+    [sup, sTop, sBot, dem, dTop, dBot, time[o + 2]]
+
+[cS, cSTop, cSBot, cD, cDTop, cDBot, cT1] = detect(0)
+[hS, hSTop, hSBot, hD, hDTop, hDBot, hT1] = request.security(syminfo.tickerid, htf, detect(1), lookahead=barmerge.lookahead_on)
+
+bool htfValid = useHtf and timeframe.in_seconds(htf) > timeframe.in_seconds(timeframe.period)
+bool htfNew   = timeframe.change(htf)
+int  extMs    = int(timeframe.in_seconds(timeframe.period) * 1000 * extendBars)
+string chartTxt = tfText(timeframe.period)
+string htfTxt   = tfText(htf)
+

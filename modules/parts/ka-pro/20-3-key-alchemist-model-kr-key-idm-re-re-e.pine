@@ -1,0 +1,79 @@
+// ═══ MODULE PART: ka-pro · 20 · 3) Key Alchemist Model: KR (กลับมาที่ KEY หลังกวาด IDM) · RE (Re-entry หลัง BOS) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1475–1549) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–19 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ 3) Key Alchemist Model: KR (กลับมาที่ KEY หลังกวาด IDM) · RE (Re-entry หลัง BOS) ═════
+if barstate.isconfirmed and zones.size() > 0
+    for i = zones.size() - 1 to 0
+        KZ   z = zones.get(i)
+        bool s = z.dir == -1
+        if (s ? close > z.ext : close < z.ext) or bar_index - z.born > krLife * nHtf or not canRun
+            zones.remove(i)
+        else
+            z.leg := s ? math.min(z.leg, low) : math.max(z.leg, high)
+            // IDM = pullback swing ล่าสุดหลังเกิด Model (ยังไม่ถึง KEY)
+            float pv = s ? spH : spL
+            if not na(pv) and bar_index - sLen > z.born and (s ? pv < z.key : pv > z.key)
+                z.idm    := pv
+                z.idmHit := false
+            if not na(z.idm) and not z.idmHit and (s ? high > z.idm : low < z.idm)
+                z.idmHit := true
+            string sd = s ? "SELL" : "BUY"
+            // ① KR: กวาด IDM แล้ว → Limit ที่ KEY [CE 0.5] / จุดสุด (Hidden liQ)
+            if useKR and z.nKR == 0 and z.idmHit and canRun
+                z.nKR := 1
+                float e = f_krE(z)
+                if s ? e > close + tol and e <= z.ext : e < close - tol and e >= z.ext
+                    float sl = s ? z.ext + slA * atr : z.ext - slA * atr
+                    if math.abs(e - sl) < slMinA * atr
+                        sl := s ? e + slMinA * atr : e - slMinA * atr
+                    float risk = math.abs(e - sl)
+                    float t1   = z.leg
+                    [t2, liqT] = f_t2(s, e, risk)
+                    if math.abs(e - t1) < risk or math.abs(t1 - e) >= math.abs(t2 - e)
+                        t1 := s ? e - risk : e + risk
+                    [tg, nTag] = f_tags(e, s, cz, z.ce, z.key, s ? tlBear : tlBull)
+                    int sc = z.base + 1 + (isAcc ? 1 : 0) + (inKz ? 1 : 0) + (bias == z.dir ? 1 : 0) + (nTag >= 2 ? 1 : 0) + f_qtSc(z.dir, e)
+                    string why = useBias and bias != z.dir and not f_rev(z.dir, z.tag) ? "สวน Bias" : f_mw(z.dir, bias) != "" ? f_mw(z.dir, bias) : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(z.dir, e) != "" ? f_qtWhy(z.dir, e) : sc < minScore ? "Score " + str.tostring(sc) + dnS : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(z.dir, e)
+                    if why == ""
+                        f_open(1, z.dir, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + dnS + " · " + (useBias and bias != z.dir ? "REV · " : "") + z.tag + " · IDM✓" + (isAcc ? " ACC" : "") + (tg == "" ? "" : " · " + tg))
+                        lastTxt := "KR " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + dnS + ") · IDM✓"
+                        lastE   := f_px(e) + " · " + (tg == "" ? "KR" : tg)
+                        lastSl  := f_px(sl) + " / " + f_px(t2)
+                        lastC   := s ? colSell : colBuy
+                    else
+                        f_skip(s, "KR " + sd, why)
+                        f_shd(1, z.dir, e, sl, t1, t2, why)
+            // ② RE: BOS ไปทางเดียวกัน → Limit ที่ key level ใหม่ (swing ที่เป็นต้นขา BOS)
+            float pv2 = s ? spL : spH
+            if not na(pv2) and bar_index - sLen > z.born
+                z.sw  := pv2
+                z.swB := bar_index - sLen
+            if useRe and z.nRe < maxRe and not na(z.sw) and canRun and (s ? close < z.sw : close > z.sw)
+                float org  = s ? (swHP.size() > 0 ? swHP.last() : na) : (swLP.size() > 0 ? swLP.last() : na)
+                int   orgB = s ? (swHB.size() > 0 ? swHB.last() : na) : (swLB.size() > 0 ? swLB.last() : na)
+                z.sw := na
+                if not na(org) and orgB > z.swB and (s ? org > close + tol and org < z.ext : org < close - tol and org > z.ext)
+                    z.nRe += 1
+                    float e  = org
+                    float sl = s ? org + slA * atr : org - slA * atr
+                    if math.abs(e - sl) < slMinA * atr
+                        sl := s ? e + slMinA * atr : e - slMinA * atr
+                    float risk = math.abs(e - sl)
+                    float t1   = s ? low : high
+                    [t2, liqT] = f_t2(s, e, risk)
+                    if math.abs(e - t1) < risk or math.abs(t1 - e) >= math.abs(t2 - e)
+                        t1 := s ? e - risk : e + risk
+                    [tg, nTag] = f_tags(e, s, cz, na, na, s ? tlBear : tlBull)
+                    int sc = z.base + 1 + (inKz ? 1 : 0) + (bias == z.dir ? 1 : 0) + (nTag >= 1 ? 1 : 0) + (nTag >= 2 ? 1 : 0) + f_qtSc(z.dir, e)
+                    string why = useBias and bias != z.dir and not f_rev(z.dir, z.tag) ? "สวน Bias" : f_mw(z.dir, bias) != "" ? f_mw(z.dir, bias) : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(z.dir, e) != "" ? f_qtWhy(z.dir, e) : sc < minScore ? "Score " + str.tostring(sc) + dnS : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(z.dir, e)
+                    if why == ""
+                        f_open(2, z.dir, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + dnS + " · " + (useBias and bias != z.dir ? "REV · " : "") + "BOS" + (tg == "" ? "" : " · " + tg))
+                        lastTxt := "RE " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + dnS + ") · หลัง BOS"
+                        lastE   := f_px(e) + (tg == "" ? "" : " · " + tg)
+                        lastSl  := f_px(sl) + " / " + f_px(t2)
+                        lastC   := s ? colSell : colBuy
+                    else
+                        f_skip(s, "RE " + sd, why)
+                        f_shd(2, z.dir, e, sl, t1, t2, why)
+

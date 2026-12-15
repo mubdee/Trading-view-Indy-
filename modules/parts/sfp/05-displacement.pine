@@ -1,0 +1,14 @@
+// ═══ MODULE PART: sfp · 05 · DISPLACEMENT ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 322–331) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ DISPLACEMENT ═════════════════════════
+dispBodyBull = close > open and body >= dispAtr * atrV
+dispBodyBear = close < open and body >= dispAtr * atrV
+bullFvgNow   = high[2] < low
+bearFvgNow   = low[2] > high
+bullFvgRec   = bullFvgNow or bullFvgNow[1]
+bearFvgRec   = bearFvgNow or bearFvgNow[1]
+dispBull = dispMode == "Off" ? true : dispMode == "Body ATR" ? dispBodyBull : dispMode == "FVG" ? bullFvgRec : (dispBodyBull or bullFvgRec)
+dispBear = dispMode == "Off" ? true : dispMode == "Body ATR" ? dispBodyBear : dispMode == "FVG" ? bearFvgRec : (dispBodyBear or bearFvgRec)
+

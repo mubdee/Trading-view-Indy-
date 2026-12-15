@@ -1,0 +1,82 @@
+// ═══ MODULE PART: ka-sniper · 05 · วาดบนกราฟ ═══
+// ที่มา: tradingview/ka-sniper/main/ka-sniper-main.pine (บรรทัด 433–510) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ วาดบนกราฟ ═════
+color cNone = color.new(color.black, 100)
+int   chMs  = timeframe.in_seconds() * 1000
+int   tR    = time + offs * chMs
+
+f_px(float p) =>
+    str.tostring(p, format.mintick)
+f_tr(int t) =>
+    t == 1 ? "▲" : t == -1 ? "▼" : "–"
+
+// ออเดอร์: กล่อง Risk / Reward + ป้าย (ย้อนหลังไม่เกิน nKeep)
+var box   cR    = na
+var box   cW    = na
+var label cL    = na
+var int   curId = 0
+var bool  fin   = true
+var array<box>   hB = array.new<box>()
+var array<label> hL = array.new<label>()
+
+f_otxt() =>
+    (oD == -1 ? "SELL" : "BUY") + " LIMIT " + f_px(oE) + " · SL " + f_px(oSL) + " · TP " + f_px(oTP) + " · RR " + str.tostring(oRR, "#.#") + " · " + str.tostring(oSc) + "/6"
+
+if oid > 0 and oid != curId and not na(oE) and not na(oT0)
+    curId := oid
+    fin   := false
+    cR := box.new(oT0, oE, tR, oSL, xloc=xloc.bar_time, border_color=color.new(colS, 50), border_width=1, bgcolor=color.new(colS, 85))
+    cW := box.new(oT0, oE, tR, oTP, xloc=xloc.bar_time, border_color=color.new(colB, 50), border_width=1, bgcolor=color.new(colB, 88))
+    cL := label.new(oT0, oE, f_otxt(), xloc=xloc.bar_time, style=label.style_label_right, color=cNone, textcolor=oD == -1 ? colS : colB, size=size.small, tooltip=oG)
+    hB.push(cR)
+    hB.push(cW)
+    hL.push(cL)
+    if hL.size() > nKeep
+        box.delete(hB.shift())
+        box.delete(hB.shift())
+        label.delete(hL.shift())
+    alert("KA SNIPER · " + syminfo.ticker + " · " + f_otxt() + " · " + oG, alert.freq_once_per_bar)
+
+if oid == curId and not fin and not na(cR)
+    if oStat <= 3
+        box.set_right(cR, tR)
+        box.set_right(cW, tR)
+        label.set_text(cL, (oStat == 3 ? "📍 ในไม้ · " : "") + f_otxt())
+    else
+        fin := true
+        int te = na(oT1) ? time : oT1
+        box.set_right(cR, te)
+        box.set_right(cW, te)
+        string rs = oStat == 4 ? " ✓ +" + str.tostring(oRR, "#.#") + "R" : oStat == 5 ? " ✗ −1R" : " · ยกเลิก"
+        label.set_text(cL, f_otxt() + rs)
+        if oStat == 6
+            box.set_bgcolor(cR, color.new(colT, 94))
+            box.set_bgcolor(cW, color.new(colT, 94))
+            box.set_border_color(cR, color.new(colT, 80))
+            box.set_border_color(cW, color.new(colT, 80))
+            label.set_textcolor(cL, color.new(colT, 30))
+        if oStat == 4 or oStat == 5
+            alert("KA SNIPER · " + syminfo.ticker + " · ปิด" + rs, alert.freq_once_per_bar)
+
+// เส้นสด: KEY ที่โดนกวาด + CISD ที่รอ · KEY ถัดไป
+var array<line>  lv = array.new<line>()
+var array<label> lt = array.new<label>()
+f_ln(int t0, float p, color c, string st0, string tx, string tip) =>
+    if not na(p) and not na(t0)
+        lv.push(line.new(t0, p, tR, p, xloc=xloc.bar_time, color=c, width=1, style=st0))
+        lt.push(label.new(tR, p, tx, xloc=xloc.bar_time, style=label.style_label_left, color=cNone, textcolor=c, size=size.tiny, tooltip=tip))
+
+if barstate.islast
+    while lv.size() > 0
+        line.delete(lv.pop())
+    while lt.size() > 0
+        label.delete(lt.pop())
+    if st == 1
+        f_ln(aKT, aK, colK, line.style_dashed, "กวาด " + aG, "KEY ที่โดนกวาด " + f_px(aK))
+        f_ln(aExtT, aC, colC, line.style_solid, "CISD " + (aD == -1 ? "▼" : "▲") + " รอแท่งปิดทะลุ", "แท่ง" + (aD == -1 ? "แดง" : "เขียว") + "ปิดทะลุ " + f_px(aC) + " ด้วยเนื้อเทียน → ตั้ง Limit ที่ OTE")
+    if showNx and st == 0
+        f_ln(nxHT, nxH, color.new(bias == -1 ? colS : colT, bias == -1 ? 20 : 60), line.style_dotted, "BSL " + nxHG + (bias == -1 ? " ← รอกวาด → SELL" : ""), "Buy-side liquidity " + f_px(nxH))
+        f_ln(nxLT, nxL, color.new(bias == 1 ? colB : colT, bias == 1 ? 20 : 60), line.style_dotted, "SSL " + nxLG + (bias == 1 ? " ← รอกวาด → BUY" : ""), "Sell-side liquidity " + f_px(nxL))
+

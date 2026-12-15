@@ -1,0 +1,42 @@
+// ═══ MODULE PART: htf-alignment · 05 · CHART SMT ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 216–253) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ CHART SMT ═══════════════════════
+var array<string> smtKeys  = array.new<string>()
+var array<label>  smtLbls  = array.new<label>()
+var array<line>   smtLines = array.new<line>()
+
+f_drawSmt(int x1, float y1, int x2, float y2, bool isHigh, string who, string tfn) =>
+    string key = str.tostring(x1) + "_" + str.tostring(x2) + (isHigh ? "H" : "L")
+    int idx = smtKeys.indexof(key)
+    if idx >= 0
+        label lb = smtLbls.get(idx)
+        string t = lb.get_text()
+        if not f_hasTf(t, tfn)
+            lb.set_text(t + ", " + tfn)
+    else
+        line ln = line.new(x1, y1, x2, y2, color=smtChCol, width=1)
+        float ly = isHigh ? math.max(y1, y2) : math.min(y1, y2)
+        label lb = label.new(int((x1 + x2) / 2), ly, "SMT w/ " + who + " | " + tfn, style=isHigh ? label.style_label_down : label.style_label_up, color=#00000000, textcolor=smtChCol, size=size.tiny)
+        smtKeys.push(key)
+        smtLbls.push(lb)
+        smtLines.push(ln)
+        if smtKeys.size() > smtMax
+            smtKeys.shift()
+            label.delete(smtLbls.shift())
+            line.delete(smtLines.shift())
+
+f_chartSmt(Grp g) =>
+    int sz = g.cs.size()
+    HC a = g.cs.get(sz - 2)
+    HC b = g.cs.get(sz - 1)
+    bool h1 = f_div(a.h, b.h, a.ch1, b.ch1, true)
+    bool h2 = f_div(a.h, b.h, a.ch2, b.ch2, true)
+    bool l1 = f_div(a.l, b.l, a.cl1, b.cl1, false)
+    bool l2 = f_div(a.l, b.l, a.cl2, b.cl2, false)
+    if h1 or h2
+        f_drawSmt(a.hB, a.h, b.hB, b.h, true, h1 and h2 ? "2 Assets" : h1 ? c1Name : c2Name, g.name)
+    if l1 or l2
+        f_drawSmt(a.lB, a.l, b.lB, b.l, false, l1 and l2 ? "2 Assets" : l1 ? c1Name : c2Name, g.name)
+

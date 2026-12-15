@@ -1,0 +1,73 @@
+// ═══ MODULE PART: htf-ce05 · 11 · DASHBOARD ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 860–929) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–10 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ DASHBOARD ═══════════════════════
+f_pos(string p) =>
+    switch p
+        "Top Right"    => position.top_right
+        "Bottom Right" => position.bottom_right
+        "Top Left"     => position.top_left
+        => position.bottom_left
+
+f_col(string s) =>
+    str.contains(s, "✓") ? cTP : str.contains(s, "✗") ? cSL : (str.contains(s, "ผ่านจุดเข้า") or str.contains(s, "สวน Bias") or str.contains(s, "RR ") or str.contains(s, "แคบเกิน") or str.contains(s, "ผิดฝั่ง") or s == "BE" or str.contains(s, " BE") or s == "Invalid" or s == "หมดอายุ" or s == "ปิด" or str.contains(s, "ไม่") or str.contains(s, "หมดเวลา") or str.contains(s, "ยกเลิก") or str.contains(s, "แทนที่") or str.contains(s, "Miss") or str.contains(s, "ซ้ำ")) ? color.gray : (str.contains(s, "Limit") or str.contains(s, "เข้าแล้ว")) ? color.yellow : color.white
+
+f_wl(int ix) =>
+    str.tostring(stW.get(ix)) + " / " + str.tostring(stL.get(ix)) + " / " + str.tostring(stB.get(ix))
+
+f_st(Ev ev, int k) =>
+    na(ev) ? "—" : k == 1 ? ev.st1 : k == 2 ? ev.st2 : ev.st3
+
+f_lv(Ev ev, int k) =>
+    na(ev) ? "-" : k == 1 ? "liQ " + str.tostring(ev.liq, format.mintick) : "CE " + str.tostring(ev.ce, format.mintick)
+
+var table dash = table.new(f_pos(dashPos), 4, 11, bgcolor = color.new(#131722, 10), border_width = 1, border_color = color.new(color.gray, 70))
+
+if showDash and barstate.islast
+    int nPend = 0
+    int nOpen = 0
+    for o in ords
+        if o.filled
+            nOpen += 1
+        else
+            nPend += 1
+    table.cell(dash, 0, 0, "HTF CE0.5 DEV", text_color = color.white, text_size = size.small)
+    table.cell(dash, 1, 0, "สถานะ", text_color = color.white, text_size = size.small)
+    table.cell(dash, 2, 0, "Level", text_color = color.white, text_size = size.small)
+    table.cell(dash, 3, 0, "TP / SL / BE", text_color = color.white, text_size = size.small)
+    array<string> nm = array.from("1) Hidden", "2) Single", "3) LTF")
+    for k = 1 to 3
+        table.cell(dash, 0, k, nm.get(k - 1) + " ▲", text_color = cBull, text_size = size.small, text_halign = text.align_left)
+        table.cell(dash, 1, k, f_st(evB, k), text_color = f_col(f_st(evB, k)), text_size = size.small)
+        table.cell(dash, 2, k, f_lv(evB, k), text_color = color.gray, text_size = size.small)
+        table.cell(dash, 0, k + 3, nm.get(k - 1) + " ▼", text_color = cBear, text_size = size.small, text_halign = text.align_left)
+        table.cell(dash, 1, k + 3, f_st(evS, k), text_color = f_col(f_st(evS, k)), text_size = size.small)
+        table.cell(dash, 2, k + 3, f_lv(evS, k), text_color = color.gray, text_size = size.small)
+        table.cell(dash, 3, k, f_wl(k - 1), text_color = color.white, text_size = size.small)
+        table.cell(dash, 3, k + 3, f_wl(k + 2), text_color = color.white, text_size = size.small)
+    table.cell(dash, 0, 7, "ออเดอร์", text_color = color.gray, text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 7, "รอ Limit " + str.tostring(nPend) + " · เปิดอยู่ " + str.tostring(nOpen), text_color = color.white, text_size = size.small)
+    table.cell(dash, 2, 7, "", text_size = size.small)
+    table.cell(dash, 3, 7, "", text_size = size.small)
+    table.cell(dash, 0, 8, "สถิติ", text_color = color.gray, text_size = size.small, text_halign = text.align_left)
+    int tW = 0
+    int tL = 0
+    int tB = 0
+    for j = 0 to 5
+        tW += stW.get(j)
+        tL += stL.get(j)
+        tB += stB.get(j)
+    table.cell(dash, 1, 8, "TP " + str.tostring(tW) + " / SL " + str.tostring(tL) + " / BE " + str.tostring(tB) + (tW + tL > 0 ? " · Win " + str.tostring(tW * 100.0 / (tW + tL), "#") + "%" : ""), text_color = color.white, text_size = size.small)
+    table.cell(dash, 3, 8, (sumR >= 0 ? "+" : "") + str.tostring(sumR, "#.#") + "R", text_color = sumR > 0 ? cTP : sumR < 0 ? cSL : color.white, text_size = size.small)
+    table.cell(dash, 2, 8, "", text_size = size.small)
+    string kTx = f_tfStr(timeframe.period) + (kOk1 ? "+" + f_tfStr(kTF1) : "") + (kOk2 ? "+" + f_tfStr(kTF2) : "") + (kZone ? " · โซน " + f_tfStr(htf) : "")
+    table.cell(dash, 0, 9, "HTF / Key", text_color = color.gray, text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 9, htfOK ? f_tfStr(htf) + " · Key " + kTx : "HTF ต้องสูงกว่า TF กราฟ", text_color = htfOK ? color.gray : cBear, text_size = size.small)
+    table.cell(dash, 2, 9, "", text_size = size.small)
+    table.cell(dash, 3, 9, "", text_size = size.small)
+    string bTx = biasMode == "ปิด" ? "ปิด" : f_tfStr(biasTF) + " · " + (biasB and not biasS ? "▲ Buy เท่านั้น" : biasS and not biasB ? "▼ Sell เท่านั้น" : biasB and biasS ? "ทั้งสองทาง" : "รอ (ไม่ตรงเงื่อนไข)")
+    table.cell(dash, 0, 10, "Bias / KZ", text_color = color.gray, text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 10, bTx, text_color = biasB and not biasS ? cBull : biasS and not biasB ? cBear : color.gray, text_size = size.small)
+    table.cell(dash, 2, 10, useKZ ? (inKZ ? "Kill Zone ●" : "นอก Kill Zone") : "KZ ปิด", text_color = useKZ and inKZ ? color.yellow : color.gray, text_size = size.small)
+    table.cell(dash, 3, 10, "", text_size = size.small)

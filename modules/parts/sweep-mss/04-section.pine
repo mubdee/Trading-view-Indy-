@@ -1,0 +1,147 @@
+// ═══ MODULE PART: sweep-mss · 04 · วาดบนกราฟเล็ก ═══
+// ที่มา: tradingview/sweep-mss/main/sweep-mss-main.pine (บรรทัด 272–414) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ วาดบนกราฟเล็ก ═══════════════════════
+type Dw
+    bool   bull
+    string tn
+    int    w     = 1
+    line   sl
+    label  sb
+    line   ml
+    float  swP
+    float  mP
+    string st    = "—"
+    float  lv
+    int    evT
+    color  sc
+
+var array<float> mssP = array.new<float>()
+var array<label> mssL = array.new<label>()
+var array<int>   mssB = array.new<int>()
+
+f_set(Dw d, string st, float lv, color sc) =>
+    d.st  := st
+    d.lv  := lv
+    d.evT := time
+    d.sc  := sc
+
+f_side(Dw d, array<Dw> peers, bool nw, bool swEv, float swP, int swX, int wkX, float wick, float mss, int mX, bool okEv, float okM, int okX, int brX, bool fail, bool okI, bool iswNow) =>
+    bool  okNow = false
+    bool  b     = d.bull
+    color c     = b ? cBull : cBear
+    float tol   = mrgK * atrC
+    if nw and fail
+        if not na(d.ml)
+            line.delete(d.ml)
+        if not na(d.sl)
+            if showFail
+                line.set_color(d.sl, color.new(cWait, 70))
+                label.set_color(d.sb, color.new(cWait, 80))
+                label.set_text(d.sb, label.get_text(d.sb) + " ✗")
+            else
+                line.delete(d.sl)
+                label.delete(d.sb)
+        d.sl := na
+        d.sb := na
+        d.ml := na
+        if str.contains(d.st, "รอ")
+            f_set(d, "ไม่เกิด MSS", d.lv, color.gray)
+    if nw and okEv
+        if not na(d.ml)
+            line.delete(d.ml)
+        if not na(d.sl)
+            line.set_color(d.sl, color.new(c, 30))
+            label.set_color(d.sb, color.new(c, 15))
+        // MSS ระดับเดียวกันจาก TF อื่น → รวมเป็นป้ายเดียว
+        bool merged = false
+        if mssP.size() > 0
+            for i = mssP.size() - 1 to 0
+                if math.abs(mssP.get(i) - okM) <= tol and bar_index - mssB.get(i) <= 500
+                    label lb = mssL.get(i)
+                    if not str.contains(label.get_text(lb), d.tn)
+                        label.set_text(lb, label.get_text(lb) + " · " + d.tn)
+                    merged := true
+                    break
+        if not merged
+            line.new(okX, okM, brX, okM, xloc = xloc.bar_time, color = c, width = d.w + 1)
+            label lb = label.new(brX, okM, "MSS " + d.tn, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(c, 10), textcolor = color.white, size = size.small)
+            mssP.push(okM)
+            mssL.push(lb)
+            mssB.push(bar_index)
+            if mssP.size() > 60
+                mssP.shift()
+                mssL.shift()
+                mssB.shift()
+        d.sl := na
+        d.sb := na
+        d.ml := na
+        f_set(d, okI ? "MSS ✓ หลัง sweep" : "MSS ✓", okM, c)
+        okNow := true
+    if nw and swEv
+        // swing เดียวกันถูกกวาดใน TF อื่นแล้ว → ต่อชื่อ TF ในป้ายเดิม ไม่วาดซ้ำ
+        Dw host = na
+        for p in peers
+            if p.tn != d.tn and not na(p.sb) and math.abs(p.swP - swP) <= tol
+                host := p
+        d.swP := swP
+        d.mP  := mss
+        if not na(host)
+            if not str.contains(label.get_text(host.sb), d.tn)
+                label.set_text(host.sb, label.get_text(host.sb) + " · " + d.tn)
+        else
+            d.sl := line.new(swX, swP, wkX, swP, xloc = xloc.bar_time, color = cWait, width = d.w)
+            d.sb := label.new(wkX, wick, "Sweep " + d.tn, xloc = xloc.bar_time, style = b ? label.style_label_up : label.style_label_down, color = color.new(cWait, 15), textcolor = color.white, size = size.small)
+        bool samePend = not na(host) and not na(host.ml) and math.abs(host.mP - mss) <= tol
+        if showPend and not samePend
+            d.ml := line.new(mX, mss, time, mss, xloc = xloc.bar_time, color = color.new(c, 40), style = line.style_dashed, width = 1)
+        f_set(d, "Sweep · รอ MSS", mss, color.yellow)
+    else
+        if not na(d.ml)
+            line.set_x2(d.ml, time)
+        if nw and iswNow and str.contains(d.st, "รอ")
+            f_set(d, "ไส้ทะลุ · รอปิดด้วยเนื้อ", d.lv, color.yellow)
+    okNow
+
+var Dw u1d = Dw.new(bull = true,  tn = f_tfStr(tf1), w = 1)
+var Dw d1d = Dw.new(bull = false, tn = f_tfStr(tf1), w = 1)
+var Dw u2d = Dw.new(bull = true,  tn = f_tfStr(tf2), w = 2)
+var Dw d2d = Dw.new(bull = false, tn = f_tfStr(tf2), w = 2)
+var Dw u3d = Dw.new(bull = true,  tn = f_tfStr(tf3), w = 2)
+var Dw d3d = Dw.new(bull = false, tn = f_tfStr(tf3), w = 2)
+var array<Dw> upPeers = array.from(u1d, u2d, u3d)
+var array<Dw> dnPeers = array.from(d1d, d2d, d3d)
+
+// เวลาแท่งจริงบนกราฟ (คำนวณเฉพาะตอนมีแท่ง TF ใหญ่ปิดใหม่)
+f_ev(Dw d, array<Dw> peers, bool nw, array<int> K, array<int> HT, array<int> LT, int ht, bool swEv, float swP, int swT, float wick, float mss, int mT, bool okEv, float okM, int okT, bool fail, bool okI, bool iswNow) =>
+    bool b = d.bull
+    int swX = nw ? f_at(K, b ? LT : HT, swT) : na
+    int wkX = nw ? f_at(K, b ? LT : HT, ht) : na
+    int mX  = nw ? f_at(K, b ? HT : LT, mT) : na
+    int okX = nw ? f_at(K, b ? HT : LT, okT) : na
+    int brX = nw ? f_at(K, b ? HT : LT, ht) : na
+    f_side(d, peers, nw, swEv, swP, swX, wkX, wick, mss, mX, okEv, okM, okX, brX, fail, okI, iswNow)
+
+// ทำ TF ใหญ่ก่อน (H4 → H1 → M30) ให้เส้นหลักเป็นของ TF ใหญ่ แล้ว TF เล็กต่อชื่อในป้าย
+bool m3u = f_ev(u3d, upPeers, nw3, k3, hT3, lT3, x3t, x3a1, x3a2, x3a3, x3a4, x3a5, x3a6, x3a7, x3a8, x3a9, x3a10, x3a11, x3a12)
+bool m3d = f_ev(d3d, dnPeers, nw3, k3, hT3, lT3, x3t, x3b1, x3b2, x3b3, x3b4, x3b5, x3b6, x3b7, x3b8, x3b9, x3b10, x3b11, x3b12)
+bool m2u = f_ev(u2d, upPeers, nw2, k2, hT2, lT2, x2t, x2a1, x2a2, x2a3, x2a4, x2a5, x2a6, x2a7, x2a8, x2a9, x2a10, x2a11, x2a12)
+bool m2d = f_ev(d2d, dnPeers, nw2, k2, hT2, lT2, x2t, x2b1, x2b2, x2b3, x2b4, x2b5, x2b6, x2b7, x2b8, x2b9, x2b10, x2b11, x2b12)
+bool m1u = f_ev(u1d, upPeers, nw1, k1, hT1, lT1, x1t, x1a1, x1a2, x1a3, x1a4, x1a5, x1a6, x1a7, x1a8, x1a9, x1a10, x1a11, x1a12)
+bool m1d = f_ev(d1d, dnPeers, nw1, k1, hT1, lT1, x1t, x1b1, x1b2, x1b3, x1b4, x1b5, x1b6, x1b7, x1b8, x1b9, x1b10, x1b11, x1b12)
+
+string n1 = f_tfStr(tf1)
+string n2 = f_tfStr(tf2)
+string n3 = f_tfStr(tf3)
+bool sw1u = nw1 and x1a1
+bool sw1d = nw1 and x1b1
+bool sw2u = nw2 and x2a1
+bool sw2d = nw2 and x2b1
+bool sw3u = nw3 and x3a1
+bool sw3d = nw3 and x3b1
+bool bullSweep = sw1u or sw2u or sw3u
+bool bearSweep = sw1d or sw2d or sw3d
+bool bullMss   = m1u or m2u or m3u
+bool bearMss   = m1d or m2d or m3d
+

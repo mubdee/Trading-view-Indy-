@@ -1,0 +1,72 @@
+// ═══ MODULE PART: ka-pro · 17 · ไม้เงา: จำลอง Setup ที่ถูกข้าม ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1115–1182) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–16 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── ไม้เงา: จำลอง Setup ที่ถูกข้าม ─────────
+var array<Tr>    shd  = array.new<Tr>()
+var array<float> shR  = array.new<float>(15, 0.0)
+var array<int>   shN  = array.new<int>(15, 0)
+var array<int>   shWn = array.new<int>(15, 0)
+var array<box>   gSX  = array.new<box>()
+var array<label> gSB  = array.new<label>()
+
+f_shd(int typ, int dir, float e, float sl, float t1, float t2, string why) =>
+    if useShd and not na(e) and not na(sl) and e != sl
+        bool  s    = dir == -1
+        float risk = math.abs(e - sl)
+        int   k    = f_skK(why)
+        string nm  = (typ == 0 ? "TS" : typ == 1 ? "KR" : typ == 2 ? "RE" : "CT") + (s ? " ▼" : " ▲")
+        box   bR   = na
+        box   bW   = na
+        label lb   = na
+        if showShd
+            bR := box.new(bar_index, e, bar_index + offs, sl, border_color=color.new(colTxt, 85), border_width=1, bgcolor=color.new(colSell, 96))
+            bW := box.new(bar_index, e, bar_index + offs, t2, border_color=color.new(colTxt, 85), border_width=1, bgcolor=color.new(colBuy, 96))
+            lb := label.new(bar_index, e, "เงา " + nm, style=label.style_label_right, color=cNone, textcolor=color.new(colTxt, 45), size=size.tiny, tooltip="ไม้เงา (ไม่ได้เข้าจริง) · ข้ามเพราะ " + why + "\nEntry " + f_px(e) + " · SL " + f_px(sl) + " · TP1 " + f_px(t1) + " · TP2 " + f_px(t2))
+            gSX.push(bR)
+            gSX.push(bW)
+            gSB.push(lb)
+            if gSX.size() > 60
+                box.delete(gSX.shift())
+                box.delete(gSX.shift())
+            if gSB.size() > 30
+                label.delete(gSB.shift())
+        shd.push(Tr.new(dir=dir, st=2, e=e, sl=sl, t1=t1, t2=t2, rr1=math.abs(t1 - e) / risk, rr2=math.abs(t2 - e) / risk, b0=bar_index, typ=typ, bxR=bR, bxW=bW, lb=lb, sk=k))
+        if shd.size() > 40
+            shd.shift()
+
+// ป้าย ✕ ของ Setup ที่ไม่ผ่าน filter (เหตุผลใน tooltip)
+f_skip(bool s, string nm, string why) =>
+    f_skCnt(why)
+    if showSkip
+        f_keepB(label.new(bar_index, s ? high : low, "✕", style=s ? label.style_label_down : label.style_label_up, color=cNone, textcolor=color.new(colTxt, 30), size=size.tiny, tooltip=nm + " ข้าม · " + why))
+
+// Smooth gate: เหตุผลที่ยังไม่ควรเปิดไม้ (ว่าง = ผ่าน)
+f_gate(int d, float e) =>
+    string w = ""
+    if dayMaxR > 0 and dS.get(1) <= -dayMaxR
+        w := "หยุดวันนี้ (" + str.tostring(dS.get(1), "#.#") + "R)"
+    else if maxStrk > 0 and dS.get(2) >= maxStrk
+        w := "แพ้ติด " + str.tostring(dS.get(2), "#") + " · พักวันนี้"
+    else if dayMaxN > 0 and dS.get(0) >= dayMaxN
+        w := "ครบ " + str.tostring(dayMaxN) + " ไม้/วัน"
+    else if coolB > 0 and bar_index - dS.get(3) < coolB
+        w := "พักหลัง SL"
+    else if biasHold > 0 and bias != 0 and bar_index - biasB < biasHold
+        w := "Bias เพิ่งเปลี่ยน"
+    else
+        for t in act
+            if noOpp and t.dir != d
+                w := "มีไม้สวนทางค้างอยู่"
+                break
+            if t.dir == d and math.abs(t.e - e) <= dupA * atr
+                w := "ซ้ำกับไม้เดิม"
+                break
+    w
+
+bool  isS    = aDir == -1
+bool  allowS = dirMode != "Buy อย่างเดียว"
+bool  allowB = dirMode != "Sell อย่างเดียว"
+float cz     = confA * atr
+bool  isAcc  = ta.highest(high, accLen) - ta.lowest(low, accLen) <= accA * atr
+

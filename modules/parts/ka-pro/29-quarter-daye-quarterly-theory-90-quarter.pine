@@ -1,0 +1,30 @@
+// ═══ MODULE PART: ka-pro · 29 · แถบ Quarter ใต้กราฟ (Daye Quarterly Theory: บน 90 นาที · ล่าง Quarter ของวัน) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 2125–2151) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–28 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ แถบ Quarter ใต้กราฟ (Daye Quarterly Theory: บน 90 นาที · ล่าง Quarter ของวัน) ═════
+var array<box> qB = array.new<box>()
+if showQS and barstate.islast
+    while qB.size() > 0
+        box.delete(qB.pop())
+    int   nbq = math.min(bar_index, qsDays * int(86400 / chSec))
+    float qlo = low
+    float qhi = high
+    for j = 0 to nbq
+        qlo := math.min(qlo, low[j])
+        qhi := math.max(qhi, high[j])
+    float qrg = math.max(qhi - qlo, atr)
+    float qh  = qrg * 0.035
+    float qy0 = qlo - qrg * 0.03
+    int   tCyc = time - qMin * 60000          // ต้นวันของ Quarterly (18:00 NY)
+    array<color>  qc = array.from(color.new(color.gray, 70), color.new(colSell, 75), color.new(colBuy, 75), color.new(color.blue, 75))
+    array<string> qn = array.from("Q1 A · Asia", "Q2 M · London", "Q3 D · NY AM", "Q4 X · NY PM")
+    for k = -(qsDays * 4) to 3
+        int  t0  = tCyc + k * 21600000
+        int  qi  = ((k % 4) + 4) % 4
+        bool cur = k == dQ
+        qB.push(box.new(t0, qy0 - qh, t0 + 21600000, qy0 - 2 * qh, xloc=xloc.bar_time, border_color=cur ? chart.fg_color : color.new(chart.fg_color, 55), border_width=cur ? 2 : 1, bgcolor=qc.get(qi), text=qn.get(qi), text_size=size.tiny, text_color=colTxt))
+        for m = 0 to 3
+            int  t1 = t0 + m * 5400000
+            bool c2 = cur and m == mQ
+            qB.push(box.new(t1, qy0, t1 + 5400000, qy0 - qh, xloc=xloc.bar_time, border_color=c2 ? chart.fg_color : color.new(chart.fg_color, 55), border_width=c2 ? 2 : 1, bgcolor=qc.get(m)))

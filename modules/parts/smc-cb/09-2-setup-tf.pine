@@ -1,0 +1,181 @@
+// ═══ MODULE PART: smc-cb · 09 · 2) SETUP ที่กำลังทำงาน (ทุก TF) ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1093–1269) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–08 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 2) SETUP ที่กำลังทำงาน (ทุก TF) ═════════════════════════
+for i = 0 to 3
+    s = curA.get(i)
+    if na(s) or s.st == 3
+        continue
+    buy = s.buy
+    buf = f_buf()
+    vis = f_vis(s.tfS)
+    if s.st < 2 and (buy ? close < s.org : close > s.org)
+        nOrg += 1
+        f_finish(s, "✖ ปิดเลยจุด 1 (ต้นขา)", color.gray)
+        continue
+    if s.st < 2 and not (buy ? allowBuy : allowSell)
+        nOpp += 1
+        f_finish(s, "✖ Bias เปลี่ยน", color.gray)
+        continue
+
+    // ขาใหม่ของ Confirm TF → เช็คด้วย TF ถัดลง
+    if reAnchor and s.st < 2
+        stC = f_st(s.tfC)
+        if f_nw(s.tfC) and stC.bDir == (buy ? 1 : -1) and stC.bT != s.cBt and not na(stC.org)
+            s.cBt := stC.bT
+            ccSt = f_cStateTF(s.tfE, buy, stC.orgT)
+            newIn = buy ? (stC.org > s.org and stC.org < s.ext) : (stC.org < s.org and stC.org > s.ext)
+            if ccSt == 1 and newIn
+                // เนื้อ → ย้ายขา
+                nRe += 1
+                s.org   := stC.org
+                s.orgT  := f_mapT(stC.org, stC.orgT, f_sec(s.tfC) * 1000, not buy)
+                [e2, et2] = f_extSince(stC.bT, buy)
+                s.ext   := buy ? math.max(e2, s.ext) : math.min(e2, s.ext)
+                s.extT  := et2
+                [id2, idT2] = f_idmFor(s.tfE, s.tfC, buy, stC.org, stC.orgT, s.ext, stC.bT)
+                s.idm   := id2
+                s.idmT  := idT2
+                s.idmTf := s.tfE
+                s.idmSw := false
+                s.frozen := false
+                s.zLvl  := 1
+                s.after := 0.0
+                s.z     := na
+                s.z2    := na
+                s.reTxt := "ย้ายขา (" + f_tfName(s.tfE) + " เนื้อ ✔)"
+            else if newIn
+                // ไส้ → ใช้โซนเก่า · ขาใหม่กลายเป็น IDM / LQ
+                nLq += 1
+                s.idm   := stC.org
+                s.idmT  := f_mapT(stC.org, stC.orgT, f_sec(s.tfC) * 1000, not buy)
+                s.idmTf := s.tfC
+                s.idmSw := false
+                s.frozen := false
+                s.reTxt := "ขาใหม่ " + f_tfName(s.tfC) + " → " + f_tfName(s.tfE) + (ccSt == -1 ? " ไส้" : " ยังไม่ทะลุ") + " = IDM/LQ"
+
+    // ปลายขาเลื่อนตามราคาจนกว่าจะ sweep IDM
+    if s.st < 2 and not s.frozen and (buy ? high > s.ext : low < s.ext)
+        s.ext  := buy ? high : low
+        s.extT := time
+    if not s.idmSw and not na(s.idm) and (buy ? low < s.idm : high > s.idm)
+        s.idmSw  := true
+        s.frozen := true
+        cIdm += 1
+    if s.st < 2
+        s.cSt   := f_cStateTF(s.tfC, buy, s.orgT)
+        s.cBody := s.cSt == 1
+
+    // เลือกโซน + Entry / SL / TP
+    if s.st == 0
+        s.z  := f_pick(s, s.zLvl == 1 ? fib1 : fib2, s.after)
+        s.z2 := na
+        if not na(s.z)
+            if not s.hadZ
+                s.hadZ := true
+                cZone += 1
+            [sc0, nm0, pk0, ov0] = f_zinfo(s, s.z)
+            s.zSc   := sc0
+            s.zTxt  := nm0
+            s.entry := pk0
+            s.sl    := f_sl(s, s.z)
+            [tp0, tx0] = f_tp(s, s.entry, s.sl)
+            s.tp    := tp0
+            s.tpTxt := tx0
+            rk0 = math.abs(s.entry - s.sl)
+            s.rr := rk0 > 0 ? math.abs(s.tp - s.entry) / rk0 : 0.0
+            if s.zLvl == 1 and useZ2
+                s.z2 := f_pick(s, fib2, f_dep(s, f_far(s, s.z)) - 1e-9)
+        else
+            s.entry := na
+
+        tpLv = na(s.z) ? s.ext : s.tp
+        if cancelTp and s.frozen and (buy ? high > tpLv : low < tpLv)
+            nTpF += 1
+            f_finish(s, "✖ ถึง TP ก่อนเข้า", color.gray)
+        else if not na(s.z) and (buy ? low <= s.entry : high >= s.entry)
+            s.frozen := true
+            if cfWick == "ไม่เข้า" and not s.cBody
+                nCf += 1
+                if not f_toZ2(s)
+                    f_finish(s, s.cSt == -1 ? "✖ " + f_tfName(s.tfC) + " ทะลุด้วยไส้ → ไม่เข้า" : "✖ " + f_tfName(s.tfC) + " ยังไม่ทะลุด้วยเนื้อ", color.gray)
+            else if useSess and not sessOk
+                nSess += 1
+                if not f_toZ2(s)
+                    f_finish(s, "✖ ถึงโซนนอก Session", color.gray)
+            else if reqLiq and not f_liq(s, s.z)
+                nNoLiq += 1
+                if not f_toZ2(s)
+                    f_finish(s, "✖ ไม่มี liquidity ที่โซน", color.gray)
+            else if entryMode == "Limit"
+                s.st     := 2
+                s.filled := true
+                s.fillT  := time
+                cFill += 1
+                if vis
+                    if buy
+                        fillB := true
+                    else
+                        fillS := true
+            else
+                s.st    := 1
+                s.cfExt := buy ? low : high
+                arrP = buy ? lhP : lpP
+                arrT = buy ? lhT : lpT
+                s.cfLvl := arrP.size() > 0 and arrT.last() > s.bT ? arrP.last() : buy ? hi5 : lo5
+
+    // Confirm: รอแท่งปิดหลุด swing ของชุดที่วิ่งเข้าโซน
+    if s.st == 1
+        s.cfExt := buy ? math.min(s.cfExt, low) : math.max(s.cfExt, high)
+        far = f_far(s, s.z)
+        if buy ? close < far - buf : close > far + buf
+            nBreak += 1
+            if not f_toZ2(s)
+                f_finish(s, "✖ โซนแตกก่อนยืนยัน", color.gray)
+        else if buy ? close > s.cfLvl : close < s.cfLvl
+            en  = close
+            sl1 = buy ? math.min(far, s.cfExt) - buf : math.max(far, s.cfExt) + buf
+            [tp1, tx1] = f_tp(s, en, sl1)
+            rk1 = math.abs(en - sl1)
+            rr1 = rk1 > 0 ? math.abs(tp1 - en) / rk1 : 0.0
+            if minRR > 0 and rr1 < minRR
+                nRR += 1
+                if not f_toZ2(s)
+                    f_finish(s, "✖ RR ต่ำตอนยืนยัน", color.gray)
+            else
+                s.entry  := en
+                s.sl     := sl1
+                s.tp     := tp1
+                s.tpTxt  := tx1
+                s.rr     := rr1
+                s.st     := 2
+                s.filled := true
+                s.fillT  := time
+                cFill += 1
+                if vis
+                    if buy
+                        fillB := true
+                    else
+                        fillS := true
+
+    // เข้าแล้ว: TP / SL (แท่งเดียวกันโดนทั้งคู่ = นับ SL)
+    if s.st == 2
+        bool hitSl = buy ? low <= s.sl : high >= s.sl
+        bool hitTp = time > s.fillT and (buy ? high >= s.tp : low <= s.tp)
+        if hitSl
+            lA.set(i, lA.get(i) + 1)
+            if vis
+                lossSig := true
+                slLbs.push(label.new(time, s.sl, f_tfName(s.tfS) + " ✖ SL โซน " + str.tostring(s.zLvl), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(lossC, 75), textcolor = lossC, size = size.tiny))
+                if slLbs.size() > 40
+                    f_del(slLbs.shift())
+            if not f_toZ2(s)
+                f_finish(s, "✖ SL -1R", lossC)
+        else if hitTp
+            wA.set(i, wA.get(i) + 1)
+            rA.set(i, rA.get(i) + s.rr)
+            if vis
+                winSig := true
+            f_finish(s, "✔ TP +" + str.tostring(s.rr, "#.#") + "R", winC)
+

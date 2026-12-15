@@ -1,0 +1,23 @@
+// ═══ MODULE PART: ka-pro · 10 · CISD: open ของชุดแท่งที่วิ่งเข้าไปทำจุดสุด ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 506–524) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–09 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── CISD: open ของชุดแท่งที่วิ่งเข้าไปทำจุดสุด ─────────
+f_cisd(bool isS, int look) =>
+    int   kb = 0
+    float ex = isS ? high : low
+    for j = 1 to look
+        if isS ? high[j] > ex : low[j] < ex
+            ex := isS ? high[j] : low[j]
+            kb := j
+    int j2 = kb
+    // ข้ามแท่งสวนทางที่จุดสุด
+    while j2 < kb + 30 and (isS ? close[j2] <= open[j2] : close[j2] >= open[j2])
+        j2 += 1
+    float lvl = open[j2]
+    // ไล่กลับไปหาแท่งแรกของชุด delivery
+    while j2 < kb + 80 and (isS ? close[j2 + 1] > open[j2 + 1] : close[j2 + 1] < open[j2 + 1])
+        j2 += 1
+        lvl := open[j2]
+    [ex, lvl, kb]
+

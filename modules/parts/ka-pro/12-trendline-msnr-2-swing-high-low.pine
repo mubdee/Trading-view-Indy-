@@ -1,0 +1,38 @@
+// ═══ MODULE PART: ka-pro · 12 · Trendline (MSNR): 2 swing ราคาปิดล่าสุด · ขาลง = High ต่ำลง · ขาขึ้น = Low สูงขึ้น ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 633–666) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–11 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Trendline (MSNR): 2 swing ราคาปิดล่าสุด · ขาลง = High ต่ำลง · ขาขึ้น = Low สูงขึ้น ─────────
+float tlBear  = na     // ค่าเส้นที่แท่งปัจจุบัน
+float tlBull  = na
+float tlBearS = na     // slope ต่อแท่ง
+float tlBullS = na
+float tlBearY = na     // จุดเริ่มเส้น
+float tlBullY = na
+int   tlBearB = na
+int   tlBullB = na
+int   tlBearT = na
+int   tlBullT = na
+if useTL and chP.size() >= 2
+    float a1 = chP.get(chP.size() - 2)
+    float a2 = chP.get(chP.size() - 1)
+    int   b1 = chB.get(chB.size() - 2)
+    int   b2 = chB.get(chB.size() - 1)
+    if a2 < a1 and b2 > b1
+        tlBearS := (a2 - a1) / (b2 - b1)
+        tlBear  := a2 + tlBearS * (bar_index - b2)
+        tlBearY := a1
+        tlBearB := b1
+        tlBearT := chT.get(chT.size() - 2)
+if useTL and clP.size() >= 2
+    float a1 = clP.get(clP.size() - 2)
+    float a2 = clP.get(clP.size() - 1)
+    int   b1 = clB.get(clB.size() - 2)
+    int   b2 = clB.get(clB.size() - 1)
+    if a2 > a1 and b2 > b1
+        tlBullS := (a2 - a1) / (b2 - b1)
+        tlBull  := a2 + tlBullS * (bar_index - b2)
+        tlBullY := a1
+        tlBullB := b1
+        tlBullT := clT.get(clT.size() - 2)
+

@@ -1,0 +1,414 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 13 · TF ใหญ่ทั้งชุดใน request เดียวต่อ TF (คำนวณใน TF นั้น · ไม่ขึ้นกับจำนวนแท่งของกราฟ) ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 978–1387) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–12 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// ███ TF ใหญ่ทั้งชุดใน request เดียวต่อ TF (คำนวณใน TF นั้น · ไม่ขึ้นกับจำนวนแท่งของกราฟ) ███
+// เลเวล MSNR (A / V / OCL → RBS / SBR) · Fresh · Storyline · OB H1/H4 · Sweep · SMT swing
+// ส่งเป็นข้อความคั่นด้วย , ของแท่งที่ปิดแล้ว ([1] + lookahead_on = ไม่ repaint) → กราฟโหลดใหม่ตอนแท่ง TF ใหญ่เปลี่ยน
+// ════════════════════════════════════════════════════════════════
+f_lvPush(array<float> P, array<int> K, array<string> B, array<string> G, array<int> T, array<int> N, array<int> F, float p, int k, string tag, int t, float mt, int cap) =>
+    bool merged = false
+    int  n      = P.size()
+    if n > 0
+        for i = 0 to n - 1
+            if K.get(i) == k and math.abs(P.get(i) - p) <= mt
+                if not str.contains(G.get(i), tag)
+                    G.set(i, G.get(i) + "·" + tag)
+                merged := true
+                break
+    if not merged
+        P.push(p)
+        K.push(k)
+        B.push(tag)
+        G.push(tag)
+        T.push(t)
+        N.push(bar_index)
+        F.push(1)
+        if P.size() > cap
+            P.shift()
+            K.shift()
+            B.shift()
+            G.shift()
+            T.shift()
+            N.shift()
+            F.shift()
+    merged
+
+f_obPush(array<float> zT, array<float> zB, array<int> zS, array<int> zt, array<int> zM, array<int> zN, bool sup, float top, float bot, int t1, int cap) =>
+    // โซนใหม่ทับโซนเดิมฝั่งเดียวกัน → ใช้โซนใหม่
+    int n = zT.size()
+    if n > 0
+        for i = n - 1 to 0
+            if (zS.get(i) == 1) == sup and bot <= zT.get(i) and top >= zB.get(i)
+                zT.remove(i)
+                zB.remove(i)
+                zS.remove(i)
+                zt.remove(i)
+                zM.remove(i)
+                zN.remove(i)
+    zT.push(top)
+    zB.push(bot)
+    zS.push(sup ? 1 : 0)
+    zt.push(t1)
+    zM.push(0)
+    zN.push(bar_index)
+    int c = 0
+    for v in zS
+        if (v == 1) == sup
+            c += 1
+    if c > cap
+        for i = 0 to zS.size() - 1
+            if (zS.get(i) == 1) == sup
+                zT.remove(i)
+                zB.remove(i)
+                zS.remove(i)
+                zt.remove(i)
+                zM.remove(i)
+                zN.remove(i)
+                break
+    c
+
+f_htfAll(int L, int R, float gk, float tA, float mA, int cap, bool gapOn, bool flipOn, float obMh, bool obDw, int obCap, bool obWickRm, int hL, int hAge, int gL) =>
+    float a  = ta.atr(14)
+    float tl = nz(a) * tA
+    float mt = math.max(nz(a) * mA, syminfo.mintick)
+    float h  = ta.pivothigh(close, L, R)
+    float l  = ta.pivotlow(close, L, R)
+    bool  bg = close[1] < open[1] and close < open and math.abs(open - close[1]) >= math.max(gk * nz(a), syminfo.mintick)
+    bool  ug = close[1] > open[1] and close > open and math.abs(open - close[1]) >= math.max(gk * nz(a), syminfo.mintick)
+    [oS, oST, oSB, oD, oDT, oDB, oT1] = ob_detect(0, obMh, obDw)
+    [wH, wHT, wWH, wL, wLT, wWL, wT]  = f_hSw(hL, hAge)
+    [gLo, gHi, gTm]                   = f_gSw(gL)
+    // Storyline: ไส้แตะ swing แล้วปิดแท่งกลับทิศ = Rejection · ปิดทะลุ swing = BOS (เปิดในตั้งค่า) · swing ใช้ไส้ (ค่าเริ่ม) หรือราคาปิด
+    float hw  = ta.pivothigh(high, L, R)
+    float lw0 = ta.pivotlow(low, L, R)
+    float sh  = styWick ? hw : h
+    float sl  = styWick ? lw0 : l
+    var float rH  = na
+    var float rL  = na
+    var bool  rHf = false
+    var bool  rLf = false
+    var int   st  = 0
+    if not na(rH)
+        if close > rH
+            if styBos
+                st := 1
+            rH := na
+        else if rHf and high >= rH and close < open
+            st  := -1
+            rHf := false
+    if not na(rL)
+        if close < rL
+            if styBos
+                st := -1
+            rL := na
+        else if rLf and low <= rL and close > open
+            st  := 1
+            rLf := false
+    if not na(sh)
+        rH  := sh
+        rHf := true
+    if not na(sl)
+        rL  := sl
+        rLf := true
+    // เลเวล MSNR: ปิดทะลุ → Flip (A → RBS · V → SBR) หรือลบ · ไส้แตะ = ไม่ Fresh
+    var array<float>  P = array.new<float>()
+    var array<int>    K = array.new<int>()
+    var array<string> B = array.new<string>()
+    var array<string> G = array.new<string>()
+    var array<int>    T = array.new<int>()
+    var array<int>    N = array.new<int>()
+    var array<int>    F = array.new<int>()
+    int n = P.size()
+    if n > 0
+        for i = n - 1 to 0
+            if bar_index > N.get(i)
+                float p = P.get(i)
+                int   k = K.get(i)
+                int   r = 0
+                if k == -1 and close > p + tl
+                    r := flipOn and B.get(i) == "A" ? 1 : 2
+                else if k == 1 and close < p - tl
+                    r := flipOn and B.get(i) == "V" ? 1 : 2
+                if r == 2
+                    P.remove(i)
+                    K.remove(i)
+                    B.remove(i)
+                    G.remove(i)
+                    T.remove(i)
+                    N.remove(i)
+                    F.remove(i)
+                else if r == 1
+                    string nb = k == -1 ? "RBS" : "SBR"
+                    K.set(i, -k)
+                    B.set(i, nb)
+                    G.set(i, nb)
+                    N.set(i, bar_index)
+                    F.set(i, 1)
+                else if F.get(i) == 1 and (k == -1 ? high >= p - tl : low <= p + tl)
+                    F.set(i, 0)
+    if not na(h)
+        f_lvPush(P, K, B, G, T, N, F, h, -1, "A", time[R], mt, cap)
+    if not na(l)
+        f_lvPush(P, K, B, G, T, N, F, l, 1, "V", time[R], mt, cap)
+    if gapOn and (bg or ug)
+        f_lvPush(P, K, B, G, T, N, F, close[1], ug ? 1 : -1, "OCL", time[1], mt, cap)
+    // OB ของ TF นี้: Mitigated (ไส้แตะ) · ลบเมื่อทะลุ
+    var array<float> zT = array.new<float>()
+    var array<float> zB = array.new<float>()
+    var array<int>   zS = array.new<int>()
+    var array<int>   zt = array.new<int>()
+    var array<int>   zM = array.new<int>()
+    var array<int>   zN = array.new<int>()
+    int m = zT.size()
+    if m > 0
+        for i = m - 1 to 0
+            if bar_index > zN.get(i)
+                bool  sup = zS.get(i) == 1
+                float tp  = zT.get(i)
+                float bt  = zB.get(i)
+                bool  rm  = sup ? (obWickRm ? high > tp : close > tp) : (obWickRm ? low < bt : close < bt)
+                if rm
+                    zT.remove(i)
+                    zB.remove(i)
+                    zS.remove(i)
+                    zt.remove(i)
+                    zM.remove(i)
+                    zN.remove(i)
+                else if zM.get(i) == 0 and (sup ? high >= bt : low <= tp)
+                    zM.set(i, 1)
+    if oS
+        f_obPush(zT, zB, zS, zt, zM, zN, true, oST, oSB, oT1, obCap)
+    if oD
+        f_obPush(zT, zB, zS, zt, zM, zN, false, oDT, oDB, oT1, obCap)
+    string sP = P.join(",")
+    string sK = K.join(",")
+    string sB = B.join(",")
+    string sG = G.join(",")
+    string sT = T.join(",")
+    string sF = F.join(",")
+    string oTs = zT.join(",")
+    string oBs = zB.join(",")
+    string oSs = zS.join(",")
+    string ots = zt.join(",")
+    string oMs = zM.join(",")
+    [st[1], a[1], sP[1], sK[1], sB[1], sG[1], sT[1], sF[1], oTs[1], oBs[1], oSs[1], ots[1], oMs[1], wH, wHT, wWH, wL, wLT, wWL, wT, gLo, gHi, gTm]
+
+[h1S, h1A, h1P, h1K, h1B, h1G, h1T, h1F, o1T, o1B, o1S, o1t, o1M, w3H, w3HT, w3WH, w3L, w3LT, w3WL, w3T, g1L, g1H, g1T] = request.security(syminfo.tickerid, tf1E, f_htfAll(pvLH, pvRH, gapA, tolA, mrgHA, 40, useGapH, useFlip, obMaxHAH, obDrawH == "Wick", obMaxH, obRemove == "Wick fully through", hswLen, hswAge, smtLenH), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[h2S, h2A, h2P, h2K, h2B, h2G, h2T, h2F, o2T, o2B, o2S, o2t, o2M, w4H, w4HT, w4WH, w4L, w4LT, w4WL, w4T, g2L, g2H, g2T] = request.security(syminfo.tickerid, tf2E, f_htfAll(pvLH, pvRH, gapA, tolA, mrgHA, 40, useGapH, useFlip, obMaxHAH, obDrawH == "Wick", obMaxH, obRemove == "Wick fully through", hswLen, hswAge, smtLenH), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+float mtH = math.max(nz(h1On ? h1A : h2A) * mrgHA, syminfo.mintick)
+
+// ── CRT (Candle Range Theory): แท่ง 2 กวาดฝั่งเดียวของแท่ง 1 แล้วปิดกลับเข้ากรอบ
+// ขอแค่ OHLC ของแท่ง TF ใหญ่ที่ปิดแล้ว 2 แท่งล่าสุด (โค้ดเล็ก) แล้วคำนวณสถานะบนกราฟ
+f_crtRun(float h1, float l1, float h2, float l2, float c1, int t1, int t2, bool keyT) =>
+    var int   d   = 0
+    var float cH  = na
+    var float cL  = na
+    var float cX  = na
+    var int   cT  = na
+    var int   st  = 0
+    var int   lt  = na
+    var float mxH = na
+    var float mnL = na
+    var int   ts  = na
+    if not na(t1) and t1 != lt and not na(h2)
+        lt := t1
+        if d != 0
+            if d == 1 ? c1 < cX : c1 > cX
+                d  := 0
+                st := -1
+        int  hNy = hour(t1, "America/New_York")
+        bool kOk = not keyT or not crtKey or hNy == 1 or hNy == 5 or hNy == 9
+        bool bu  = l1 < l2 and h1 <= h2 and c1 > l2 and c1 < h2
+        bool be  = h1 > h2 and l1 >= l2 and c1 < h2 and c1 > l2
+        if kOk and (bu or be)
+            d   := bu ? 1 : -1
+            cH  := h2
+            cL  := l2
+            cX  := bu ? l1 : h1
+            cT  := t2
+            st  := 0
+            mxH := na
+            mnL := na
+            ts  := time
+    if d != 0 and not na(ts) and time >= ts
+        mxH := na(mxH) ? high : math.max(mxH, high)
+        mnL := na(mnL) ? low : math.min(mnL, low)
+        float md = (cH + cL) / 2
+        if d == 1
+            st := mxH >= cH ? 2 : (st < 1 and mxH >= md) ? 1 : st
+        else
+            st := mnL <= cL ? 2 : (st < 1 and mnL <= md) ? 1 : st
+    [d, cH, cL, cX, cT, st]
+
+[wH1, wL1, wH2, wL2, wC1, wT1, wT2] = request.security(syminfo.tickerid, "W", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[dH1, dL1, dH2, dL2, dC1, dT1, dT2] = request.security(syminfo.tickerid, "D", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[fH1, fL1, fH2, fL2, fC1, fT1, fT2] = request.security(syminfo.tickerid, "240", [high[1], low[1], high[2], low[2], close[1], time[1], time[2]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[crWd, crWh, crWl, crWx, crWt, crWs] = f_crtRun(wH1, wL1, wH2, wL2, wC1, wT1, wT2, false)
+[crDd, crDh, crDl, crDx, crDt, crDs] = f_crtRun(dH1, dL1, dH2, dL2, dC1, dT1, dT2, false)
+[cr4d, cr4h, cr4l, cr4x, cr4t, cr4s] = f_crtRun(fH1, fL1, fH2, fL2, fC1, fT1, fT2, true)
+// CRT ที่ยังไม่จบ (ยังไม่ถึงอีกฝั่ง · ยังไม่ล้ม)
+f_crLive(int d, int st) => crtOn and nz(d) != 0 and st != 2
+int cr4L = f_crLive(cr4d, cr4s) ? cr4d : 0
+
+// Storyline ของแต่ละ TF: CRT ที่ยังไม่จบ → ไม่มี → Rejection (มาจาก TF นั้นโดยตรง)
+int story1 = h1On ? (tf1E == "240" and cr4L != 0 ? cr4L : nz(h1S)) : 0
+int story2 = h2On ? (tf2E == "240" and cr4L != 0 ? cr4L : nz(h2S)) : 0
+// Storyline ล็อกที่ HTF 2 ที่ตั้งไว้ (เช่น H4) ถ้าใหญ่กว่ากราฟ → ทุก TF กราฟเล็กได้ Storyline เดียวกัน · กราฟ ≥ HTF 2 ใช้ TF ถัดไป
+int    stSel = timeframe.in_seconds(tf2) > chSec ? (timeframe.in_seconds(tf1E) == timeframe.in_seconds(tf2) ? 1 : 2) : 1
+// ทิศหลัก: CRT ที่ยังไม่จบของ TF ใหญ่สุด (W → D → H4) · ไม่มี → ทิศ HTF 2 (ไม่ใช้ H1 แทน)
+int    styG   = 0
+string styTf  = stSel == 1 ? tf1T : tf2T
+string styCrS = ""
+if crtOn
+    if crtW and f_crLive(crWd, crWs)
+        styG   := crWd
+        styTf  := "W"
+        styCrS := "W"
+    else if crtDy and chSec < 86400 and f_crLive(crDd, crDs)
+        styG   := crDd
+        styTf  := "D"
+        styCrS := "D"
+    else if crtH4 and chSec < 14400 and f_crLive(cr4d, cr4s)
+        styG   := cr4d
+        styTf  := "H4"
+        styCrS := "H4"
+if styG == 0
+    styG := stSel == 1 ? story1 : story2
+
+
+bool   obAOk  = obOn and obUseA and timeframe.in_seconds(obTfA) > timeframe.in_seconds(timeframe.period)
+bool   obBOk  = obOn and obUseB and timeframe.in_seconds(obTfB) > timeframe.in_seconds(timeframe.period) and obTfB != obTfA
+bool   obANew = timeframe.change(obTfA)
+bool   obBNew = timeframe.change(obTfB)
+int    obExtMs = int(timeframe.in_seconds(timeframe.period) * 1000 * obExt)
+string obCTxt  = f_tfTxt(timeframe.period)
+string obATxt  = f_tfTxt(obTfA)
+string obBTxt  = f_tfTxt(obTfB)
+
+type ObZone
+    box    bx
+    line   mid
+    bool   isSup
+    int    src        // 0 = TF ชาร์ต · 1 = TF ใหญ่ 1 · 2 = TF ใหญ่ 2
+    bool   mitigated
+    float  top
+    float  bot
+    int    createdBar
+    int    touchBar   // แท่งที่ราคาแตะครั้งแรก (ใช้เปิด POI)
+    string tfTxt
+    label  lb         // ป้ายชื่อโซน (คอลัมน์ขวาเดียวกับเลเวล · จัดไม่ให้ทับกัน)
+
+var array<ObZone> obZones = array.new<ObZone>()
+
+// ซ่อนบนกราฟ (Engine ยังใช้): Fresh Only + Mitigated · TF ใหญ่ที่ Mitigated
+ob_hidden(ObZone z) =>
+    (obFilter == "Fresh Only" and z.mitigated) or (obHideMitH and z.src > 0 and z.mitigated)
+
+ob_color(ObZone z) =>
+    z.isSup ? (z.src > 0 ? (z.mitigated ? obHSupM : obHSupF) : (z.mitigated ? obCSupM : obCSupF)) : (z.src > 0 ? (z.mitigated ? obHDemM : obHDemF) : (z.mitigated ? obCDemM : obCDemF))
+
+ob_text(ObZone z) =>
+    string t = obShowLbl ? z.tfTxt + (z.isSup ? " Supply OB" : " Demand OB") : ""
+    if obShowSt
+        t := t + (z.mitigated ? " · Mitigated" : " · Fresh")
+    t
+
+method obKill(ObZone z) =>
+    z.bx.delete()
+    if not na(z.lb)
+        z.lb.delete()
+
+ob_trim(bool isSup, int src, int maxN) =>
+    int n = 0
+    for z in obZones
+        if z.isSup == isSup and z.src == src
+            n += 1
+    if n > maxN
+        for i = 0 to obZones.size() - 1
+            ObZone z = obZones.get(i)
+            if z.isSup == isSup and z.src == src
+                z.obKill()
+                obZones.remove(i)
+                break
+
+ob_create(bool isSup, int src, float top, float bot, int t1, string tfTxt) =>
+    // โซนใหม่ทับโซนเดิม (ฝั่งเดียวกัน · TF เดียวกัน) → ลบโซนเดิม ใช้โซนใหม่ที่สดกว่า (กันกล่อง/ป้ายซ้อน)
+    if obZones.size() > 0
+        for i = obZones.size() - 1 to 0
+            ObZone o = obZones.get(i)
+            if o.isSup == isSup and o.src == src and bot <= o.top and top >= o.bot
+                o.obKill()
+                obZones.remove(i)
+    ObZone z = ObZone.new(na, na, isSup, src, false, top, bot, bar_index, na, tfTxt, na)
+    z.bx := box.new(left=t1, top=top, right=time + obExtMs, bottom=bot, xloc=xloc.bar_time, border_color=color(na), border_width=0, bgcolor=ob_color(z))
+    z.lb := label.new(bar_index + 2, isSup ? bot : top, "", style=label.style_label_lower_left, color=cNone, textcolor=isSup ? colR : colS, size=txtSz)
+    obZones.push(z)
+    ob_trim(isSup, src, src == 0 ? obMaxC : obMaxH)
+
+method obMitigate(ObZone z) =>
+    z.touchBar := bar_index
+    if ob_hidden(z)
+        z.bx.set_bgcolor(color(na))
+    else
+        z.bx.set_bgcolor(ob_color(z))
+    z.touchBar
+
+// Entry ทับโซน OB ทิศเดียวกัน (Buy = Demand · Sell = Supply) → คืนชื่อ TF ของ OB (TF ใหญ่ก่อน) · "" = ไม่ทับ
+ob_hit(int d, float e, int sb) =>
+    string r = ""
+    int    best = -1
+    if not na(e)
+        for z in obZones
+            // v3: นับเฉพาะ OB ที่ยังไม่ถูกแตะ (หรือถูกแตะใน Setup นี้)
+            if z.isSup == (d == -1) and (not z.mitigated or nz(z.touchBar) >= sb) and e <= z.top + tol and e >= z.bot - tol and z.src > best
+                best := z.src
+                r    := z.tfTxt
+    r
+
+// โหลดโซน OB TF ใหญ่จากสถานะที่คำนวณใน TF นั้น (ชุดเดียวกันทุก TF กราฟ) · โซนเดิมที่ตรงกันใช้ต่อ (เก็บสถานะแตะบนกราฟ)
+f_obLoad(string sT, string sB, string sS, string st, string sM, int src, string tfTxt) =>
+    array<ObZone> old = array.new<ObZone>()
+    int n0 = obZones.size()
+    if n0 > 0
+        for i = n0 - 1 to 0
+            ObZone z = obZones.get(i)
+            if z.src == src
+                old.push(z)
+                obZones.remove(i)
+    if not na(sT) and str.length(sT) > 0
+        array<string> aT = str.split(sT, ",")
+        array<string> aB = str.split(sB, ",")
+        array<string> aS = str.split(sS, ",")
+        array<string> at = str.split(st, ",")
+        array<string> aM = str.split(sM, ",")
+        int n = math.min(aT.size(), aB.size(), aS.size(), at.size(), aM.size())
+        if n > 0
+            for i = 0 to n - 1
+                float top = str.tonumber(aT.get(i))
+                float bot = str.tonumber(aB.get(i))
+                bool  sup = aS.get(i) == "1"
+                float t1f = str.tonumber(at.get(i))
+                bool  mit = aM.get(i) == "1"
+                if not na(top) and not na(bot) and not na(t1f)
+                    ObZone z = na
+                    int ko = old.size()
+                    if ko > 0
+                        for j = 0 to ko - 1
+                            ObZone o = old.get(j)
+                            if o.isSup == sup and math.abs(o.top - top) <= syminfo.mintick and math.abs(o.bot - bot) <= syminfo.mintick
+                                z := o
+                                old.remove(j)
+                                break
+                    if na(z)
+                        z := ObZone.new(na, na, sup, src, mit, top, bot, bar_index, na, tfTxt, na)
+                        z.bx := box.new(left=int(t1f), top=top, right=time + obExtMs, bottom=bot, xloc=xloc.bar_time, border_color=color(na), border_width=0, bgcolor=ob_color(z))
+                        z.lb := label.new(bar_index + 2, sup ? bot : top, "", style=label.style_label_lower_left, color=cNone, textcolor=sup ? colR : colS, size=txtSz)
+                    else if mit and not z.mitigated
+                        z.mitigated := true
+                    z.bx.set_bgcolor(ob_hidden(z) ? color(na) : ob_color(z))
+                    obZones.push(z)
+    for o in old
+        o.obKill()
+

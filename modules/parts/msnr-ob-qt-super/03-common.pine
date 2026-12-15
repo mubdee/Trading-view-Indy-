@@ -1,0 +1,78 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 03 · Common ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 212–285) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Common ─────────
+float atr    = ta.atr(14)
+float tol    = atr * tolA
+int   barMs  = timeframe.in_seconds() * 1000
+bool  inSess = not useSess or not na(time(timeframe.period, sess, "Asia/Bangkok"))
+color cNone  = color.new(color.black, 100)
+int   chSec  = timeframe.in_seconds()
+// ช่วงที่คำนวณ: วันเทรดปัจจุบัน (เริ่ม 18:00 NY) · inDay = เปิดโซน / มาร์กจุดเข้าได้ · inCalc = รวมแท่งอุ่นเครื่อง (swing / เลเวล LTF ก่อนเริ่มวัน)
+// ย้อนวันเทรด n วัน (วันเทรดเริ่ม 18:00 NY วันอา.-พฤ. · ไม่มีวันที่เริ่มศุกร์/เสาร์)
+f_dayBack(int t, int n) =>
+    int r = t
+    if n > 0
+        for k = 1 to n
+            r -= 86400000
+            while dayofweek(r, "America/New_York") == dayofweek.friday or dayofweek(r, "America/New_York") == dayofweek.saturday
+                r -= 86400000
+    r
+int   lbMin  = (hour(last_bar_time, "America/New_York") * 60 + minute(last_bar_time, "America/New_York") + 360) % 1440
+int   dayT0  = f_dayBack(last_bar_time - lbMin * 60000, dayN - 1)
+int   warmN  = liqAge + pvL + pvR + 10
+// แท่งอุ่นเครื่อง (นับจากแท่งที่มีจริง): ข้ามช่วงพักตลาด 17:00-18:00 NY (1 ชม.) · เริ่มวันอาทิตย์ (วันจันทร์) → ข้ามไปก่อนตลาดปิดวันศุกร์ 17:00 NY (49 ชม.)
+int   warmMs = warmN * chSec * 1000 + (dayofweek(dayT0, "America/New_York") == dayofweek.sunday ? 176400000 : 3600000)
+bool  bigTf  = chSec >= 1800
+bool  inDay  = time >= dayT0 or (bigTf and bar_index > last_bar_index - winMin)
+bool  inCalc = time >= dayT0 - warmMs or (bigTf and bar_index > last_bar_index - winMin - warmN)
+int   winBars = math.min(5000, (chSec > 0 ? int(86400 / chSec) : 1) * (dayN + 3) + 300)
+// เงื่อนไขที่มีความหมายเฉพาะ TF เล็ก
+bool  kzOn    = chSec <= 1800                                 // Killzone: กราฟ ≤ M30
+bool  asiaOn  = chSec <= 3600                                 // Asia H/L: กราฟ ≤ H1
+bool  pdhOn   = chSec < 86400                                 // PDH/PDL: กราฟเล็กกว่า D
+bool  qtDayOk = chSec <= 3600 and 21600 % chSec == 0          // QT วัน: แท่งต้องตรงขอบ 6 ชม.
+bool  qt90Ok  = chSec <= 1800 and 5400 % chSec == 0           // QT 90m: แท่งต้องตรงขอบ 90 นาที
+bool  qtUOk   = false                                        // QT Micro 22.5m: ตัดออกจากตัว TradingView (ลด token)
+// ระยะห่างขั้นต่ำของป้าย (กันป้ายทับกัน) · อิงกรอบราคาล่าสุด
+float rg300  = ta.highest(high, 300) - ta.lowest(low, 300)
+float labSep = math.max(atr * 0.6, nz(rg300) * labPct / 100)
+
+f_tfTxt(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s >= 2419200 ? "MN" : s >= 604800 ? "W" + str.tostring(s / 604800) : s >= 86400 ? "D" + str.tostring(s / 86400) : s >= 3600 ? "H" + str.tostring(s / 3600) : "M" + str.tostring(s / 60)
+
+// แปลงเวลา → bar_index (วาดด้วย bar_index เพื่อไม่ให้เส้นอนาคตไปกองรวมกันตอนตลาดปิด/เสาร์-อาทิตย์)
+// เก่ากว่า 500 แท่ง → ประมาณจากเวลา (ไม่ไปกองที่แท่ง -499)
+f_barAt(int t) =>
+    int r = na
+    for j = 0 to 499
+        if time[j] <= t
+            r := bar_index - j
+            break
+    if na(r)
+        r := math.max(bar_index - int((time - t) / math.max(barMs, 1)), bar_index - 4900, 0)
+    r
+
+// TF ถัดไปที่ใหญ่กว่า s วินาที
+f_tfAbove(int s) =>
+    s < 900 ? "15" : s < 1800 ? "30" : s < 3600 ? "60" : s < 14400 ? "240" : s < 86400 ? "D" : s < 604800 ? "W" : "M"
+
+// HTF ที่ใช้จริง: ต้องใหญ่กว่ากราฟ (ไม่งั้น request.security ได้ข้อมูลผิด / ซ้ำกับเลเวลกราฟ)
+string tf1E = timeframe.in_seconds(tf1) > chSec ? tf1 : htfAuto ? f_tfAbove(chSec) : tf1
+string tf2E = timeframe.in_seconds(tf2) > timeframe.in_seconds(tf1E) ? tf2 : htfAuto ? f_tfAbove(timeframe.in_seconds(tf1E)) : tf2
+bool   h1On = timeframe.in_seconds(tf1E) > chSec
+bool   h2On = timeframe.in_seconds(tf2E) > chSec and timeframe.in_seconds(tf2E) > timeframe.in_seconds(tf1E)
+string tf1T = f_tfTxt(tf1E)
+string tf2T = f_tfTxt(tf2E)
+
+// TF ใหญ่ที่ผูกกับ HTF 1 / 2 (อยู่ใน request เดียวกับเลเวล → ประหยัด request)
+string smtTf1 = tf1E
+string smtTf2 = tf2E
+string hsTf3  = tf1E
+string hsTf4  = tf2E
+
+bool nb1 = h1On and timeframe.change(tf1E)
+bool nb2 = h2On and timeframe.change(tf2E)
+

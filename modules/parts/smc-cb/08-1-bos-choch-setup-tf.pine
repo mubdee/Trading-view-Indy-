@@ -1,0 +1,58 @@
+// ═══ MODULE PART: smc-cb · 08 · 1) BOS / CHoCH → SETUP ใหม่ (แยกตาม TF) ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1039–1092) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–07 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 1) BOS / CHoCH → SETUP ใหม่ (แยกตาม TF) ═════════════════════════
+var array<string> tfList = array.from("240", "60", "30", "15")
+for [i, tf] in tfList
+    if not f_en(tf) or not f_nw(tf)
+        continue
+    st = f_st(tf)
+    if st.bDir == 0 or na(st.org) or na(st.lvl) or na(st.orgT)
+        continue
+    bool buy = st.bDir == 1
+    c0 = curA.get(i)
+    if cancelOpp and not na(c0) and c0.st < 2 and c0.buy != buy
+        nOpp += 1
+        f_finish(c0, "✖ " + f_tfName(tf) + " ทะลุสวนทาง", color.gray)
+    if (st.choch and not useChoch) or (useDisp and not st.disp)
+        cFilt += 1
+        continue
+    if not (buy ? allowBuy : allowSell)
+        cBias += 1
+        continue
+    c1 = curA.get(i)
+    if not na(c1) and c1.st == 2
+        continue
+    // TF ใหญ่กว่ามี setup จากการทะลุครั้งเดียวกันอยู่แล้ว → ไม่สร้างซ้ำ (TF นี้เป็นแค่ Confirm)
+    bool merged = false
+    if i > 0
+        for j = 0 to i - 1
+            hi = curA.get(j)
+            if not na(hi) and hi.st < 3 and hi.buy == buy and f_same(st.bT, st.lvl, hi.tfS, hi.bT, hi.lvl)
+                merged := true
+                break
+    if merged
+        nMrg += 1
+        continue
+    s = f_create(st, buy)
+    if buy ? s.ext <= s.org : s.ext >= s.org
+        continue
+    if not na(c1) and c1.st < 2
+        nRepl += 1
+        f_finish(c1, "✖ ถูกแทนด้วย BOS ใหม่", color.gray)
+    curA.set(i, s)
+    cBos += 1
+    // setup ของ TF เล็กที่มาจากการทะลุครั้งเดียวกัน → รวมเข้ากับ TF นี้
+    if i < 3
+        for j = i + 1 to 3
+            lo = curA.get(j)
+            if not na(lo) and lo.st < 2 and lo.buy == buy and f_same(lo.bT, lo.lvl, tf, st.bT, st.lvl)
+                nMrg += 1
+                f_drop(lo, f_tfName(tf))
+    if f_vis(tf)
+        if buy
+            aNewBuy := true
+        else
+            aNewSell := true
+

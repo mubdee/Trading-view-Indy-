@@ -1,0 +1,15 @@
+// ═══ MODULE PART: ka-sniper · 00 · ส่วนหัว / ตั้งค่า (ก่อนหัวข้อแรก) ═══
+// ที่มา: tradingview/ka-sniper/main/ka-sniper-main.pine (บรรทัด 1–11) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: —
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// KA SNIPER v1 (2026-11-25) · Top-down H4 → H1 → M15 → M5 → M1 · ออเดอร์เดียวที่ดีที่สุด (Pine Script v6)
+// แยกจาก KA PRO · ใช้แนวคิดเดียวกัน (Key Alchemist · Turtle Soup → CISD → OTE) แต่:
+//   · คำนวณทั้งหมดบนข้อมูล M5 (+ H4 / H1 / M15 / M1 / D) → ได้ออเดอร์เดียวกันทุก TF ของกราฟ (M1 · M5 · M15 ...)
+//   · ทีละ 1 ออเดอร์: Bias H4 + H1 → กวาด KEY (H4 · H1 · M15 · PDH/PDL · Asia · London) → แท่งปิดทะลุ CISD ด้วยเนื้อเทียน
+//     → Limit ที่ OTE M5 (เลเวลซ้อน FVG / CISD / KEY) · SL เลยไส้ · TP = Liquidity ฝั่งตรงข้าม (RR 2–5)
+//   · เช็กเรียลไทม์ทุกแท่ง M5 ที่ปิด (ไม่ repaint) · อ่านย้อนหลัง ~1 สัปดาห์ · เส้นบนกราฟเท่าที่จำเป็น
+// ════════════════════════════════════════════════════════════════
+//@version=6
+indicator("KA SNIPER · H4→M1 Top-down · 1 ออเดอร์", shorttitle="KA SNIPER", overlay=true, max_boxes_count=100, max_lines_count=50, max_labels_count=100, calc_bars_count=3000)
+

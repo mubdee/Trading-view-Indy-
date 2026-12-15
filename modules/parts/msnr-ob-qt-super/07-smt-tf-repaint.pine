@@ -1,0 +1,29 @@
+// ═══ MODULE PART: msnr-ob-qt-super · 07 · SMT หลายทามเฟรม (แท่ง TF ใหญ่ที่ปิดแล้วเท่านั้น = ไม่ repaint) ═══
+// ที่มา: tradingview/msnr-ob-qt-super/main/msnr-ob-qt-super-main.pine (บรรทัด 338–362) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── SMT หลายทามเฟรม (แท่ง TF ใหญ่ที่ปิดแล้วเท่านั้น = ไม่ repaint) ─────────
+type SmtTF
+    string name
+    float  gl
+    int    glt
+    float  xl
+    float  gh
+    int    ght
+    float  xh
+    int    ub = -100000
+    int    db = -100000
+    float  rgl
+    int    rglt
+    float  rxl
+    float  rgh
+    int    rght
+    float  rxh
+    line   lu
+    line   ld
+
+f_gSw(int L) =>
+    [ta.pivotlow(low, L, L)[1], ta.pivothigh(high, L, L)[1], time[L + 1]]
+f_xSw(int L) =>
+    [ta.lowest(low, 2 * L + 1)[1], ta.highest(high, 2 * L + 1)[1]]
+

@@ -1,0 +1,127 @@
+// ═══ MODULE PART: sfp · 12 · 3) PENDING → MSS / ลบทิ้ง ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1512–1634) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–11 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 3) PENDING → MSS / ลบทิ้ง ═════════════════════════
+bool bullConfSig = false
+bool bearConfSig = false
+
+if not na(pBear) and not na(pBear.cl)
+    pBear.cl.set_x2(bar_index + 1)
+if not na(pBull) and not na(pBull.cl)
+    pBull.cl.set_x2(bar_index + 1)
+
+if conf and not na(pBear)
+    if not na(pBear.mssBar)
+        // แท่งถัดจากแท่ง MSS: ต้องเกิด FVG (ไม่ทับแท่งก่อน MSS)
+        if not f_fvgOk(pBear)
+            f_delSig(pBear)
+            cNoFvg += 1
+            lastValid := "✖ แท่ง MSS ไม่มี FVG"
+            pBear := na
+        else if barstate.isconfirmed
+            r = f_activate(pBear, actBear)
+            if r == 0
+                bearConfSig := true
+                cMss += 1
+                lastValid := "✔ MSS Confirmed" + (pBear.armed ? "" : " · รอ Fib")
+                lastEntry := pBear.entry
+                lastConf  := pBear.m1N
+            else
+                cSlBig += r == 1 ? 1 : 0
+                cNoTp  += r == 2 or r == 3 ? 1 : 0
+                cNoKL  += r == 4 ? 1 : 0
+                lastValid := f_rejTxt(r, pBear)
+            pBear := na
+    else if noWickX and bar_index > pBear.bar and high > pBear.ext
+        f_delSig(pBear)
+        cExp += 1
+        lastValid := "✖ ไส้เลยแท่ง Sweep"
+        pBear := na
+    else if bar_index > pBear.bar and f_broke(pBear)
+        if reqFvg
+            pBear.mssBar := bar_index
+            pBear.fvgRef := low[1]
+            lastValid := "⏳ MSS · รอ FVG"
+        else
+            r = f_activate(pBear, actBear)
+            if r == 0
+                bearConfSig := true
+                cMss += 1
+                lastValid := "✔ MSS Confirmed" + (pBear.armed ? "" : " · รอ Fib")
+                lastEntry := pBear.entry
+                lastConf  := pBear.m1N
+            else
+                cSlBig += r == 1 ? 1 : 0
+                cNoTp  += r == 2 or r == 3 ? 1 : 0
+                cNoKL  += r == 4 ? 1 : 0
+                lastValid := f_rejTxt(r, pBear)
+            pBear := na
+    else if close > pBear.ext or bar_index >= pBear.expire
+        f_delSig(pBear)
+        cExp += 1
+        lastValid := "✖ ไม่เกิด MSS"
+        pBear := na
+    else if bar_index > pBear.bar and f_reach(pBear)
+        f_delSig(pBear)
+        cExp += 1
+        lastValid := "✖ ปิดด้วยไส้ · ไม่ใช่ MSS"
+        pBear := na
+
+if conf and not na(pBull)
+    if not na(pBull.mssBar)
+        // แท่งถัดจากแท่ง MSS: ต้องเกิด FVG (ไม่ทับแท่งก่อน MSS)
+        if not f_fvgOk(pBull)
+            f_delSig(pBull)
+            cNoFvg += 1
+            lastValid := "✖ แท่ง MSS ไม่มี FVG"
+            pBull := na
+        else if barstate.isconfirmed
+            r = f_activate(pBull, actBull)
+            if r == 0
+                bullConfSig := true
+                cMss += 1
+                lastValid := "✔ MSS Confirmed" + (pBull.armed ? "" : " · รอ Fib")
+                lastEntry := pBull.entry
+                lastConf  := pBull.m1N
+            else
+                cSlBig += r == 1 ? 1 : 0
+                cNoTp  += r == 2 or r == 3 ? 1 : 0
+                cNoKL  += r == 4 ? 1 : 0
+                lastValid := f_rejTxt(r, pBull)
+            pBull := na
+    else if noWickX and bar_index > pBull.bar and low < pBull.ext
+        f_delSig(pBull)
+        cExp += 1
+        lastValid := "✖ ไส้เลยแท่ง Sweep"
+        pBull := na
+    else if bar_index > pBull.bar and f_broke(pBull)
+        if reqFvg
+            pBull.mssBar := bar_index
+            pBull.fvgRef := high[1]
+            lastValid := "⏳ MSS · รอ FVG"
+        else
+            r = f_activate(pBull, actBull)
+            if r == 0
+                bullConfSig := true
+                cMss += 1
+                lastValid := "✔ MSS Confirmed" + (pBull.armed ? "" : " · รอ Fib")
+                lastEntry := pBull.entry
+                lastConf  := pBull.m1N
+            else
+                cSlBig += r == 1 ? 1 : 0
+                cNoTp  += r == 2 or r == 3 ? 1 : 0
+                cNoKL  += r == 4 ? 1 : 0
+                lastValid := f_rejTxt(r, pBull)
+            pBull := na
+    else if close < pBull.ext or bar_index >= pBull.expire
+        f_delSig(pBull)
+        cExp += 1
+        lastValid := "✖ ไม่เกิด MSS"
+        pBull := na
+    else if bar_index > pBull.bar and f_reach(pBull)
+        f_delSig(pBull)
+        cExp += 1
+        lastValid := "✖ ปิดด้วยไส้ · ไม่ใช่ MSS"
+        pBull := na
+

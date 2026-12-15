@@ -1,0 +1,307 @@
+// ═══ MODULE PART: smc-structure-pro · 03 · STRUCTURE ENGINE (IDM) ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 97–399) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ STRUCTURE ENGINE (IDM) ═══════════════════════════
+// สวิงจริง = ยืนยันด้วยการกวาด IDM · BOS = ปิดเลยสวิงจริง · CHoCH = ปิดเลย Strong (จุดกำเนิด BOS ล่าสุด)
+// ไส้ทะลุเลเวลจริงแต่ไม่ปิด = Sweep (เบรกหลอก / LQ) · High/Low internal ที่ยังไม่ยืนยันไม่นับเป็นโครงสร้าง
+f_ms(bool idmOn) =>
+    var int   trend    = 1
+    var float legHi    = high
+    var float legHiL   = low
+    var int   legHiT   = time
+    var float legLo    = low
+    var float legLoH   = high
+    var int   legLoT   = time
+    var bool  hiOk     = false
+    var bool  loOk     = false
+    var float swH      = na
+    var int   swHT     = na
+    var float swL      = na
+    var int   swLT     = na
+    var float pbLo     = na
+    var float pbLoH    = na
+    var int   pbLoT    = na
+    var float pbHi     = na
+    var float pbHiL    = na
+    var int   pbHiT    = na
+    var float strongL  = low
+    var int   strongLT = time
+    var float strongH  = high
+    var int   strongHT = time
+    var float runLo    = low
+    var int   runLoT   = time
+    var float runHi    = high
+    var int   runHiT   = time
+    var float idmL     = low
+    var int   idmLT    = time
+    var float idmH     = high
+    var int   idmHT    = time
+    // ตัวติดตามขาใหม่ระหว่าง pullback: u* = ขาที่จะทำ BOS (IDM ของขานั้น) · c* = ขาที่จะทำ CHoCH (IDM ของขาย่อ)
+    var float uExt  = na
+    var float uExtB = na
+    var int   uExtT = na
+    var float uRun  = na
+    var int   uRunT = na
+    var float uIdm  = na
+    var int   uIdmT = na
+    var float cRun  = na
+    var int   cRunT = na
+    var float cIdm  = na
+    var int   cIdmT = na
+
+    int   brk  = 0
+    float brkL = na
+    int   brkT = na
+    int   swp  = 0
+    float swpL = na
+    int   swpT = na
+    int   conf = 0
+    float cfL  = na
+    int   cfT  = na
+    float hiP  = na
+    int   hiT  = na
+    float loP  = na
+    int   loT  = na
+
+    if trend == 1
+        if not hiOk
+            if high > legHi
+                // pullback ที่ถูกต้อง = มีแท่งกวาด Low ของแท่ง High เดิม (inside bar ไม่นับ) → IDM = pullback ล่าสุดก่อน High ใหม่
+                if runLo < legHiL
+                    idmL  := runLo
+                    idmLT := runLoT
+                legHi  := high
+                legHiL := low
+                legHiT := time
+                runLo  := low
+                runLoT := time
+            else
+                if low < runLo
+                    runLo  := low
+                    runLoT := time
+                if idmOn ? low < idmL : low < legHiL
+                    hiOk  := true
+                    swH   := legHi
+                    swHT  := legHiT
+                    pbLo  := low
+                    pbLoH := high
+                    pbLoT := time
+                    uExt  := high
+                    uExtB := low
+                    uExtT := time
+                    uRun  := low
+                    uRunT := time
+                    uIdm  := na
+                    uIdmT := na
+                    cRun  := high
+                    cRunT := time
+                    cIdm  := na
+                    cIdmT := na
+                    conf  := 1
+                    cfL   := idmOn ? idmL : legHiL
+                    cfT   := idmOn ? idmLT : legHiT
+                    hiP   := legHi
+                    hiT   := legHiT
+        else
+            if low < pbLo
+                if cRun > pbLoH
+                    cIdm  := cRun
+                    cIdmT := cRunT
+                pbLo  := low
+                pbLoH := high
+                pbLoT := time
+                cRun  := high
+                cRunT := time
+                uExt  := high
+                uExtB := low
+                uExtT := time
+                uRun  := low
+                uRunT := time
+                uIdm  := na
+                uIdmT := na
+            else
+                if high > cRun
+                    cRun  := high
+                    cRunT := time
+                if high > uExt
+                    if uRun < uExtB
+                        uIdm  := uRun
+                        uIdmT := uRunT
+                    uExt  := high
+                    uExtB := low
+                    uExtT := time
+                    uRun  := low
+                    uRunT := time
+                else if low < uRun
+                    uRun  := low
+                    uRunT := time
+            if close > swH
+                brk      := 1
+                brkL     := swH
+                brkT     := swHT
+                strongL  := pbLo
+                strongLT := pbLoT
+                loP      := pbLo
+                loT      := pbLoT
+                hiOk     := false
+                // IDM ของขาที่ทำ BOS = pullback ที่ถูกต้องล่าสุด "ในขานั้น" (นับตั้งแต่ Strong Low ไม่ใช่เริ่มจากแท่ง BOS)
+                legHi    := uExt
+                legHiL   := uExtB
+                legHiT   := uExtT
+                runLo    := uRun
+                runLoT   := uRunT
+                idmL     := na(uIdm) ? uExtB : uIdm
+                idmLT    := na(uIdm) ? uExtT : uIdmT
+            else if high > swH
+                swp  := -1
+                swpL := swH
+                swpT := swHT
+                if high > legHi
+                    legHi  := high
+                    legHiL := low
+                    legHiT := time
+        if brk == 0
+            if close < strongL
+                brk  := -2
+                brkL := strongL
+                brkT := strongLT
+                if not hiOk or legHi != swH
+                    hiP := legHi
+                    hiT := legHiT
+                strongH  := legHi
+                strongHT := legHiT
+                trend    := -1
+                loOk     := false
+                legLo    := hiOk ? pbLo : low
+                legLoH   := hiOk ? pbLoH : high
+                legLoT   := hiOk ? pbLoT : time
+                runHi    := hiOk ? cRun : high
+                runHiT   := hiOk ? cRunT : time
+                idmH     := hiOk ? (na(cIdm) ? pbLoH : cIdm) : high
+                idmHT    := hiOk ? (na(cIdm) ? pbLoT : cIdmT) : time
+            else if low < strongL
+                swp  := 1
+                swpL := strongL
+                swpT := strongLT
+    else
+        if not loOk
+            if low < legLo
+                if runHi > legLoH
+                    idmH  := runHi
+                    idmHT := runHiT
+                legLo  := low
+                legLoH := high
+                legLoT := time
+                runHi  := high
+                runHiT := time
+            else
+                if high > runHi
+                    runHi  := high
+                    runHiT := time
+                if idmOn ? high > idmH : high > legLoH
+                    loOk  := true
+                    swL   := legLo
+                    swLT  := legLoT
+                    pbHi  := high
+                    pbHiL := low
+                    pbHiT := time
+                    uExt  := low
+                    uExtB := high
+                    uExtT := time
+                    uRun  := high
+                    uRunT := time
+                    uIdm  := na
+                    uIdmT := na
+                    cRun  := low
+                    cRunT := time
+                    cIdm  := na
+                    cIdmT := na
+                    conf  := -1
+                    cfL   := idmOn ? idmH : legLoH
+                    cfT   := idmOn ? idmHT : legLoT
+                    loP   := legLo
+                    loT   := legLoT
+        else
+            if high > pbHi
+                if cRun < pbHiL
+                    cIdm  := cRun
+                    cIdmT := cRunT
+                pbHi  := high
+                pbHiL := low
+                pbHiT := time
+                cRun  := low
+                cRunT := time
+                uExt  := low
+                uExtB := high
+                uExtT := time
+                uRun  := high
+                uRunT := time
+                uIdm  := na
+                uIdmT := na
+            else
+                if low < cRun
+                    cRun  := low
+                    cRunT := time
+                if low < uExt
+                    if uRun > uExtB
+                        uIdm  := uRun
+                        uIdmT := uRunT
+                    uExt  := low
+                    uExtB := high
+                    uExtT := time
+                    uRun  := high
+                    uRunT := time
+                else if high > uRun
+                    uRun  := high
+                    uRunT := time
+            if close < swL
+                brk      := -1
+                brkL     := swL
+                brkT     := swLT
+                strongH  := pbHi
+                strongHT := pbHiT
+                hiP      := pbHi
+                hiT      := pbHiT
+                loOk     := false
+                legLo    := uExt
+                legLoH   := uExtB
+                legLoT   := uExtT
+                runHi    := uRun
+                runHiT   := uRunT
+                idmH     := na(uIdm) ? uExtB : uIdm
+                idmHT    := na(uIdm) ? uExtT : uIdmT
+            else if low < swL
+                swp  := 1
+                swpL := swL
+                swpT := swLT
+                if low < legLo
+                    legLo  := low
+                    legLoH := high
+                    legLoT := time
+        if brk == 0
+            if close > strongH
+                brk  := 2
+                brkL := strongH
+                brkT := strongHT
+                if not loOk or legLo != swL
+                    loP := legLo
+                    loT := legLoT
+                strongL  := legLo
+                strongLT := legLoT
+                trend    := 1
+                hiOk     := false
+                legHi    := loOk ? pbHi : high
+                legHiL   := loOk ? pbHiL : low
+                legHiT   := loOk ? pbHiT : time
+                runLo    := loOk ? cRun : low
+                runLoT   := loOk ? cRunT : time
+                idmL     := loOk ? (na(cIdm) ? pbHiL : cIdm) : low
+                idmLT    := loOk ? (na(cIdm) ? pbHiT : cIdmT) : time
+            else if high > strongH
+                swp  := -1
+                swpL := strongH
+                swpT := strongHT
+
+    [trend, brk, brkL, brkT, swp, swpL, swpT, conf, cfL, cfT, hiP, hiT, loP, loT, strongH, strongHT, strongL, strongLT, legHi, legHiT, legLo, legLoT, idmL, idmLT, idmH, idmHT, hiOk, loOk]
+

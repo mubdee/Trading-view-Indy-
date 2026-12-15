@@ -1,0 +1,31 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 05 · Key liquidity: PDH/PDL · Asia H/L ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 280–306) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Key liquidity: PDH/PDL · Asia H/L ─────────
+[pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+// v3: ADR 5 วัน (วันที่ปิดแล้ว) + High/Low ของวันนี้
+float adr5 = request.security(syminfo.tickerid, "D", ta.sma(high - low, 5)[1], lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+var float dHi = na
+var float dLo = na
+if ta.change(time("D")) != 0
+    dHi := high
+    dLo := low
+else
+    dHi := math.max(nz(dHi, high), high)
+    dLo := math.min(nz(dLo, low), low)
+bool inAsia = not na(time(timeframe.period, asiaSess, "America/New_York"))
+bool inKz   = kzOn and (not na(time(timeframe.period, kzLon, "America/New_York")) or not na(time(timeframe.period, kzNy, "America/New_York")))
+var float aH   = na
+var float aL   = na
+var float curH = na
+var float curL = na
+if inAsia
+    curH := inAsia[1] ? math.max(curH, high) : high
+    curL := inAsia[1] ? math.min(curL, low) : low
+else if inAsia[1]
+    aH := curH
+    aL := curL
+var float usedPDH = na
+var float usedPDL = na
+

@@ -1,0 +1,51 @@
+// ═══ MODULE PART: ka-pro · 06 · โครงสร้าง MTF: Trend + BOS/CHoCH ล่าสุด (ปิดเนื้อเทียนทะลุ swing) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 378–424) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–05 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── โครงสร้าง MTF: Trend + BOS/CHoCH ล่าสุด (ปิดเนื้อเทียนทะลุ swing) ─────────
+f_struct(int L, int off) =>
+    float ph = ta.pivothigh(high, L, L)
+    float pl = ta.pivotlow(low, L, L)
+    var float sh   = na
+    var float sl   = na
+    var int   shT  = na
+    var int   slT  = na
+    var int   tr   = 0
+    var int   ev   = 0      // +2 CHoCH ขึ้น · +1 BOS ขึ้น · -1 BOS ลง · -2 CHoCH ลง
+    var float evP  = na
+    var int   evT0 = na
+    var int   evT1 = na
+    if not na(ph)
+        sh  := ph
+        shT := time[L]
+    if not na(pl)
+        sl  := pl
+        slT := time[L]
+    if not na(sh) and f_bk(true, sh, open, close, high, low)
+        ev   := tr == -1 ? 2 : 1
+        evP  := sh
+        evT0 := shT
+        evT1 := time
+        tr   := 1
+        sh   := na
+    if not na(sl) and f_bk(false, sl, open, close, high, low)
+        ev   := tr == 1 ? -2 : -1
+        evP  := sl
+        evT0 := slT
+        evT1 := time
+        tr   := -1
+        sl   := na
+    [tr[off], ev[off], evP[off], evT0[off], evT1[off]]
+
+// เสถียร: TF ที่ใหญ่กว่าชาร์ต ใช้ค่าแท่งที่ปิดแล้ว ([1] + lookahead_on = ไม่ repaint · ไม่เปลี่ยนกลางแท่ง) · TF เท่า/เล็กกว่าชาร์ต ใช้ค่าล่าสุด
+int oH4  = timeframe.in_seconds("240") > timeframe.in_seconds() ? 1 : 0
+int oH1  = timeframe.in_seconds("60") > timeframe.in_seconds() ? 1 : 0
+int oM15 = timeframe.in_seconds("15") > timeframe.in_seconds() ? 1 : 0
+int oM5  = timeframe.in_seconds("5") > timeframe.in_seconds() ? 1 : 0
+int oM1  = timeframe.in_seconds("1") > timeframe.in_seconds() ? 1 : 0
+[mT0, mE0, mP0, mA0, mB0] = request.security(syminfo.tickerid, "240", f_struct(mLen, oH4), lookahead=barmerge.lookahead_on, calc_bars_count=200)
+[mT1, mE1, mP1, mA1, mB1] = request.security(syminfo.tickerid, "60", f_struct(mLen, oH1), lookahead=barmerge.lookahead_on, calc_bars_count=300)
+[mT2, mE2, mP2, mA2, mB2] = request.security(syminfo.tickerid, "15", f_struct(mLen, oM15), lookahead=barmerge.lookahead_on, calc_bars_count=1000)
+[mT3, mE3, mP3, mA3, mB3] = request.security(syminfo.tickerid, "5", f_struct(mLen, oM5), lookahead=barmerge.lookahead_on, calc_bars_count=2500)
+[mT4, mE4, mP4, mA4, mB4] = request.security(syminfo.tickerid, "1", f_struct(mLen, oM1), lookahead=barmerge.lookahead_on, calc_bars_count=800)
+

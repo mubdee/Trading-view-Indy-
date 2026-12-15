@@ -1,0 +1,54 @@
+// ═══ MODULE PART: ka-pro · 23 · 4.5) ไม้เงา: จำลองผล (กติกาเดียวกับไม้จริง · ไม่นับในสถิติจริง) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1658–1707) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–22 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ 4.5) ไม้เงา: จำลองผล (กติกาเดียวกับไม้จริง · ไม่นับในสถิติจริง) ═════
+if shd.size() > 0
+    for i = shd.size() - 1 to 0
+        Tr    t   = shd.get(i)
+        bool  s   = t.dir == -1
+        string res = ""
+        float r   = 0.0
+        if t.st == 2
+            if bar_index > t.b0
+                if s ? high >= t.e : low <= t.e
+                    t.st := 3
+                    t.bF := bar_index
+                else if (s ? low <= t.t1 : high >= t.t1) or (fillHtf > 0 and bar_index - t.b0 > fillHtf * nHtf)
+                    res := "ไม่โดน"
+        else if t.st == 3 and bar_index > t.bF
+            float curSL = t.t1Hit and beOn ? t.e : t.sl
+            bool  hitSL = s ? high >= curSL : low <= curSL
+            bool  hitT1 = s ? low <= t.t1 : high >= t.t1
+            bool  hitT2 = s ? low <= t.t2 : high >= t.t2
+            if hitSL
+                r   := t.t1Hit ? pp * t.rr1 - (beOn ? 0.0 : 1.0 - pp) : -1.0
+                res := "ปิด"
+            else
+                if hitT1 and not t.t1Hit
+                    t.t1Hit := true
+                if hitT2
+                    r   := pp * t.rr1 + (1.0 - pp) * t.rr2
+                    res := "ปิด"
+        if res == ""
+            if not na(t.bxR)
+                box.set_right(t.bxR, bar_index + offs)
+                box.set_right(t.bxW, bar_index + offs)
+        else
+            if res == "ไม่โดน"
+                if not na(t.bxR)
+                    box.delete(t.bxR)
+                    box.delete(t.bxW)
+                    label.delete(t.lb)
+            else
+                shR.set(t.sk, shR.get(t.sk) + r)
+                shN.set(t.sk, shN.get(t.sk) + 1)
+                if r > 0
+                    shWn.set(t.sk, shWn.get(t.sk) + 1)
+                if not na(t.bxR)
+                    box.set_right(t.bxR, bar_index)
+                    box.set_right(t.bxW, bar_index)
+                    label.set_text(t.lb, label.get_text(t.lb) + " " + str.tostring(r, "+#.#;-#.#") + "R")
+                    label.set_textcolor(t.lb, color.new(r > 0 ? colBuy : r < 0 ? colSell : colTxt, 40))
+            shd.remove(i)
+

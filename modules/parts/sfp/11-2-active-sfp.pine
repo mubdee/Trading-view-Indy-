@@ -1,0 +1,8 @@
+// ═══ MODULE PART: sfp · 11 · 2) ACTIVE SFP ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1508–1511) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–10 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 2) ACTIVE SFP ═════════════════════════
+bullRetest = f_updActive(actBull, doneBull, conf)
+bearRetest = f_updActive(actBear, doneBear, conf)
+

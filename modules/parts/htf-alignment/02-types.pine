@@ -1,0 +1,31 @@
+// ═══ MODULE PART: htf-alignment · 02 · TYPES ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 76–102) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ TYPES ═══════════════════════
+type HC
+    float o
+    float h
+    float l
+    float c
+    int   t
+    int   bO
+    int   hB
+    int   lB
+    float ch1
+    float cl1
+    float ch2
+    float cl2
+    int   q = 0
+
+type Grp
+    string    tf
+    string    name
+    int       ms
+    int       n
+    bool      on
+    bool      anch
+    int       qm
+    array<HC> cs
+    int       bucket = -1
+

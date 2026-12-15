@@ -1,0 +1,312 @@
+// ═══ MODULE PART: ka-sniper · 03 · Engine: ทำงานบนข้อมูล M5 เสมอ (ไม่ขึ้นกับ TF ของกราฟ) ═══
+// ที่มา: tradingview/ka-sniper/main/ka-sniper-main.pine (บรรทัด 121–428) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ Engine: ทำงานบนข้อมูล M5 เสมอ (ไม่ขึ้นกับ TF ของกราฟ) ═════
+f_eng(int off) =>
+    float atr = ta.atr(14)
+    float mt  = atr * 0.15
+    // ── Top-down: Trend H4 · H1 · M15 (แท่งที่ปิดแล้ว) · M5 · M1
+    int t4  = nz(request.security(syminfo.tickerid, "240", f_st(3, 1), lookahead=barmerge.lookahead_on, calc_bars_count=200))
+    int t1  = nz(request.security(syminfo.tickerid, "60", f_st(3, 1), lookahead=barmerge.lookahead_on, calc_bars_count=400))
+    int t15 = nz(request.security(syminfo.tickerid, "15", f_st(3, 1), lookahead=barmerge.lookahead_on, calc_bars_count=1200))
+    int t5  = f_st(3, 0)
+    int tm1 = nz(request.security(syminfo.tickerid, "1", f_st(3, 0), calc_bars_count=3000))
+    int bias = t4 != 0 and t4 == t1 ? t4 : 0
+    // ── KEY ของ TF ใหญ่
+    [a1H, a1L, a1T]   = request.security(syminfo.tickerid, "60", f_sw(2), lookahead=barmerge.lookahead_on, calc_bars_count=400)
+    [a4H, a4L, a4T]   = request.security(syminfo.tickerid, "240", f_sw(2), lookahead=barmerge.lookahead_on, calc_bars_count=200)
+    [a15H, a15L, a15T] = request.security(syminfo.tickerid, "15", f_sw(2), lookahead=barmerge.lookahead_on, calc_bars_count=1200)
+    [pdH, pdL, pdT]   = request.security(syminfo.tickerid, "D", [high[1], low[1], time[1]], lookahead=barmerge.lookahead_on, calc_bars_count=30)
+    var array<float>  kP = array.new<float>()
+    var array<int>    kS = array.new<int>()
+    var array<string> kG = array.new<string>()
+    var array<int>    kT = array.new<int>()
+    var array<int>    kH = array.new<int>()
+    if timeframe.change("15")
+        f_kAdd(kP, kS, kG, kT, kH, a15H, 1, "M15", f_exT(a15H, a15T, true), mt)
+        f_kAdd(kP, kS, kG, kT, kH, a15L, -1, "M15", f_exT(a15L, a15T, false), mt)
+    if timeframe.change("60")
+        f_kAdd(kP, kS, kG, kT, kH, a1H, 1, "H1", f_exT(a1H, a1T, true), mt)
+        f_kAdd(kP, kS, kG, kT, kH, a1L, -1, "H1", f_exT(a1L, a1T, false), mt)
+    if timeframe.change("240")
+        f_kAdd(kP, kS, kG, kT, kH, a4H, 1, "H4", f_exT(a4H, a4T, true), mt)
+        f_kAdd(kP, kS, kG, kT, kH, a4L, -1, "H4", f_exT(a4L, a4T, false), mt)
+    if timeframe.change("D")
+        f_kAdd(kP, kS, kG, kT, kH, pdH, 1, "PDH", f_exT(pdH, pdT, true), mt)
+        f_kAdd(kP, kS, kG, kT, kH, pdL, -1, "PDL", f_exT(pdL, pdT, false), mt)
+    // Asia (20:00-24:00 NY) · London (02:00-05:00 NY) High / Low
+    bool inAs = not na(time(timeframe.period, "2000-2359", TZ))
+    bool inLo = not na(time(timeframe.period, "0200-0500", TZ))
+    var float asH = na
+    var float asL = na
+    var int   asHT = na
+    var int   asLT = na
+    var float loH = na
+    var float loL = na
+    var int   loHT = na
+    var int   loLT = na
+    if inAs and not inAs[1]
+        asH  := high
+        asL  := low
+        asHT := time
+        asLT := time
+    else if inAs
+        if high > asH
+            asH  := high
+            asHT := time
+        if low < asL
+            asL  := low
+            asLT := time
+    if not inAs and inAs[1]
+        f_kAdd(kP, kS, kG, kT, kH, asH, 1, "ASIA", asHT, mt)
+        f_kAdd(kP, kS, kG, kT, kH, asL, -1, "ASIA", asLT, mt)
+    if inLo and not inLo[1]
+        loH  := high
+        loL  := low
+        loHT := time
+        loLT := time
+    else if inLo
+        if high > loH
+            loH  := high
+            loHT := time
+        if low < loL
+            loL  := low
+            loLT := time
+    if not inLo and inLo[1]
+        f_kAdd(kP, kS, kG, kT, kH, loH, 1, "LON", loHT, mt)
+        f_kAdd(kP, kS, kG, kT, kH, loL, -1, "LON", loLT, mt)
+    // ── วัน (NY) · NY Midnight Open · Killzone
+    int nyD = dayofmonth(time, TZ)
+    var float dOpen = na
+    var int   dayL  = 0
+    if nyD != nyD[1]
+        dOpen := open
+        dayL  := 0
+    bool inKz = not na(time(timeframe.period, "0200-0500", TZ)) or not na(time(timeframe.period, "0700-1100", TZ)) or not na(time(timeframe.period, "1330-1600", TZ))
+    // ── สถานะ: 0 รอ · 1 กวาดแล้วรอ CISD · 2 ตั้ง Limit · 3 ในไม้
+    var int    st    = 0
+    var int    aD    = 0
+    var float  aK    = na
+    var int    aKT   = na
+    var string aG    = ""
+    var float  aExt  = na
+    var int    aExtB = na
+    var int    aExtT = na
+    var float  aC    = na
+    var int    aArm  = na
+    var bool   aStr  = false
+    var int    oid   = 0
+    var int    oD    = 0
+    var float  oE    = na
+    var float  oSL   = na
+    var float  oTP   = na
+    var float  oRR   = na
+    var int    oT0   = na
+    var int    oT1   = na
+    var int    oB    = na
+    var int    oF    = na
+    var int    oStat = 0      // 2 ตั้ง Limit · 3 ในไม้ · 4 TP · 5 SL · 6 ยกเลิก
+    var int    oSc   = 0
+    var string oG    = ""
+    var int    nW    = 0
+    var int    nL    = 0
+    var float  sumR  = 0.0
+    var string msg   = "-"
+    // ── กวาด KEY: ไส้เลยแล้วปิดกลับ (ภายใน 3 แท่ง) · ยืนเลยเกิน 3 แท่ง = Breakout (ลบทิ้ง)
+    float  swP = na
+    int    swS = 0
+    string swG = ""
+    int    swT = na
+    int    swH = na
+    int    nSw = 0
+    if kP.size() > 0
+        for i = kP.size() - 1 to 0
+            float p = kP.get(i)
+            int   s = kS.get(i)
+            if kH.get(i) < 0 and (s == 1 ? high > p : low < p)
+                kH.set(i, bar_index)
+            int hb = kH.get(i)
+            if hb >= 0
+                bool back = s == 1 ? close < p : close > p
+                bool kill = back or bar_index - hb >= 3
+                if back and s == -bias
+                    if na(swP) or (s == 1 ? p > swP : p < swP)
+                        swP := p
+                        swT := kT.get(i)
+                    swH := na(swH) ? hb : math.min(swH, hb)
+                    swS := s
+                    nSw += 1
+                    swG := swG == "" ? kG.get(i) : swG + "·" + kG.get(i)
+                if kill
+                    kP.remove(i)
+                    kS.remove(i)
+                    kG.remove(i)
+                    kT.remove(i)
+                    kH.remove(i)
+    // ── จัดการออเดอร์ที่ค้าง
+    if st == 2 and bar_index > oB
+        bool sell = oD == -1
+        if sell ? high >= oE : low <= oE
+            if sell ? high >= oSL : low <= oSL
+                st    := 0
+                oStat := 5
+                oT1   := time
+                nL    += 1
+                sumR  -= 1.0
+                dayL  += 1
+                msg   := "SL −1R"
+            else
+                st    := 3
+                oStat := 3
+                oF    := bar_index
+                msg   := "Limit โดนแล้ว · ถือไม้"
+        else if (sell ? low <= oTP : high >= oTP) or bar_index - oB > pendMax or bias != oD
+            st    := 0
+            oStat := 6
+            oT1   := time
+            msg   := "ยกเลิก Limit · " + ((sell ? low <= oTP : high >= oTP) ? "ราคาไปถึง TP ก่อนโดน" : bias != oD ? "Bias เปลี่ยน" : "ไม่โดนภายในเวลา")
+    else if st == 3 and bar_index > oF
+        bool sell = oD == -1
+        if sell ? high >= oSL : low <= oSL
+            st    := 0
+            oStat := 5
+            oT1   := time
+            nL    += 1
+            sumR  -= 1.0
+            dayL  += 1
+            msg   := "SL −1R"
+        else if sell ? low <= oTP : high >= oTP
+            st    := 0
+            oStat := 4
+            oT1   := time
+            nW    += 1
+            sumR  += oRR
+            msg   := "TP +" + str.tostring(oRR, "#.#") + "R"
+    // ── กวาดแล้ว รอแท่งปิดทะลุ CISD ด้วยเนื้อเทียน
+    if st == 1 and bar_index > aArm
+        bool sell = aD == -1
+        if f_bk(sell, aK, open, close, high, low)
+            st  := 0
+            msg := "ราคาปิดกลับเลย KEY " + aG + " · ยกเลิก"
+        else if bar_index - aArm > armMax
+            st  := 0
+            msg := "ไม่เกิด CISD ภายในเวลา · ยกเลิก"
+        else if sell ? high > aExt : low < aExt
+            aExt  := sell ? high : low
+            aExtB := bar_index
+            aExtT := time
+            aC    := f_cisd(sell, 0)
+        else if f_bk(not sell, aC, open, close, high, low)
+            // ยืนยัน CISD → คำนวณ Entry ที่ OTE ของขา M5
+            int   n    = math.min(bar_index - aExtB, 60)
+            float legX = sell ? low : high
+            float bMx  = 0.0
+            float fCE  = na
+            for j = 0 to n
+                legX := sell ? math.min(legX, low[j]) : math.max(legX, high[j])
+                bMx  := math.max(bMx, math.abs(close[j] - open[j]))
+                if j <= n - 2 and (sell ? high[j] < low[j + 2] : low[j] > high[j + 2])
+                    fCE := sell ? (high[j] + low[j + 2]) / 2 : (low[j] + high[j + 2]) / 2
+            bool   disp = bMx >= dispA * atr or not na(fCE)
+            float  span = aExt - legX
+            float  z1   = legX + oteA * span
+            float  z2   = legX + 0.79 * span
+            float  zLo  = math.min(z1, z2)
+            float  zHi  = math.max(z1, z2)
+            float  p705 = legX + 0.705 * span
+            float  e    = p705
+            string eg   = "OTE"
+            float  bd   = 1e10
+            if not na(fCE) and fCE >= zLo and fCE <= zHi and math.abs(fCE - p705) < bd
+                e  := fCE
+                eg := "FVG"
+                bd := math.abs(fCE - p705)
+            if aC >= zLo and aC <= zHi and math.abs(aC - p705) < bd
+                e  := aC
+                eg := "CISD"
+                bd := math.abs(aC - p705)
+            if aK >= zLo and aK <= zHi and math.abs(aK - p705) < bd
+                e  := aK
+                eg := "KEY"
+                bd := math.abs(aK - p705)
+            float sl = sell ? aExt + slBuf * atr : aExt - slBuf * atr
+            if math.abs(sl - e) < slMinA * atr
+                sl := sell ? e + slMinA * atr : e - slMinA * atr
+            float  risk = math.abs(sl - e)
+            float  tp   = sell ? e - defRR * risk : e + defRR * risk
+            string tpG  = "RR " + str.tostring(defRR, "#.#")
+            float  bk   = na
+            if kP.size() > 0
+                for i = 0 to kP.size() - 1
+                    if kS.get(i) == (sell ? -1 : 1) and kH.get(i) < 0
+                        float kp = kP.get(i)
+                        float rr = (sell ? e - kp : kp - e) / risk
+                        if rr >= minRR and rr <= maxRR and (na(bk) or math.abs(kp - e) < math.abs(bk - e))
+                            bk  := kp
+                            tpG := kG.get(i)
+            if not na(bk)
+                tp := bk
+            int sc = (t15 == aD ? 1 : 0) + (tm1 == aD ? 1 : 0) + (aStr ? 1 : 0) + (inKz ? 1 : 0) + ((sell ? e >= dOpen : e <= dOpen) ? 1 : 0) + (eg != "OTE" ? 1 : 0)
+            string sd  = sell ? "SELL" : "BUY"
+            string why = not disp ? "ไม่มี Displacement" : (sell ? e <= close : e >= close) ? "ราคาวิ่งเลย OTE" : bias != aD ? "Bias เปลี่ยน" : needKz and not inKz ? "นอก Killzone" : sc < minSc ? "Score " + str.tostring(sc) + "/6 ต่ำไป" : dayL >= dayMax ? "แพ้ครบ " + str.tostring(dayMax) + " ไม้วันนี้ · หยุด" : ""
+            st := 0
+            if why == ""
+                st    := 2
+                oid   += 1
+                oD    := aD
+                oE    := e
+                oSL   := sl
+                oTP   := tp
+                oRR   := math.abs(tp - e) / risk
+                oT0   := time
+                oT1   := na
+                oB    := bar_index
+                oStat := 2
+                oSc   := sc
+                oG    := "กวาด " + aG + " → CISD → " + sd + " LIMIT ที่ " + eg + " · TP " + tpG
+                msg   := "ตั้ง " + sd + " LIMIT"
+            else
+                msg := "ข้าม " + sd + " (กวาด " + aG + ") · " + why
+    // ── เริ่ม Setup ใหม่ (เฉพาะตอนไม่มีออเดอร์ค้าง)
+    if swS != 0 and st <= 1
+        st   := 1
+        aD   := -swS
+        aK   := swP
+        aKT  := swT
+        aG   := swG
+        aStr := nSw >= 2 or str.contains(swG, "H4") or str.contains(swG, "PD") or str.contains(swG, "·")
+        int   n  = math.min(bar_index - swH, 60)
+        float ex = aD == -1 ? high : low
+        int   kb = 0
+        for j = 0 to n
+            if aD == -1 ? high[j] > ex : low[j] < ex
+                ex := aD == -1 ? high[j] : low[j]
+                kb := j
+        aExt  := ex
+        aExtB := bar_index - kb
+        aExtT := time[kb]
+        aC    := f_cisd(aD == -1, kb)
+        aArm  := bar_index
+        msg   := "กวาด " + swG + " → รอ CISD"
+    // ── KEY ถัดไป (ยังไม่ถูกแตะ)
+    float  nxH  = na
+    int    nxHT = na
+    string nxHG = ""
+    float  nxL  = na
+    int    nxLT = na
+    string nxLG = ""
+    if kP.size() > 0
+        for i = 0 to kP.size() - 1
+            float p = kP.get(i)
+            if kH.get(i) < 0
+                if kS.get(i) == 1 and p > close and (na(nxH) or p < nxH)
+                    nxH  := p
+                    nxHT := kT.get(i)
+                    nxHG := kG.get(i)
+                if kS.get(i) == -1 and p < close and (na(nxL) or p > nxL)
+                    nxL  := p
+                    nxLT := kT.get(i)
+                    nxLG := kG.get(i)
+    [bias[off], t4[off], t1[off], t15[off], t5[off], tm1[off], st[off], aD[off], aK[off], aKT[off], aC[off], aExtT[off], aG[off], oid[off], oD[off], oE[off], oSL[off], oTP[off], oRR[off], oT0[off], oT1[off], oStat[off], oSc[off], oG[off], nW[off], nL[off], sumR[off], nxH[off], nxHT[off], nxHG[off], nxL[off], nxLT[off], nxLG[off], msg[off]]
+

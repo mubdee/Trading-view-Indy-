@@ -1,0 +1,39 @@
+// ═══ MODULE PART: ka-pro · 21 · 3.5) CT: Continuation ตาม Bias · BOS บน TF ชาร์ต → Limit ที่ต้นขา BOS (ต้องทับเลเวล MSNR) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 1550–1584) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–20 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════ 3.5) CT: Continuation ตาม Bias · BOS บน TF ชาร์ต → Limit ที่ต้นขา BOS (ต้องทับเลเวล MSNR) ═════
+if useCT and useBias and canRun and tfOk and barstate.isconfirmed and bias != 0 and swLP.size() > 0 and swHP.size() > 0
+    bool  s   = bias == -1
+    float brk = s ? swLP.last() : swHP.last()
+    int   brB = s ? swLB.last() : swHB.last()
+    if (s ? allowS : allowB) and (na(ctLast) or brk != ctLast) and (s ? close < brk and close[1] >= brk : close > brk and close[1] <= brk)
+        ctLast := brk
+        float org  = s ? swHP.last() : swLP.last()
+        int   orgB = s ? swHB.last() : swLB.last()
+        if orgB > brB and (s ? org > close + tol : org < close - tol)
+            [tg, nTag] = f_tags(org, s, cz, na, na, s ? tlBear : tlBull)
+            float e  = org
+            float sl = s ? org + slA * atr : org - slA * atr
+            if math.abs(e - sl) < slMinA * atr
+                sl := s ? e + slMinA * atr : e - slMinA * atr
+            float risk = math.abs(e - sl)
+            float t1   = s ? low : high
+            [t2, liqT] = f_t2(s, e, risk)
+            if math.abs(e - t1) < risk or math.abs(t1 - e) >= math.abs(t2 - e)
+                t1 := s ? e - risk : e + risk
+            bool  disp = math.abs(close - open) >= dispAtr * atr
+            // Score: Bias + BOS (2) · ทับ MSNR ≥1 · ≥2 · Displacement · Killzone · Entry อยู่ Premium/Discount ของ H1 · H4 = H1
+            int   sc   = 2 + (nTag >= 1 ? 1 : 0) + (nTag >= 2 ? 1 : 0) + (disp ? 1 : 0) + (inKz ? 1 : 0) + ((s ? e >= pdMid : e <= pdMid) ? 1 : 0) + (bias4 == bias1 ? 1 : 0) + f_qtSc(bias, e)
+            string sd  = s ? "SELL" : "BUY"
+            string why = nTag == 0 ? "ไม่มีเลเวล MSNR ที่ต้นขา" : f_mtfWhy(bias) != "" ? f_mtfWhy(bias) : reqKz and not inKz ? "นอก Killzone" : f_qtWhy(bias, e) != "" ? f_qtWhy(bias, e) : sc < minScore ? "Score " + str.tostring(sc) + dnS : act.size() >= maxAct ? "ไม้เต็ม" : f_gate(bias, e)
+            if why == ""
+                f_open(3, bias, e, sl, t1, t2, liqT, f_grade(sc), str.tostring(sc) + dnS + " · Bias " + (s ? "▼" : "▲") + " BOS · " + tg)
+                lastTxt := "CT " + sd + " " + f_grade(sc) + " (" + str.tostring(sc) + dnS + ") · BOS ตาม Bias"
+                lastE   := f_px(e) + " · " + tg
+                lastSl  := f_px(sl) + " / " + f_px(t2)
+                lastC   := s ? colSell : colBuy
+            else
+                f_skip(s, "CT " + sd, why)
+                f_shd(3, bias, e, sl, t1, t2, why)
+

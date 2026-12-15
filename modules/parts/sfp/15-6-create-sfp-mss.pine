@@ -1,0 +1,128 @@
+// ═══ MODULE PART: sfp · 15 · 6) CREATE SFP (รอ MSS) ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1742–1865) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–14 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 6) CREATE SFP (รอ MSS) ═════════════════════════
+bool bullRawSig = false
+bool bearRawSig = false
+
+// มี SFP รอ MSS อยู่แล้ว: sweep ใหม่ที่ไม่เลยไส้เดิม (lower high / higher low) ไม่ทับของเดิม
+// → MSS ยังวัดจากจุดเริ่มขาของ sweep ตัวแรก
+if showBearS and not na(bearSwept) and (na(pBear) or high > pBear.ext)
+    cSweep += 1
+    lastType  := "Bearish SFP"
+    lastTag   := bearTag
+    lastPrice := bearSwept
+    if not bearAllowed
+        cFilt += 1
+        lastValid := "✖ สวน HTF Bias"
+    else if not sessOk
+        cFilt += 1
+        lastValid := "✖ นอก Session"
+    else
+        pct = useVol ? f_beyondPct(bearSwept, true) : na
+        lastPct := pct
+        if useVol and (na(pct) or pct > volThr)
+            cFilt += 1
+            lastValid := "✖ Volume สูงเกิน"
+        else
+            bearRawSig := true
+            if not na(pBear)
+                f_delSig(pBear)
+                pBear := na
+            [mP, mB] = f_mssFromLiq(false, bearSwept, bearSweptBar, bearTag)
+            [oP, oB] = f_legOrigin(false, high)
+            useLiq  = mssMode == "Swing ที่ถูก Sweep" and not na(mP)
+            trig    = useLiq ? mP : na(oP) ? fbLow : oP
+            trigBar = useLiq ? mB : na(oP) ? fbLowBar : oB
+            lastTrig := trig
+            s = Sig.new(bull = false, lvl = bearSwept, lvlBar = bearSweptBar, tag = bearTag, bar = bar_index, ext = high, edge = bt, trig = trig, trigBar = trigBar, expire = bar_index + confBars, pct = pct)
+            if f_broke(s) and reqFvg
+                // แท่ง sweep ปิดทะลุ MSS เลย → รอแท่งถัดไปเช็ค FVG
+                s.mssBar := bar_index
+                s.fvgRef := low[1]
+                if showPending
+                    f_draw(s, true)
+                pBear := s
+                lastValid := "⏳ MSS · รอ FVG"
+            else if f_broke(s)
+                r = f_activate(s, actBear)
+                if r == 0
+                    bearConfSig := true
+                    cMss += 1
+                    lastValid := "✔ MSS Confirmed" + (s.armed ? "" : " · รอ Fib")
+                    lastEntry := s.entry
+                    lastConf  := s.m1N
+                else
+                    cSlBig += r == 1 ? 1 : 0
+                    cNoTp  += r == 2 or r == 3 ? 1 : 0
+                    cNoKL  += r == 4 ? 1 : 0
+                    lastValid := f_rejTxt(r, s)
+            else if f_reach(s)
+                cExp += 1
+                lastValid := "✖ ปิดด้วยไส้ · ไม่ใช่ MSS"
+            else
+                if showPending
+                    f_draw(s, true)
+                pBear := s
+                lastValid := "⏳ รอ MSS"
+
+if showBullS and not na(bullSwept) and (na(pBull) or low < pBull.ext)
+    cSweep += 1
+    lastType  := "Bullish SFP"
+    lastTag   := bullTag
+    lastPrice := bullSwept
+    if not bullAllowed
+        cFilt += 1
+        lastValid := "✖ สวน HTF Bias"
+    else if not sessOk
+        cFilt += 1
+        lastValid := "✖ นอก Session"
+    else
+        pct = useVol ? f_beyondPct(bullSwept, false) : na
+        lastPct := pct
+        if useVol and (na(pct) or pct > volThr)
+            cFilt += 1
+            lastValid := "✖ Volume สูงเกิน"
+        else
+            bullRawSig := true
+            if not na(pBull)
+                f_delSig(pBull)
+                pBull := na
+            [mP, mB] = f_mssFromLiq(true, bullSwept, bullSweptBar, bullTag)
+            [oP, oB] = f_legOrigin(true, low)
+            useLiq  = mssMode == "Swing ที่ถูก Sweep" and not na(mP)
+            trig    = useLiq ? mP : na(oP) ? fbHigh : oP
+            trigBar = useLiq ? mB : na(oP) ? fbHighBar : oB
+            lastTrig := trig
+            s = Sig.new(bull = true, lvl = bullSwept, lvlBar = bullSweptBar, tag = bullTag, bar = bar_index, ext = low, edge = bb, trig = trig, trigBar = trigBar, expire = bar_index + confBars, pct = pct)
+            if f_broke(s) and reqFvg
+                // แท่ง sweep ปิดทะลุ MSS เลย → รอแท่งถัดไปเช็ค FVG
+                s.mssBar := bar_index
+                s.fvgRef := high[1]
+                if showPending
+                    f_draw(s, true)
+                pBull := s
+                lastValid := "⏳ MSS · รอ FVG"
+            else if f_broke(s)
+                r = f_activate(s, actBull)
+                if r == 0
+                    bullConfSig := true
+                    cMss += 1
+                    lastValid := "✔ MSS Confirmed" + (s.armed ? "" : " · รอ Fib")
+                    lastEntry := s.entry
+                    lastConf  := s.m1N
+                else
+                    cSlBig += r == 1 ? 1 : 0
+                    cNoTp  += r == 2 or r == 3 ? 1 : 0
+                    cNoKL  += r == 4 ? 1 : 0
+                    lastValid := f_rejTxt(r, s)
+            else if f_reach(s)
+                cExp += 1
+                lastValid := "✖ ปิดด้วยไส้ · ไม่ใช่ MSS"
+            else
+                if showPending
+                    f_draw(s, true)
+                pBull := s
+                lastValid := "⏳ รอ MSS"
+

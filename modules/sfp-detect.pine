@@ -1,6 +1,7 @@
 // ═══ MODULE: sfp-detect ═══
 // SFP: Liquidity levels · Sweep detection · สร้าง SFP รอ MSS (จาก SFP Pro X)
 // ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 164–197, 485–518, 1635–1865)
+// ไฟล์ต้นทางย้ายไปอยู่ที่ modules/parts/sfp/ แล้ว (หัวแต่ละไฟล์บอกบรรทัดต้นทาง · ส่วน inputs/helpers ที่ต้องมีก่อนอยู่ในนั้นครบ)
 // ต้องมีก่อน: inputs บรรทัด 22–163 · FUNCTIONS บรรทัด 519–1463 ในไฟล์ต้นทาง
 // ส่งออก: ดูในไฟล์
 // ภาระ: request.security ≈ 0 จุด

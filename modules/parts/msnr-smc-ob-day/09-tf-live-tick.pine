@@ -1,0 +1,42 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 09 · สร้างแท่ง TF ใหญ่จากข้อมูลกราฟ (live ทุก tick) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 411–448) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–08 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── สร้างแท่ง TF ใหญ่จากข้อมูลกราฟ (live ทุก tick) ─────────
+f_htfCandles(string tf) =>
+    var array<float> O = array.new<float>()
+    var array<float> H = array.new<float>()
+    var array<float> L = array.new<float>()
+    var array<float> C = array.new<float>()
+    var array<int>   T = array.new<int>()
+    if timeframe.change(tf) or O.size() == 0
+        O.push(open)
+        H.push(high)
+        L.push(low)
+        C.push(close)
+        T.push(time)
+        if O.size() > 25
+            O.shift()
+            H.shift()
+            L.shift()
+            C.shift()
+            T.shift()
+    else
+        int k = O.size() - 1
+        H.set(k, math.max(H.get(k), high))
+        L.set(k, math.min(L.get(k), low))
+        C.set(k, close)
+    [O, H, L, C, T]
+
+[cAO, cAH, cAL, cAC, cAT] = f_htfCandles(cTfA)
+[cBO, cBH, cBL, cBC, cBT] = f_htfCandles(cTfB)
+
+var array<box>   pX = array.new<box>()
+var array<line>  pL = array.new<line>()
+var array<label> pB = array.new<label>()
+
+// เกรดตามแต้มที่ขาดจาก Score เต็ม (ตรงกับเกณฑ์จาง/เข้ม minMiss)
+f_grade(int sc, int mx) =>
+    int m = mx - sc
+    m <= 1 ? "A+" : m == 2 ? "A" : m == 3 ? "B" : "C"
+

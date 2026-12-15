@@ -1,0 +1,146 @@
+// ═══ MODULE PART: sfp · 01 · INPUTS ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 22–163) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ INPUTS ═════════════════════════
+grpG = "General"
+confirmClose = input.bool(false, "ยืนยันเมื่อแท่งปิด", group = grpG, tooltip = "ปิด = เห็นสัญญาณ real-time ระหว่างแท่ง")
+sessTz       = input.string("UTC", "Timezone ของ Session", group = grpG, tooltip = "เช่น UTC, Asia/Bangkok, America/New_York")
+
+grpL = "1) Liquidity"
+showBullS = input.bool(true, "Bullish SFP", inline = "s0", group = grpL)
+showBearS = input.bool(true, "Bearish SFP", inline = "s0", group = grpL)
+liqMode   = input.string("All", "ใช้ Liquidity", options = ["All", "Key only"], group = grpL, tooltip = "Key only = เฉพาะ EQH/EQL, PDH/PDL, Asia H/L, HTF H/L")
+pivLeft   = input.int(5, "Swing: Left", minval = 1, inline = "p", group = grpL)
+pivRight  = input.int(2, "Right", minval = 1, inline = "p", group = grpL)
+liqAge    = input.int(25, "Sweep เฉพาะ swing ที่เกิดภายใน (แท่ง) · 0 = ไม่จำกัด", minval = 0, maxval = 500, group = grpL, tooltip = "นับ SFP เฉพาะตอนกวาด swing high/low (รวม EQH/EQL) ที่เกิดภายในจำนวนแท่งนี้ก่อนแท่ง sweep\nswing ที่เก่ากว่านี้ยังใช้เป็นเป้า TP ได้ แต่ไม่นับเป็น SFP")
+liqAgeKey = input.bool(false, "ใช้กับ PDH/PDL · PWH/PWL · Asia · HTF ด้วย", group = grpL, tooltip = "ปิด = ระดับสำคัญพวกนี้ sweep ได้ตลอด ไม่นับอายุ")
+maxLv     = input.int(10, "จำนวนระดับที่ติดตาม (ต่อฝั่ง)", minval = 1, maxval = 40, group = grpL)
+useEq     = input.bool(true, "Equal Highs/Lows", inline = "eq", group = grpL)
+eqTol     = input.float(0.1, "Tolerance (x ATR)", minval = 0.01, step = 0.01, inline = "eq", group = grpL)
+usePD     = input.bool(true, "PDH/PDL", inline = "k", group = grpL)
+useAsia   = input.bool(true, "Asia H/L", inline = "k", group = grpL)
+useHtfLv  = input.bool(false, "HTF candle H/L", inline = "k", group = grpL)
+usePW     = input.bool(true, "PWH/PWL", inline = "k", group = grpL)
+asiaSess  = input.session("0000-0700", "Asia session", group = grpL)
+
+grpS = "2) Sweep"
+rejMode  = input.string("Close", "แท่ง Sweep ต้องปิดกลับด้วย", options = ["Close", "Body"], group = grpS, tooltip = "Close = ราคาปิดกลับเข้ามาในระดับ\nBody = ทั้ง open และ close ต้องอยู่ในระดับ")
+sweepMin = input.float(0.05, "ลึกอย่างน้อย (x ATR)", minval = 0, step = 0.05, group = grpS)
+sweepMax = input.float(2.0, "ลึกไม่เกิน (x ATR) · 0 = ปิด", minval = 0, step = 0.1, group = grpS, tooltip = "ไส้ลึกเกินไปมักเป็น breakout จริง ไม่ใช่ SFP")
+noWickX  = input.bool(true, "ยกเลิกถ้าแท่งหลัง Sweep มีไส้เลยแท่ง Sweep (ก่อน MSS)", group = grpS, tooltip = "ระหว่างรอ MSS ถ้ามีแท่งไหนไส้เลยปลายไส้แท่ง Sweep (Bear: high สูงกว่า · Bull: low ต่ำกว่า) = ยกเลิก setup\nถ้าแท่งนั้นกวาด liquidity อื่นด้วย จะกลายเป็น SFP ตัวใหม่แทน")
+sweepGap = input.int(2, "เว้นแท่งระหว่าง swing กับแท่ง Sweep อย่างน้อย", minval = 0, maxval = 20, group = grpS, tooltip = "แท่ง sweep ต้องห่างจากแท่ง swing ที่ถูกกวาดอย่างน้อยกี่แท่ง (นับแท่งที่อยู่ตรงกลาง)\n1 = ต้องมีอย่างน้อย 1 แท่งคั่น · แท่งที่ติดกับ swing กวาดไส้ = ไม่นับเป็น sweep\n0 = ปิด\nใช้กับ Swing, EQH/EQL, Asia H/L (PDH/PDL · PWH/PWL · HTF ไม่เช็ค)")
+
+grpC = "3) MSS Confirmation"
+intLeft     = input.int(3, "Swing ล่าสุด: Left", minval = 1, inline = "i", group = grpC)
+intRight    = input.int(1, "Right", minval = 1, inline = "i", group = grpC)
+mssMode     = input.string("Swing ที่ถูก Sweep", "ระดับ MSS", options = ["Swing ที่ถูก Sweep", "Pullback ล่าสุด ≥ 1 ATR"], group = grpC, tooltip = "Swing ที่ถูก Sweep = low ต่ำสุด (Bear) / high สูงสุด (Bull) ระหว่างแท่งที่ทำ liquidity (swing / PDH / Asia ฯลฯ) กับแท่ง sweep = ตามโครงสร้างจริง\nPullback ล่าสุด ≥ 1 ATR = แบบเดิม: ใช้ swing เล็ก (Left/Right ด้านบน) ล่าสุดที่ห่างไส้ sweep ≥ 1 ATR\nถ้าหาแบบแรกไม่ได้ (แท่งติดกัน / liquidity เก่าเกิน 400 แท่ง) จะใช้แบบเดิมแทน")
+breakMode   = input.string("Close", "ทะลุด้วย", options = ["Close", "Full Body"], group = grpC, tooltip = "Close = ราคาปิด (เนื้อเทียน) ทะลุ\nFull Body = ทั้ง open และ close ต้องเลยระดับ")
+dispMode    = input.string("Off", "Displacement (ตัวกรองเสริม)", options = ["Off", "Body ATR", "FVG", "Body ATR หรือ FVG"], group = grpC, tooltip = "Off = ทะลุด้วยเนื้อเทียนอย่างเดียวพอ (แบบเดิม)")
+dispAtr     = input.float(0.8, "Body ขั้นต่ำ (x ATR)", minval = 0.1, step = 0.1, group = grpC)
+confBars    = input.int(20, "ต้องทะลุภายใน (แท่ง)", minval = 1, maxval = 50, group = grpC)
+showPending = input.bool(true, "แสดง SFP ที่รอ MSS (จาง ๆ)", group = grpC)
+reqFvg      = input.bool(true, "แท่ง MSS ต้องสร้าง FVG (มีช่องว่าง)", group = grpC, tooltip = "แท่งที่ปิดทะลุระดับ MSS ต้องเป็นแท่งกลางของ FVG\nBull: low ของแท่งถัดไป > high ของแท่งก่อน MSS\nBear: high ของแท่งถัดไป < low ของแท่งก่อน MSS\n= แท่งก่อนกับแท่งหลังต้องห่างกันอย่างน้อย 1 แท่ง (แท่ง MSS) ไม่ทับกัน\nยืนยันตอนแท่งถัดไปปิด · ไม่มีช่องว่าง = ยกเลิก setup")
+
+grpH = "4) HTF Bias (ตัวกรองเสริม)"
+biasMode  = input.string("Off", "Bias filter", options = ["Off", "EMA", "Premium/Discount", "EMA + P/D"], group = grpH, tooltip = "EMA: Bull SFP เฉพาะเมื่อ HTF close > EMA\nP/D: Bull SFP เฉพาะใน Discount, Bear SFP เฉพาะใน Premium")
+htfTf     = input.timeframe("240", "HTF", group = grpH)
+htfEmaLen = input.int(50, "EMA length (HTF)", minval = 1, group = grpH)
+pdLen     = input.int(50, "P/D range (HTF bars)", minval = 5, group = grpH)
+
+grpK = "5) Session (ตัวกรองเสริม)"
+useSess = input.bool(false, "เอาเฉพาะ SFP ใน London / NY", group = grpK)
+sessLon = input.session("0700-1000", "London", group = grpK)
+sessNy  = input.session("1230-1530", "New York", group = grpK)
+
+grpE = "6) Entry — OB Confluence"
+entryMode  = input.string("Zone + Confluence", "โซนเข้า", options = ["Zone + Confluence", "MSNR", "MSNR + FVG", "OB + FVG", "Sweep Wick"], group = grpE, tooltip = "Zone + Confluence = เลือกโซนที่ดีที่สุดระหว่าง OB กับ Demand/Supply แล้วเข้าที่ระดับ A/V, SBR/RBS, QM ที่อยู่ในโซน\nMSNR = A/V level ที่ Fresh อย่างเดียว")
+useA       = input.bool(true, "A / V (MSNR)", inline = "cf", group = grpE)
+useSBR     = input.bool(true, "SBR / RBS", inline = "cf", group = grpE, tooltip = "SBR / RBS = body ของแท่ง swing ที่เป็นระดับ MSS (swing ที่ถูก MSS ทุบ)\nBear: ก้น body ของแท่ง swing low ที่ถูกทะลุ (แนวรับเดิม → แนวต้าน)\nBull: หัว body ของแท่ง swing high ที่ถูกทะลุ (แนวต้านเดิม → แนวรับ)")
+useQM      = input.bool(true, "QM", inline = "cf", group = grpE)
+confTol    = input.float(0.1, "Confluence tolerance (x ATR)", minval = 0, step = 0.05, group = grpE, tooltip = "ระดับที่อยู่ในโซน หรือห่างขอบโซนไม่เกินค่านี้ = ซ้อนกับโซน")
+entryAt    = input.string("Nearest", "เข้าที่ระดับ", options = ["Nearest", "Main"], group = grpE, tooltip = "Nearest = ระดับที่ใกล้ราคาที่สุด (โดนง่าย)\nMain = ระดับที่ไกล ใกล้จุด sweep (RR ดีกว่า)")
+showAllLv  = input.bool(false, "แสดงระดับ confluence ทั้งหมด", group = grpE)
+showFvgX   = input.bool(false, "แสดง FVG ด้วย (โหมด Zone + Confluence)", group = grpE)
+msnrNear   = input.bool(true, "แสดงระดับ Near (โหมด MSNR)", group = grpE)
+obType     = input.string("Full", "OB ขอบเขต", options = ["Full", "Body"], group = grpE)
+zExt       = input.int(10, "ยื่นไปทางขวา (แท่ง)", minval = 0, group = grpE)
+obBullCol  = input.color(color.new(#089981, 80), "OB Bull", inline = "e1", group = grpE)
+obBearCol  = input.color(color.new(#f23645, 80), "OB Bear", inline = "e1", group = grpE)
+fvgBullCol = input.color(color.new(#2962ff, 85), "FVG Bull", inline = "e2", group = grpE)
+fvgBearCol = input.color(color.new(#ff9800, 85), "FVG Bear", inline = "e2", group = grpE)
+
+grpZ = "6b) Zone Filter — OB / Demand-Supply"
+useOBz    = input.bool(true, "OB", inline = "zz", group = grpZ)
+useSDz    = input.bool(true, "Demand / Supply", inline = "zz", group = grpZ)
+impAtr    = input.float(1.0, "Impulse: body ≥ (x ATR)", minval = 0.2, step = 0.1, group = grpZ, tooltip = "แท่งที่พุ่งออกจากโซนต้องมี body ใหญ่อย่างน้อยเท่านี้")
+baseAtr   = input.float(0.5, "Base: body ≤ (x ATR)", minval = 0.1, step = 0.05, group = grpZ, tooltip = "แท่งฐาน (base) ของ Demand/Supply ต้อง body เล็กกว่าเท่านี้")
+maxBase   = input.int(3, "Base สูงสุด (แท่ง)", minval = 1, maxval = 6, group = grpZ)
+reqFresh  = input.bool(true, "ต้อง Fresh (ยังไม่ถูก mitigate)", group = grpZ)
+reqDisp   = input.bool(true, "ต้องมี Displacement ออกจากโซน", group = grpZ, tooltip = "OB: ภายใน 3 แท่งหลัง OB ต้องมีแท่ง impulse หรือ FVG\nDemand/Supply: มี impulse อยู่แล้วตามนิยาม")
+reqPD     = input.bool(false, "ต้องอยู่ Premium / Discount ของขา", group = grpZ, tooltip = "Supply ต้องอยู่ครึ่งบนของขา, Demand ต้องอยู่ครึ่งล่าง")
+maxZAtr   = input.float(3.0, "ขนาดโซนไม่เกิน (x ATR) · 0 = ปิด", minval = 0, step = 0.5, group = grpZ)
+depMin    = input.float(1.0, "Leg-out ≥ (x ความสูงโซน) · 0 = ปิด", minval = 0, step = 0.25, group = grpZ, tooltip = "ราคาต้องวิ่งออกจากโซนอย่างน้อยกี่เท่าของความสูงโซน = แรงออกจากโซนจริง")
+useLtfZ   = input.bool(true, "ใช้ LTF ช่วยกรองโซน", group = grpZ, tooltip = "ดูแท่ง LTF ในแท่งที่พุ่งออกจากโซน (impulse):\n• มี FVG บน LTF ไหม (imbalance จริง)\n• volume delta ไปทางเดียวกับ impulse ไหม\nแท่งที่ไม่มีข้อมูล LTF จะไม่ถูกตัดทิ้ง")
+reqLtfImb = input.bool(false, "ต้องมี FVG บน LTF ตอนออกจากโซน", group = grpZ)
+ltfDMin   = input.float(30, "LTF volume delta ≥ (%) ได้ ★", minval = 0, maxval = 100, step = 5, group = grpZ, tooltip = "(volume แท่ง LTF ตามทิศ − สวนทิศ) / volume ทั้งหมด ในแท่ง impulse")
+fibMode   = input.string("ตัวกรอง", "Fib คัดโซน", options = ["Off", "ตัวกรอง", "คะแนน ★"], group = grpZ, tooltip = "ลาก Fib จากปลายไส้ sweep (1) ไปยอดขา MSS (0) · ยอดขาเลื่อนตามราคาที่ทำ high ใหม่ (low ใหม่) จนกว่าจะเข้า Entry\nตัวกรอง = โซนต้องอยู่ลึกถึงระดับ Fib · ถ้าตอน MSS ยังไม่ถึง จะรอขา MSS วิ่งต่อจนโซนผ่าน (รอ Fib) · ราคาย้อนลงมาแตะโซนก่อนผ่าน = ยกเลิก\nคะแนน ★ = ไม่ตัดทิ้ง แต่ได้ +1 ★ ถ้าอยู่ลึกถึงตอน MSS")
+fibLvl    = input.float(0.618, "ระดับ Fib", minval = 0.1, maxval = 1.0, step = 0.001, inline = "fb", group = grpZ)
+fibHow    = input.string("แตะ", "โซนต้อง", options = ["แตะ", "ทั้งโซนเลย"], inline = "fb", group = grpZ, tooltip = "แตะ = มีส่วนใดของโซนอยู่ต่ำกว่า (Bull) / สูงกว่า (Bear) ระดับ Fib\nทั้งโซนเลย = ทั้งโซนอยู่ระหว่างระดับ Fib กับ 1 (ไส้ sweep)")
+fibTol    = input.float(0.05, "Fib tolerance (x ATR)", minval = 0, step = 0.05, group = grpZ)
+showFib   = input.bool(true, "แสดงเส้น Fib (0 / ระดับ / 1)", group = grpZ)
+poiFibX   = input.bool(true, "แตะ POI ก่อนถึง Fib แล้วทำ High/Low ใหม่ = ยกเลิก", group = grpZ, tooltip = "หลัง MSS ถ้ามีแท่งย้อนลงมา (Bull) / ขึ้นมา (Bear) แตะจุด Entry (POI) แต่ยังไม่ถึงระดับ Fib = ยังไม่เข้าออเดอร์ (ทำเครื่องหมายว่าแตะแล้ว)\n• หลังแตะ ราคาขึ้นไปทำ High ใหม่ (Bull) / Low ใหม่ (Bear) ของขา MSS ชุดนี้ = ยกเลิกโซน\n• แตะแล้วยังไม่ทำ High/Low ใหม่ = โซนยังใช้ได้ · เข้าเมื่อราคาลงมาแตะ Entry พร้อมถึงระดับ Fib\nEntry ที่อยู่ลึกกว่าระดับ Fib อยู่แล้ว ไม่โดนเงื่อนไขนี้")
+fallMode  = input.string("ต้องผ่าน Fib", "ระดับสำรอง (ไม่มีโซนผ่านเกณฑ์)", options = ["ต้องผ่าน Fib", "ไม่สน Fib", "ไม่ใช้"], group = grpZ, tooltip = "ถ้าไม่มีโซน OB / Demand-Supply ผ่านเกณฑ์ → ใช้ระดับ confluence (A/V, SBR/RBS, QM) ที่ใกล้สุดเป็น Entry แทน\nต้องผ่าน Fib = ระดับต้องอยู่ลึกถึง Fib ด้วย (ยังไม่ถึง = รอ Fib)\nไม่สน Fib = เข้าที่ระดับใกล้สุดได้เลย\nไม่ใช้ = ไม่มีโซน = ไม่เข้าออเดอร์")
+minScore  = input.int(4, "คะแนนขั้นต่ำ (★)", minval = 0, maxval = 13, group = grpZ, tooltip = "★ = Fresh + Displacement + Premium/Discount + ขนาดพอดี + อยู่ที่จุด Sweep + Leg-out + LTF FVG + LTF delta + Fib (โหมดคะแนน) + ระดับ confluence ในโซน (สูงสุด 3) + OB ซ้อน D/S")
+
+grpKL = "6c) Key Level — MSNR ซ้อนโซนหลาย TF"
+useKL   = input.bool(true, "Key Level: ระดับเข้าต้องซ้อนโซน TF ใหญ่ด้วย", group = grpKL, tooltip = "ใช้กับโหมด Zone + Confluence · ระดับ MSNR (A/V · SBR/RBS · QM) ที่อยู่ในโซน OB / Demand-Supply ของ TF กราฟ ต้องอยู่ในโซน OB / Demand-Supply ของ TF ใหญ่ที่เปิดด้วย (ชุด MSS เดียวกัน) · ไม่มีระดับไหนผ่าน = ไม่เข้าออเดอร์")
+klUse1  = input.bool(true, "TF 1", inline = "kl1", group = grpKL)
+klTF1   = input.timeframe("60", "", inline = "kl1", group = grpKL)
+klUse2  = input.bool(false, "TF 2", inline = "kl2", group = grpKL)
+klTF2   = input.timeframe("240", "", inline = "kl2", group = grpKL)
+klMatch = input.string("ทุก TF ที่เปิด", "ต้องซ้อน", options = ["ทุก TF ที่เปิด", "อย่างน้อย 1 TF"], group = grpKL)
+klPick  = input.string("โซนสุดท้าย (ลึกสุด)", "เลือก Key", options = ["โซนสุดท้าย (ลึกสุด)", "ใกล้ราคาสุด", "ตาม 'เข้าที่ระดับ'"], group = grpKL, tooltip = "โซนสุดท้าย = ระดับที่ยังไม่ถูกใช้ที่ลึกสุด (ใกล้ต้นขา) · ใกล้ราคาสุด = ระดับแรกที่ราคาจะย้อนมาถึง")
+sdBullCol = input.color(color.new(#00bcd4, 82), "Demand", inline = "zc", group = grpZ)
+sdBearCol = input.color(color.new(#e040fb, 82), "Supply", inline = "zc", group = grpZ)
+
+grpR = "7) Trade & Stats"
+showTP  = input.bool(true, "แสดง TP / SL", group = grpR)
+tpPick  = input.string("Key liquidity ก่อน", "TP = Liquidity", options = ["ใกล้สุด", "Key liquidity ก่อน"], group = grpR, tooltip = "TP ที่ liquidity ฝั่งตรงข้ามที่ยังไม่ถูกกวาด: Swing H/L, EQH/EQL, PDH/PDL, PWH/PWL, Asia, HTF, internal swing (iH/iL)\nใกล้สุด = เป้าตัวแรกที่เจอ\nKey liquidity ก่อน = เลือก EQH/EQL, PDH/PDL, PWH/PWL, Asia, HTF ก่อน ถ้าไม่มีค่อยใช้ swing\nไม่มี liquidity เลย = ไม่เข้าออเดอร์ (ไม่ใช้ RR คงที่แล้ว)")
+tpInt   = input.bool(true, "รวม internal swing (iH/iL) เป็นเป้า TP", group = grpR)
+tpMinRR = input.float(1.0, "ข้ามเป้าที่ใกล้จน RR ต่ำกว่า · 0 = ไม่กรอง", minval = 0, step = 0.1, group = grpR, tooltip = "ใช้แค่ข้ามเป้าที่ใกล้เกินไป ไม่ได้ตั้ง TP ตาม RR")
+fillBars = input.int(0, "ต้องถึง Entry ภายใน (แท่ง) · 0 = ไม่จำกัด", minval = 0, maxval = 500, group = grpR, tooltip = "0 = setup ยังใช้ได้จนกว่าราคาจะปิดเลยไส้ sweep หรือมี setup ใหม่ฝั่งเดียวกันมาแทน\nใส่ตัวเลข = เกินจำนวนแท่งนี้ยังไม่ถึง Entry ถือว่าไม่ได้เข้า (ไม่นับ SL / ไม่นับใน W/L)")
+slMode  = input.string("Zone", "SL", options = ["Fixed", "Zone", "Sweep Wick"], group = grpR, tooltip = "Fixed = ตั้งระยะ SL เอง (นับจากราคา Entry)\nZone = เลยขอบนอกของโซนเข้า (OB / Supply / Demand) + buffer\nSweep Wick = เลยปลายไส้ sweep + buffer\nถ้าไม่มีโซน จะใช้ปลายไส้แทน")
+slFix   = input.float(300, "ระยะ SL (โหมด Fixed)", minval = 0.0001, step = 10, inline = "sf", group = grpR, tooltip = "ระยะจาก Entry ถึง SL")
+slFixU  = input.string("Points", "", options = ["Points", "Price", "ATR"], inline = "sf", group = grpR, tooltip = "Points = จำนวน tick ของสินค้า (เท่ากับ points ใน MT4/MT5)\nPrice = ระยะราคา\nATR = จำนวนเท่าของ ATR(14)")
+slBuf   = input.float(0.1, "SL buffer (x ATR) · โหมด Zone / Sweep Wick", minval = 0, step = 0.05, group = grpR)
+slMax   = input.float(0, "SL สูงสุด · 0 = ปิด", minval = 0, step = 10, inline = "sm", group = grpR, tooltip = "ถ้าระยะ Entry → SL เกินค่านี้ = ไม่เข้าออเดอร์ (ลบ setup ทิ้ง)")
+slUnit  = input.string("Price", "", options = ["Points", "Price", "ATR"], inline = "sm", group = grpR, tooltip = "Points = จำนวน tick ของสินค้า (เท่ากับ points ใน MT4/MT5)\nPrice = ระยะราคา\nATR = จำนวนเท่าของ ATR(14)")
+
+grpD = "Display"
+maxShow  = input.int(2, "แสดง SFP ล่าสุด (ต่อฝั่ง)", minval = 1, maxval = 10, group = grpD)
+maxAge   = input.int(150, "ลบเมื่อเก่าเกิน (แท่ง) · 0 = ไม่จำกัด", minval = 0, group = grpD)
+showLbl  = input.bool(true, "Label SFP", inline = "d0", group = grpD)
+showLn   = input.bool(true, "เส้น Liquidity", inline = "d0", group = grpD)
+showMss  = input.bool(true, "เส้น MSS", inline = "d1", group = grpD)
+showWick = input.bool(false, "ไฮไลต์ไส้", inline = "d1", group = grpD)
+bullCol  = input.color(#089981, "Bull", inline = "d2", group = grpD)
+bearCol  = input.color(#f23645, "Bear", inline = "d2", group = grpD)
+txtSize  = input.string("tiny", "ขนาดตัวอักษร", options = ["tiny", "small", "normal"], group = grpD)
+showHist = input.bool(true, "ลูกศรประวัติสัญญาณ (SFP + MSS)", group = grpD, tooltip = "ลูกศรเล็กที่แท่ง MSS ของทุกสัญญาณในอดีต — อยู่ถาวร ไม่ถูกลบตามกล่อง/เส้น")
+showSwp  = input.bool(false, "จุดประวัติ Sweep (รวมที่ไม่เกิด MSS)", group = grpD)
+keepDone = input.bool(true, "เก็บ setup ที่จบแล้ว (จาง + ป้ายผล)", group = grpD, tooltip = "ไม่ลบ setup ที่ถึง TP / โดน SL / ไม่ได้เข้า / ยกเลิก แต่ทำให้จางและแปะผลไว้")
+maxDone  = input.int(30, "จำนวน setup ที่จบแล้วที่แสดง (ต่อฝั่ง)", minval = 1, maxval = 30, group = grpD)
+winC     = input.color(#26a69a, "สีผล: TP", inline = "rc", group = grpD)
+lossC    = input.color(#ef5350, "SL", inline = "rc", group = grpD)
+
+grpV = "LTF (Volume / MSS / Zone)"
+useVol  = input.bool(false, "ใช้ Volume กรอง SFP", group = grpV)
+volThr  = input.float(25, "Volume เลยระดับได้ไม่เกิน (%)", minval = 1, maxval = 100, group = grpV)
+ltfMode = input.string("Auto", "LTF Resolution", options = ["Auto", "Manual"], group = grpV)
+ltfMan  = input.timeframe("1", "Manual LTF", group = grpV)
+
+grpT = "Dashboard"
+showDash = input.bool(true, "แสดง Dashboard", group = grpT)
+dashPos  = input.string("Top Right", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = grpT)
+

@@ -1,0 +1,42 @@
+// ═══ MODULE PART: ka-pro · 05 · Bias: ทิศ BOS ล่าสุด (ปิดเนื้อเทียนทะลุ swing) ของ TF Bias ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 340–377) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Bias: ทิศ BOS ล่าสุด (ปิดเนื้อเทียนทะลุ swing) ของ TF Bias ─────────
+// แท่งนี้ทะลุ p ด้วยเนื้อเทียน (up = ขึ้น)
+f_bk(bool up, float p, float o, float c, float h, float l) =>
+    bool cl = up ? c > p : c < p
+    bosMode == BB_C ? cl : cl and (up ? c > o : c < o) and math.abs(c - o) >= bosBody * (h - l)
+
+f_bias(int L) =>
+    float ph = ta.pivothigh(high, L, L)
+    float pl = ta.pivotlow(low, L, L)
+    var float lh = na
+    var float lo = na
+    var int   b  = 0
+    if not na(ph)
+        lh := ph
+    if not na(pl)
+        lo := pl
+    if not na(lh) and f_bk(true, lh, open, close, high, low)
+        b  := 1
+        lh := na
+    if not na(lo) and f_bk(false, lo, open, close, high, low)
+        b  := -1
+        lo := na
+    b[1]
+
+[p1H, p1L, p1T, c1H, c1L, h3D, h3K, h3C, h3T] = request.security(syminfo.tickerid, htf, f_piv(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[p2H, p2L, p2T, c2H, c2L, x3D, x3K, x3C, x3T] = request.security(syminfo.tickerid, btf, f_piv(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+// swing M15 / M30 (แท่งที่ปิดแล้ว · ไม่ repaint)
+f_swk(int L) =>
+    float ph = ta.pivothigh(high, L, L)
+    float pl = ta.pivotlow(low, L, L)
+    [ph[1], pl[1], time[L + 1]]
+[q1H, q1L, q1T] = request.security(syminfo.tickerid, "15", f_swk(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=600)
+[q3H, q3L, q3T] = request.security(syminfo.tickerid, "30", f_swk(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=400)
+[cMid, fbT, fbB, fuT, fuB]   = request.security(syminfo.tickerid, htf, f_ctx(rngLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+int  bias4r = request.security(syminfo.tickerid, btf, f_bias(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+int  bias1r = request.security(syminfo.tickerid, htf, f_bias(hLen), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[dH, dLo, dT] = request.security(syminfo.tickerid, "D", [high[1], low[1], time[1]], lookahead=barmerge.lookahead_on, calc_bars_count=60)
+[wH, wL, wT] = request.security(syminfo.tickerid, "W", [high[1], low[1], time[1]], lookahead=barmerge.lookahead_on, calc_bars_count=20)

@@ -1,0 +1,12 @@
+// ═══ MODULE PART: smc-cb · 11 · 4) วาด setup ที่กำลังทำงาน ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1402–1409) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–10 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 4) วาด setup ที่กำลังทำงาน ═════════════════════════
+if barstate.islast
+    for s in curA
+        if not na(s) and s.st < 3
+            f_clear(s)
+            if f_vis(s.tfS)
+                f_draw(s, false, time + zExt * chSec * 1000)
+

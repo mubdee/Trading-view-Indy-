@@ -1,0 +1,11 @@
+// ═══ MODULE PART: htf-ce05 · 00 · ส่วนหัว / ตั้งค่า (ก่อนหัวข้อแรก) ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 1–7) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: —
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// HTF CE0.5 — · 3 เซ็ตอัพ (Hidden / Single / single liQ + ยืนยัน LTF) · 2 ออเดอร์ (Key Level + CE 0.5)  (Pine Script v6)
+// ⭐ ไฟล์หลัก (จาก DEV 2026-12-05) · กัน Limit ผิดฝั่ง · SL buffer ATR · BE · สถิติแยกเซ็ตอัพ · MSS ต้องยืนยัน · Single ต้องมี MSS · Bias HTF · TP Liquidity · Kill Zone · ยังไม่ย้ายเข้า MAIN) · ไฟล์หลัก: indicators/htf-ce05/main/htf-ce05-main.pine
+// ════════════════════════════════════════════════════════════════
+//@version=6
+indicator("HTF CE0.5", shorttitle = "HTF CE0.5", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, max_bars_back = 500)
+

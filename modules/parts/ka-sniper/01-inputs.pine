@@ -1,0 +1,37 @@
+// ═══ MODULE PART: ka-sniper · 01 · Inputs ═══
+// ที่มา: tradingview/ka-sniper/main/ka-sniper-main.pine (บรรทัด 12–44) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Inputs ─────────
+string G1 = "เงื่อนไขเข้าไม้"
+int    lookD   = input.int(5, "อ่านย้อนหลัง (วันเทรด · 5 ≈ 1 สัปดาห์)", minval=2, maxval=10, group=G1)
+bool   needKz  = input.bool(true, "ยืนยันเฉพาะใน Killzone", group=G1, tooltip="เวลา New York: London 02:00-05:00 · NY AM 07:00-11:00 · NY PM 13:30-16:00")
+int    minSc   = input.int(3, "คะแนนขั้นต่ำ (จาก 6)", minval=0, maxval=6, group=G1, tooltip="1 แต้มต่อข้อ: M15 ตรงทิศ · M1 ตรงทิศ · KEY แข็ง (H4 / PDH-PDL / ซ้อนหลายอย่าง) · อยู่ใน Killzone · Premium/Discount (เทียบ NY Midnight Open) · Entry ซ้อน FVG / CISD / KEY")
+float  bosBody = input.float(0.5, "BOS / CISD: เนื้อเทียน ≥ (% ของแท่ง)", minval=0.1, maxval=0.9, step=0.05, group=G1, tooltip="แท่งที่ปิดทะลุต้องเป็นแท่งทิศเดียวกัน และเนื้อเทียนยาว ≥ X% ของทั้งแท่ง · ไส้ทะลุไม่นับ")
+float  dispA   = input.float(1.0, "Displacement: เนื้อเทียน ≥ (x ATR) หรือมี FVG", minval=0.3, maxval=3.0, step=0.1, group=G1)
+int    armMax  = input.int(12, "รอ CISD ไม่เกิน (แท่ง M5)", minval=3, maxval=48, group=G1)
+int    pendMax = input.int(12, "Limit ต้องโดนภายใน (แท่ง M5)", minval=3, maxval=48, group=G1)
+float  oteA    = input.float(0.62, "OTE เริ่ม (Fib ของขา)", minval=0.5, maxval=0.75, step=0.01, group=G1)
+
+string G2 = "SL / TP / คุมไม้"
+float  slBuf   = input.float(0.2, "SL เลยไส้ (x ATR)", minval=0.0, step=0.05, group=G2)
+float  slMinA  = input.float(0.8, "SL ขั้นต่ำ (x ATR)", minval=0.2, step=0.1, group=G2)
+float  minRR   = input.float(2.0, "TP: RR ขั้นต่ำ", minval=1.0, step=0.5, group=G2)
+float  maxRR   = input.float(5.0, "TP: RR สูงสุด", minval=2.0, step=0.5, group=G2)
+float  defRR   = input.float(3.0, "TP: ถ้าไม่มี Liquidity ในช่วง ใช้ RR", minval=1.5, step=0.5, group=G2)
+int    dayMax  = input.int(2, "แพ้ครบกี่ไม้ต่อวัน → หยุด", minval=1, maxval=5, group=G2)
+
+string G3 = "แสดงผล"
+int    nKeep   = input.int(10, "แสดงออเดอร์ย้อนหลัง", minval=1, maxval=30, group=G3)
+bool   showNx  = input.bool(true, "เส้น KEY ถัดไป (BSL / SSL ที่รอกวาด)", group=G3)
+bool   showDash = input.bool(true, "Dashboard", group=G3)
+string dashPos = input.string("ล่างขวา", "ตำแหน่ง Dashboard", options=["ล่างขวา", "บนขวา", "ล่างซ้าย", "บนซ้าย"], group=G3)
+int    offs    = input.int(10, "ยื่นไปทางขวา (แท่ง)", minval=3, maxval=50, group=G3)
+color  colB    = input.color(#26a69a, "Buy / TP", group=G3)
+color  colS    = input.color(#ef5350, "Sell / SL", group=G3)
+color  colK    = input.color(#f5b041, "KEY", group=G3)
+color  colC    = input.color(#7e57c2, "CISD", group=G3)
+color  colT    = input.color(#9598a1, "ตัวอักษรรอง", group=G3)
+
+string TZ = "America/New_York"
+

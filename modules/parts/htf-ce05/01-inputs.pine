@@ -1,0 +1,90 @@
+// ═══ MODULE PART: htf-ce05 · 01 · INPUTS ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 8–93) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–00 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ INPUTS ═══════════════════════
+string G0 = "ทั่วไป"
+string htf    = input.timeframe("60", "HTF ของแท่ง Sweep (H1 / H4)", group = G0)
+int    swLook = input.int(10, "แท่ง Sweep ต้องกวาด high/low ของ HTF ย้อนหลัง (แท่ง)", minval = 2, maxval = 100, group = G0)
+int    evExp  = input.int(300, "เซ็ตอัพหมดอายุ (แท่ง TF กราฟ)", minval = 20, group = G0)
+bool   use1   = input.bool(true, "1) Hidden Liquidity", group = G0)
+bool   use2   = input.bool(true, "2) Single Liquidity (เข้าที่ CE)", group = G0)
+bool   use3   = input.bool(true, "3) single liQ + ยืนยัน MSS บน TF กราฟ", group = G0)
+
+string G1 = "MSS / IDM / LQ (TF กราฟ)"
+int    pivLen  = input.int(3, "Swing length (MSS)", minval = 1, group = G1)
+int    idmLen  = input.int(2, "Swing length (IDM / LQ)", minval = 1, group = G1)
+bool   needFvg = input.bool(true, "แท่ง MSS ต้องมี FVG", group = G1)
+int    mssBars = input.int(1, "ยืนยัน MSS: แท่งถัดไปต้องวิ่งต่อภายใน (แท่ง) · 0 = ไม่ต้องยืนยัน", minval = 0, maxval = 5, group = G1)
+string mssConf = input.string("ปิดเลย High/Low แท่งทะลุ", "วิ่งต่อ =", options = ["ปิดเลย High/Low แท่งทะลุ", "ปิดเลยระดับ MSS"], group = G1)
+bool   needIDM = input.bool(true, "Hidden: ต้องกิน IDM ก่อนเข้า", group = G1)
+bool   mss2    = input.bool(true, "Single: ต้องมี MSS บน TF กราฟก่อนตั้ง CE", group = G1)
+int    lqMin   = input.int(1, "LQ ก่อนถึง Key อย่างน้อย (swing ย่อย · 0 = ปิด)", minval = 0, group = G1)
+
+string G5 = "Key Level (ออเดอร์ A)"
+int    msnrLen = input.int(3, "Swing length (MSNR)", minval = 1, group = G5)
+bool   kUse1   = input.bool(true, "ต้องมี MSNR ซ้อนบน TF", inline = "k1", group = G5)
+string kTF1    = input.timeframe("15", "", inline = "k1", group = G5)
+bool   kUse2   = input.bool(true, "และ TF", inline = "k2", group = G5)
+string kTF2    = input.timeframe("30", "", inline = "k2", group = G5)
+bool   kZone   = input.bool(false, "ต้องอยู่ในโซน OB / Demand-Supply ของ HTF ด้วย", group = G5)
+float  kTol    = input.float(0.5, "ระยะที่นับว่าซ้อนกัน (x ATR)", minval = 0.05, step = 0.05, group = G5)
+string kPick   = input.string("โซนสุดท้าย (ลึกสุด)", "เลือก Key", options = ["โซนสุดท้าย (ลึกสุด)", "ใกล้ราคาสุด"], group = G5)
+
+string G6 = "CE 0.5 (ออเดอร์ B)"
+bool   ceNeed = input.bool(true, "CE ต้องมี MSNR ซ้อน (QM / SBR-RBS / A-V)", group = G6)
+float  ceTol  = input.float(0.5, "ระยะ MSNR จาก CE (x ATR)", minval = 0.05, step = 0.05, group = G6)
+
+string G4 = "ออเดอร์"
+bool   showBox  = input.bool(true, "แสดงกล่อง TP / SL ตอนเข้า", group = G4)
+string tpMode   = input.string("Liquidity ฝั่งตรงข้าม (HTF)", "TP", options = ["Liquidity ฝั่งตรงข้าม (HTF)", "RR คงที่", "High/Low ของขา"], group = G4, tooltip = "Liquidity = high/low ของกรอบ HTF ที่แท่ง Sweep กวาดมา (ฝั่งตรงข้าม) · ถ้าใกล้จน RR ต่ำกว่าขั้นต่ำ = ไม่ตั้ง")
+float  minRR    = input.float(1.5, "RR ขั้นต่ำ (โหมด Liquidity)", minval = 0.5, step = 0.25, group = G4)
+float  rr       = input.float(2.0, "RR (ออเดอร์ CE และโหมด RR คงที่)", minval = 0.5, step = 0.5, group = G4)
+float  slAtr    = input.float(0.3, "SL เลยปลายไส้ / จุดต่ำสุดอีก (x ATR)", minval = 0, step = 0.05, group = G4)
+float  minRisk  = input.float(0.5, "ระยะ SL ขั้นต่ำ (x ATR) · แคบกว่านี้ = ไม่ตั้ง", minval = 0, step = 0.1, group = G4)
+bool   useBE    = input.bool(true, "เลื่อน SL มาที่ทุน เมื่อกำไรถึง", inline = "be", group = G4)
+float  beR      = input.float(1.0, "R", minval = 0.25, step = 0.25, inline = "be", group = G4)
+int    pendMax  = input.int(150, "Limit รอได้ (แท่ง)", minval = 5, group = G4)
+int    maxTrade = input.int(100, "ปิดออเดอร์อัตโนมัติหลังเข้า (แท่ง)", minval = 5, group = G4)
+
+string G7 = "ตัวกรองโปร"
+string biasMode = input.string("Premium / Discount", "Bias ของ TF ใหญ่", options = ["Premium / Discount", "EMA", "ทั้งคู่", "ปิด"], group = G7, tooltip = "Premium / Discount: Buy เฉพาะราคาอยู่ครึ่งล่างของกรอบ · Sell เฉพาะครึ่งบน · EMA: Buy เฉพาะเหนือ EMA · Sell เฉพาะใต้ EMA")
+string biasTF   = input.timeframe("240", "TF ของ Bias", group = G7)
+int    biasLen  = input.int(50, "กรอบ / EMA (แท่ง)", minval = 5, group = G7)
+bool   useKZ    = input.bool(false, "เข้าออเดอร์เฉพาะ Kill Zone", group = G7, tooltip = "ราคาแตะ Limit นอก Kill Zone = ยกเลิกออเดอร์นั้น")
+string kzLon    = input.session("0700-1000", "London (UTC)", group = G7)
+string kzNy     = input.session("1230-1600", "New York (UTC)", group = G7)
+bool   keepDone = input.bool(true, "เก็บเซ็ตอัพ / ออเดอร์ที่จบแล้ว (สีเทา) · ปิด = ลบทิ้ง กราฟสะอาด", group = G7)
+
+string G3 = "การแสดงผล"
+color  cBull    = input.color(#2962FF, "Buy", group = G3)
+color  cBear    = input.color(#F23645, "Sell", group = G3)
+color  cKey     = input.color(#787B86, "ปลายไส้ Sweep", group = G3)
+color  cHid     = input.color(#FF9800, "Hidden / Single liQ", group = G3)
+color  cIdm     = input.color(#9C27B0, "IDM", group = G3)
+color  cCE      = input.color(#00BCD4, "CE 0.5", group = G3)
+int    fadeTr   = input.int(75, "ความจางของเซ็ตอัพที่จบแล้ว (0-95)", minval = 0, maxval = 95, group = G3)
+bool   showDash = input.bool(true, "แสดง Dashboard", group = G3)
+string dashPos  = input.string("Top Right", "ตำแหน่ง Dashboard", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = G3)
+
+color cSL   = #F23645
+color cTP   = #089981
+color cFade = color.new(color.gray, fadeTr)
+color cNone = color.new(color.white, 100)
+
+int   chartSec = timeframe.in_seconds(timeframe.period)
+bool  htfOK    = timeframe.in_seconds(htf) > chartSec
+bool  kOk1     = kUse1 and timeframe.in_seconds(kTF1) > chartSec
+bool  kOk2     = kUse2 and timeframe.in_seconds(kTF2) > chartSec
+float atrV     = ta.atr(14)
+
+[bC, bE, bHi, bLo] = request.security(syminfo.tickerid, biasTF, [close[1], ta.ema(close, biasLen)[1], ta.highest(high, biasLen)[1], ta.lowest(low, biasLen)[1]], lookahead = barmerge.lookahead_on)
+float bMid    = (bHi + bLo) / 2
+bool  pdBull  = close < bMid
+bool  pdBear  = close > bMid
+bool  emaBull = bC > bE
+bool  emaBear = bC < bE
+bool  biasB   = biasMode == "ปิด" ? true : biasMode == "EMA" ? emaBull : biasMode == "Premium / Discount" ? pdBull : emaBull and pdBull
+bool  biasS   = biasMode == "ปิด" ? true : biasMode == "EMA" ? emaBear : biasMode == "Premium / Discount" ? pdBear : emaBear and pdBear
+bool  inKZ    = not na(time(timeframe.period, kzLon, "UTC")) or not na(time(timeframe.period, kzNy, "UTC"))
+

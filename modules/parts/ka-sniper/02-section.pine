@@ -1,0 +1,80 @@
+// ═══ MODULE PART: ka-sniper · 02 · ฟังก์ชันพื้นฐาน ═══
+// ที่มา: tradingview/ka-sniper/main/ka-sniper-main.pine (บรรทัด 45–120) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── ฟังก์ชันพื้นฐาน ─────────
+// แท่งนี้ทะลุ p ด้วยเนื้อเทียน (up = ขึ้น)
+f_bk(bool up, float p, float o, float c, float h, float l) =>
+    (up ? c > p and c > o : c < p and c < o) and math.abs(c - o) >= bosBody * (h - l)
+
+// Trend โครงสร้าง (BOS / CHoCH ปิดด้วยเนื้อเทียน)
+f_st(int L, int off) =>
+    float ph = ta.pivothigh(high, L, L)
+    float pl = ta.pivotlow(low, L, L)
+    var float sh = na
+    var float sl = na
+    var int   tr = 0
+    if not na(ph)
+        sh := ph
+    if not na(pl)
+        sl := pl
+    if not na(sh) and f_bk(true, sh, open, close, high, low)
+        tr := 1
+        sh := na
+    if not na(sl) and f_bk(false, sl, open, close, high, low)
+        tr := -1
+        sl := na
+    tr[off]
+
+// swing ที่ยืนยันแล้ว (แท่งที่ปิดแล้ว)
+f_sw(int L) =>
+    float ph = ta.pivothigh(high, L, L)
+    float pl = ta.pivotlow(low, L, L)
+    [ph[1], pl[1], time[L + 1]]
+
+// เวลาแท่ง M5 ที่ทำราคานั้นจริง (เส้นเริ่มตรงไส้)
+f_exT(float p, int t0, bool hi) =>
+    int r = t0
+    if not na(p) and not na(t0)
+        for j = 0 to 150
+            if na(time[j]) or time[j] < t0
+                break
+            if math.abs((hi ? high[j] : low[j]) - p) <= syminfo.mintick
+                r := time[j]
+    r
+
+// เพิ่ม KEY (รวมกับ KEY เดิมถ้าใกล้กัน)
+f_kAdd(array<float> kP, array<int> kS, array<string> kG, array<int> kT, array<int> kH, float p, int s, string g, int t, float mt) =>
+    if not na(p) and (s == 1 ? p > high : p < low)
+        bool done = false
+        if kP.size() > 0
+            for i = 0 to kP.size() - 1
+                if kS.get(i) == s and kH.get(i) < 0 and math.abs(kP.get(i) - p) <= mt
+                    if not str.contains(kG.get(i), g)
+                        kG.set(i, kG.get(i) + "·" + g)
+                    done := true
+                    break
+        if not done
+            kP.push(p)
+            kS.push(s)
+            kG.push(g)
+            kT.push(t)
+            kH.push(-1)
+            if kP.size() > 40
+                kP.shift()
+                kS.shift()
+                kG.shift()
+                kT.shift()
+                kH.shift()
+
+// CISD: open ของแท่งแรกในชุดที่วิ่งเข้าไปทำจุดสุด (kb = จุดสุดอยู่กี่แท่งก่อน)
+f_cisd(bool sell, int kb) =>
+    int j = kb
+    while j < kb + 20 and (sell ? close[j] <= open[j] : close[j] >= open[j])
+        j += 1
+    float lvl = open[j]
+    while j < kb + 60 and (sell ? close[j + 1] > open[j + 1] : close[j + 1] < open[j + 1])
+        j += 1
+        lvl := open[j]
+    lvl
+

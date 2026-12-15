@@ -1,0 +1,67 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 08 · Sweep ของ TF ใหญ่ (คำนวณใน TF นั้น · ส่งเฉพาะแท่งที่ปิดแล้ว = ไม่ repaint) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 348–410) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–07 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Sweep ของ TF ใหญ่ (คำนวณใน TF นั้น · ส่งเฉพาะแท่งที่ปิดแล้ว = ไม่ repaint) ─────────
+// ไส้ทะลุ swing ล่าสุด (เว้น ≥ 1 แท่งคั่น · swing ไม่เก่าเกิน age แท่ง) แล้วปิดกลับ = Sweep · ปิดทะลุ = swing นั้นใช้แล้ว
+f_hSw(int L, int age) =>
+    var float hP = na
+    var int   hT = na
+    var int   hB = na
+    var float lP = na
+    var int   lT = na
+    var int   lB = na
+    float sH  = na
+    int   sHT = na
+    float sL  = na
+    int   sLT = na
+    float p1  = ta.pivothigh(high, L, L)
+    float p2  = ta.pivotlow(low, L, L)
+    if not na(hP) and high > hP
+        if close < hP and bar_index - hB <= age and bar_index - hB >= 2
+            sH  := hP
+            sHT := hT
+        hP := na
+    if not na(lP) and low < lP
+        if close > lP and bar_index - lB <= age and bar_index - lB >= 2
+            sL  := lP
+            sLT := lT
+        lP := na
+    if not na(p1)
+        hP := p1
+        hT := time[L]
+        hB := bar_index - L
+    if not na(p2)
+        lP := p2
+        lT := time[L]
+        lB := bar_index - L
+    [sH[1], sHT[1], high[1], sL[1], sLT[1], low[1], time[1]]
+
+[x1L, x1H]      = request.security(smtSym, smtTf1, f_xSw(smtLenH), lookahead=barmerge.lookahead_on, ignore_invalid_symbol=true, calc_bars_count=htfN)
+[x2L, x2H]      = request.security(smtSym, smtTf2, f_xSw(smtLenH), lookahead=barmerge.lookahead_on, ignore_invalid_symbol=true, calc_bars_count=htfN)
+float g3L = na
+float g3H = na
+int   g3T = na
+float x3L = na
+float x3H = na
+bool sn1 = timeframe.change(smtTf1)
+bool sn2 = timeframe.change(smtTf2)
+float g4L = na
+float g4H = na
+int   g4T = na
+float x4L = na
+float x4H = na
+[w1H, w1HT, w1WH, w1L, w1LT, w1WL, w1T] = request.security(syminfo.tickerid, hsTf1, f_hSw(hswLen, hswAge), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+[w2H, w2HT, w2WH, w2L, w2LT, w2WL, w2T] = request.security(syminfo.tickerid, hsTf2, f_hSw(hswLen, hswAge), lookahead=barmerge.lookahead_on, calc_bars_count=htfN)
+bool hn1 = timeframe.change(hsTf1)
+bool hn2 = timeframe.change(hsTf2)
+bool hn3 = timeframe.change(hsTf3)
+bool hn4 = timeframe.change(hsTf4)
+bool sn3 = timeframe.change(smtTf3)
+bool sn4 = timeframe.change(smtTf4)
+var SmtTF st1 = SmtTF.new("")
+var SmtTF st2 = SmtTF.new("")
+var SmtTF st3 = SmtTF.new("")
+var SmtTF st4 = SmtTF.new("")
+var SmtTF st0 = SmtTF.new("")   // SMT เรียลไทม์ของ TF ชาร์ต
+

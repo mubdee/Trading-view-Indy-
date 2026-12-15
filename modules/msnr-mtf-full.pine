@@ -1,6 +1,7 @@
 // ═══ MODULE: msnr-mtf-full ═══
 // MSNR หลาย TF แบบเต็ม (A · V · QM · RBS/SBR · OCL) จาก HTF CE0.5
 // ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 251–428)
+// ไฟล์ต้นทางย้ายไปอยู่ที่ modules/parts/htf-ce05/ แล้ว (หัวแต่ละไฟล์บอกบรรทัดต้นทาง · ส่วน inputs/helpers ที่ต้องมีก่อนอยู่ในนั้นครบ)
 // ต้องมีก่อน: inputs/helpers/types ในไฟล์ต้นทางบรรทัด 8–171
 // ส่งออก: ดูในไฟล์
 // ภาระ: request.security ≈ 2 จุด

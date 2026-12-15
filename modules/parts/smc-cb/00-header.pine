@@ -1,0 +1,19 @@
+// ═══ MODULE PART: smc-cb · 00 · ส่วนหัว / ตั้งค่า (ก่อนหัวข้อแรก) ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1–15) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: —
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+//  SMC CB — Top-down BOS Cascade (v2)
+//  1) Bias D1 (Structure / Candle / ทั้งสอง)
+//  2) BOS/CHoCH ปิดด้วยเนื้อ: H4 · H1 · M30 · M15 — แต่ละ TF มี setup ของตัวเอง
+//  3) Confirm TF (ถัดลง 1 ขั้น) ต้องทะลุด้วยเนื้อเหมือนกัน · ไส้ = กลับตัว → ไม่เข้า
+//     Confirm TF ทำ Low/High ใหม่ → เช็คซ้ำด้วย TF ถัดลงอีกขั้น:
+//       เนื้อ = ย้ายขา (Fib / โซนใหม่) · ไส้ = ใช้โซนเก่า + ขาใหม่กลายเป็น IDM / LQ
+//  4) IDM = swing ของชุดที่ส่งแรงทะลุ (Entry TF = ถัดลง 2 ขั้น)
+//  5) โซนเข้า: OB + Demand/Supply + A/V จาก M30 → M1 + SBR/RBS + QM · เลือกจุดที่ซ้อนมากสุด + ใกล้ 0.786
+//  ลำดับ TF: H4→H1→M30 · H1→M30→M15 · M30→M15→M5 · M15→M5→M3
+//  กราฟที่แนะนำ: M1 (setup M15 ต้องเห็นถึง M3) · M5 ใช้ได้กับ setup H4 / H1 / M30
+// ════════════════════════════════════════════════════════════════
+//@version=6
+indicator("SMC CB — Top-down BOS Cascade", "SMC CB", overlay = true, max_boxes_count = 300, max_lines_count = 500, max_labels_count = 500, max_bars_back = 4500)
+

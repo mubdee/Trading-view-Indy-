@@ -1,0 +1,77 @@
+// ═══ MODULE PART: smc-cb · 05 · CHART DATA ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 527–599) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ CHART DATA ═════════════════════════
+atrC   = ta.atr(14)
+chSec  = timeframe.in_seconds()
+hi5    = ta.highest(high, 5)
+lo5    = ta.lowest(low, 5)
+inLon  = f_inSess(sessLon)
+inNy   = f_inSess(sessNy)
+sessOk = not useSess or inLon or inNy
+
+var array<Zone>  supA  = array.new<Zone>()
+var array<Zone>  demA  = array.new<Zone>()
+var array<float> lhP   = array.new<float>()
+var array<int>   lhT   = array.new<int>()
+var array<float> lhB   = array.new<float>()
+var array<float> lpP   = array.new<float>()
+var array<int>   lpT   = array.new<int>()
+var array<float> lpB   = array.new<float>()
+var array<Lvl>   lvS   = array.new<Lvl>()
+var array<Lvl>   lvB   = array.new<Lvl>()
+var array<Lvl>   pdL   = array.new<Lvl>()
+var array<Lvl>   pdH   = array.new<Lvl>()
+var array<Setup> doneA = array.new<Setup>()
+var array<label> slLbs = array.new<label>()
+var array<Setup> curA  = array.new<Setup>(4)
+
+// Swing ของกราฟ (liquidity ที่โซน · QM · SBR/RBS · ระดับยืนยัน)
+lph = ta.pivothigh(high, liqLen, liqLen)
+lpl = ta.pivotlow(low, liqLen, liqLen)
+if not na(lph)
+    lhP.push(lph)
+    lhT.push(time[liqLen])
+    lhB.push(math.max(open[liqLen], close[liqLen]))
+    pdH.push(Lvl.new(math.max(open[liqLen], close[liqLen]), lph, time[liqLen], bar_index, "RBS"))
+    if lhP.size() > 150
+        lhP.shift()
+        lhT.shift()
+        lhB.shift()
+    if pdH.size() > 80
+        pdH.shift()
+if not na(lpl)
+    lpP.push(lpl)
+    lpT.push(time[liqLen])
+    lpB.push(math.min(open[liqLen], close[liqLen]))
+    pdL.push(Lvl.new(math.min(open[liqLen], close[liqLen]), lpl, time[liqLen], bar_index, "SBR"))
+    if lpP.size() > 150
+        lpP.shift()
+        lpT.shift()
+        lpB.shift()
+    if pdL.size() > 80
+        pdL.shift()
+
+// โซน / A·V จาก TF ที่ใหญ่กว่ากราฟ (M30 · M15 · M5 · M3)
+f_pushZ(string tf, bool nS, float st, float sb, int sT, int sk, bool nD, float dt, float db, int dT, int dk, bool nA, float aP, int aT, bool nV, float vP, int vT) =>
+    if zTfMode and f_sec(tf) > chSec
+        if nS and not na(st)
+            supA.push(Zone.new(st, sb, sT, bar_index, false, sk == 1 ? "OB" : "Supply", tf = tf))
+        if nD and not na(dt)
+            demA.push(Zone.new(dt, db, dT, bar_index, true, dk == 1 ? "OB" : "Demand", tf = tf))
+        if nA and not na(aP)
+            lvS.push(Lvl.new(aP, aP, aT, bar_index, "A"))
+        if nV and not na(vP)
+            lvB.push(Lvl.new(vP, vP, vT, bar_index, "V"))
+    0
+
+f_pushZ("30", f_isNew(z30sT), z30st, z30sb, z30sT, z30sk, f_isNew(z30dT), z30dt, z30db, z30dT, z30dk, f_isNew(z30aT), z30aP, z30aT, f_isNew(z30vT), z30vP, z30vT)
+f_pushZ("15", f_isNew(z15sT), z15st, z15sb, z15sT, z15sk, f_isNew(z15dT), z15dt, z15db, z15dT, z15dk, f_isNew(z15aT), z15aP, z15aT, f_isNew(z15vT), z15vP, z15vT)
+f_pushZ("5", f_isNew(z5sT), z5st, z5sb, z5sT, z5sk, f_isNew(z5dT), z5dt, z5db, z5dT, z5dk, f_isNew(z5aT), z5aP, z5aT, f_isNew(z5vT), z5vP, z5vT)
+f_pushZ("3", f_isNew(z3sT), z3st, z3sb, z3sT, z3sk, f_isNew(z3dT), z3dt, z3db, z3dT, z3dk, f_isNew(z3aT), z3aP, z3aT, f_isNew(z3vT), z3vP, z3vT)
+while supA.size() > 150
+    supA.shift()
+while demA.size() > 150
+    demA.shift()
+

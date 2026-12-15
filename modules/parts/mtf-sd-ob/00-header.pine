@@ -1,0 +1,17 @@
+// ═══ MODULE PART: mtf-sd-ob · 00 · ส่วนหัว / ตั้งค่า (ก่อนหัวข้อแรก) ═══
+// ที่มา: tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (บรรทัด 1–13) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: —
+// ─────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// MTF Supply & Demand / Orderblocks — MAIN (Pine Script v6)
+// ⭐ ไฟล์หลัก (2026-11-26) · ไฟล์สำรองสำหรับแก้: indicators/mtf-sd-ob/mtf-sd-ob-dev.pine
+// สร้างใหม่ตามเงื่อนไขของ JP7FX "Supply & Demand / Orderblocks - Multi TimeFrame" (ต้นฉบับเป็น protected source)
+//   · OB 3 แท่ง: แท่ง OB → แท่งกลับตัว → แท่ง 3 ทิ้ง imbalance (Wick→Wick / Wick→Open)
+//   · วาดโซนจากไส้ หรือ ตัวเนื้อ ของแท่ง OB · เส้น 50% · Fresh / Mitigated / ลบเมื่อทะลุ
+//   · Chart TF + Timeframe 2 (HTF) · ไม่ repaint (ใช้แท่งที่ปิดแล้ว)
+//   · ไม่มีขอบกล่อง (เห็นไส้เทียน) · ไม่มี Dashboard
+//   · กรอง: 2 แท่งก่อนหน้าห้ามทำไส้เกินแท่ง OB · แท่ง OB เป็นสีอะไรก็ได้ (ติ๊ก "สีตรงข้าม" = แบบ JP7FX)
+// ════════════════════════════════════════════════════════════════
+//@version=6
+indicator("MTF Supply & Demand / Orderblocks", shorttitle="MTF S&D OB", overlay=true, max_boxes_count=500, max_lines_count=500, max_labels_count=500)
+

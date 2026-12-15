@@ -1,0 +1,136 @@
+// ═══ MODULE PART: smc-cb · 10 · 3) ZONES + ระดับ (อัปเดตหลังเช็ค setup) ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 1270–1401) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–09 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 3) ZONES + ระดับ (อัปเดตหลังเช็ค setup) ═════════════════════════
+f_updZ(array<Zone> arr, bool dem) =>
+    int n = arr.size()
+    if n > 0
+        for i = n - 1 to 0
+            z = arr.get(i)
+            bool rm = z.dead or bar_index - z.born > zoneAge
+            if rm
+                arr.remove(i)
+            if not rm and bar_index > z.born
+                if dem ? low <= z.top : high >= z.bot
+                    z.touched := true
+                if dem ? close < z.bot : close > z.top
+                    z.dead := true
+    n
+
+// ระดับ: swing ที่ถูกทะลุด้วยเนื้อ → SBR / RBS · ระดับที่ถูกไส้แตะ = ไม่ Fresh (ลบ)
+f_updLv() =>
+    int n1 = pdL.size()
+    if n1 > 0
+        for i = n1 - 1 to 0
+            l = pdL.get(i)
+            bool brk = close < l.x
+            bool old = bar_index - l.born > zoneAge
+            if brk
+                lvS.push(Lvl.new(l.p, l.x, l.t, bar_index, "SBR"))
+            if brk or old
+                pdL.remove(i)
+    int n2 = pdH.size()
+    if n2 > 0
+        for i = n2 - 1 to 0
+            l = pdH.get(i)
+            bool brk = close > l.x
+            bool old = bar_index - l.born > zoneAge
+            if brk
+                lvB.push(Lvl.new(l.p, l.x, l.t, bar_index, "RBS"))
+            if brk or old
+                pdH.remove(i)
+    int n3 = lvS.size()
+    if n3 > 0
+        for i = n3 - 1 to 0
+            l = lvS.get(i)
+            bool rm = (bar_index > l.born and high >= l.p) or bar_index - l.born > zoneAge
+            if rm
+                lvS.remove(i)
+    int n4 = lvB.size()
+    if n4 > 0
+        for i = n4 - 1 to 0
+            l = lvB.get(i)
+            bool rm = (bar_index > l.born and low <= l.p) or bar_index - l.born > zoneAge
+            if rm
+                lvB.remove(i)
+    while lvS.size() > 200
+        lvS.shift()
+    while lvB.size() > 200
+        lvB.shift()
+    n1 + n2 + n3 + n4
+
+f_updZ(supA, false)
+f_updZ(demA, true)
+f_updLv()
+
+// MSNR: A = ยอดของ line chart · V = ก้นของ line chart (เริ่มเช็ค Fresh จากแท่งถัดไป)
+if close[1] > close[2] and close[1] >= close
+    lvS.push(Lvl.new(close[1], close[1], time[1], bar_index, "A"))
+if close[1] < close[2] and close[1] <= close
+    lvB.push(Lvl.new(close[1], close[1], time[1], bar_index, "V"))
+
+bodyC = math.abs(close - open)
+// Supply / Bearish OB
+if close < open and bodyC >= impAtr * atrC
+    float  zt = na
+    float  zb = na
+    int    zT = na
+    string zk = ""
+    if close[1] > open[1] and close < low[1]
+        zt := high[1]
+        zb := low[1]
+        zT := time[1]
+        zk := "OB"
+    else
+        int   n  = 0
+        float hb = na
+        float lb = na
+        for k = 1 to maxBase
+            if math.abs(close[k] - open[k]) <= baseAtr * atrC
+                n  := k
+                hb := na(hb) ? high[k] : math.max(hb, high[k])
+                lb := na(lb) ? low[k] : math.min(lb, low[k])
+            else
+                break
+        if n > 0 and close < lb
+            zt := hb
+            zb := lb
+            zT := time[n]
+            zk := "Supply"
+    if not na(zt) and (maxZAtr <= 0 or zt - zb <= maxZAtr * atrC)
+        supA.push(Zone.new(zt, zb, zT, bar_index, false, zk, tf = timeframe.period))
+        if supA.size() > 150
+            supA.shift()
+// Demand / Bullish OB
+if close > open and bodyC >= impAtr * atrC
+    float  zt = na
+    float  zb = na
+    int    zT = na
+    string zk = ""
+    if close[1] < open[1] and close > high[1]
+        zt := high[1]
+        zb := low[1]
+        zT := time[1]
+        zk := "OB"
+    else
+        int   n  = 0
+        float hb = na
+        float lb = na
+        for k = 1 to maxBase
+            if math.abs(close[k] - open[k]) <= baseAtr * atrC
+                n  := k
+                hb := na(hb) ? high[k] : math.max(hb, high[k])
+                lb := na(lb) ? low[k] : math.min(lb, low[k])
+            else
+                break
+        if n > 0 and close > hb
+            zt := hb
+            zb := lb
+            zT := time[n]
+            zk := "Demand"
+    if not na(zt) and (maxZAtr <= 0 or zt - zb <= maxZAtr * atrC)
+        demA.push(Zone.new(zt, zb, zT, bar_index, true, zk, tf = timeframe.period))
+        if demA.size() > 150
+            demA.shift()
+

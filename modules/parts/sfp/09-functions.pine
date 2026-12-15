@@ -1,0 +1,949 @@
+// ═══ MODULE PART: sfp · 09 · FUNCTIONS ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 519–1463) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–08 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ FUNCTIONS ═════════════════════════
+f_pushLv(array<Level> arr, float price, int bar, string tag) =>
+    arr.push(Level.new(price, bar, tag))
+    if arr.size() > maxLv
+        arr.shift()
+
+f_delSig(Sig s) =>
+    if not na(s.lb)
+        s.lb.delete()
+    if not na(s.ml)
+        s.ml.delete()
+    if not na(s.tpLb)
+        s.tpLb.delete()
+    if not na(s.slLb)
+        s.slLb.delete()
+    if not na(s.m1L)
+        s.m1L.delete()
+    if not na(s.m2L)
+        s.m2L.delete()
+    if not na(s.rl)
+        s.rl.delete()
+    if not na(s.ln)
+        s.ln.delete()
+    if not na(s.wk)
+        s.wk.delete()
+    if not na(s.cl)
+        s.cl.delete()
+    if not na(s.tpl)
+        s.tpl.delete()
+    if not na(s.sll)
+        s.sll.delete()
+    if not na(s.m1)
+        s.m1.delete()
+    if not na(s.m2)
+        s.m2.delete()
+    if not na(s.bx)
+        s.bx.delete()
+    if not na(s.fx)
+        s.fx.delete()
+    if not na(s.sx)
+        s.sx.delete()
+    if not na(s.f0)
+        s.f0.delete()
+    if not na(s.fm)
+        s.fm.delete()
+    if not na(s.f0L)
+        s.f0L.delete()
+    if not na(s.fmL)
+        s.fmL.delete()
+    if not na(s.xl)
+        for l in s.xl
+            l.delete()
+    if not na(s.xb)
+        for x in s.xb
+            x.delete()
+
+f_draw(Sig s, bool pend) =>
+    col    = s.bull ? bullCol : bearCol
+    c      = pend ? color.new(col, 65) : col
+    tagTxt = s.tag == "Swing" ? "" : " · " + s.tag
+    tip    = (s.bull ? "Bullish SFP" : "Bearish SFP") + "\nLiquidity: " + s.tag + " @ " + str.tostring(s.lvl, format.mintick) + "\nSweep: " + str.tostring(s.ext, format.mintick) + "\nMSS level: " + str.tostring(s.trig, format.mintick) + (useVol and not na(s.pct) ? "\nVol beyond: " + str.tostring(s.pct, "#.#") + "%" : "")
+    if showLbl
+        s.lb := label.new(s.bar, s.ext, (pend ? "SFP ?" : "SFP") + tagTxt, style = s.bull ? label.style_label_up : label.style_label_down, color = c, textcolor = pend ? color.new(color.white, 30) : color.white, size = f_size(txtSize), tooltip = tip)
+    if showLn
+        s.ln := line.new(s.lvlBar, s.lvl, s.bar, s.lvl, color = pend ? color.new(col, 50) : col, style = line.style_dashed)
+    if showWick
+        s.wk := line.new(s.bar, s.ext, s.bar, s.lvl, color = c, width = 3)
+    if showMss
+        s.cl := line.new(s.trigBar, s.trig, bar_index + 1, s.trig, color = color.new(col, 50), style = line.style_dotted)
+    s.drawn := true
+
+// ── MSNR: A-level (ยอดของ line chart) / V-level (ก้นของ line chart) ที่ยัง Fresh ──
+// Fresh = หลังเกิดระดับแล้วยังไม่มีไส้แท่งไหนแตะ
+// คืนค่า [Main price, Main offset, Nearest price, Nearest offset]
+f_findMSNR(bool bull, int n) =>
+    float mainP = na
+    int   mainK = na
+    float nearP = na
+    int   nearK = na
+    for j = 1 to n - 1
+        isA = close[j] > close[j - 1] and close[j] >= close[j + 1]
+        isV = close[j] < close[j - 1] and close[j] <= close[j + 1]
+        if bull ? isV : isA
+            lvl = close[j]
+            bool fresh = bull ? lvl < close : lvl > close
+            if fresh and j >= 2
+                for m = 0 to j - 2
+                    if bull ? low[m] <= lvl : high[m] >= lvl
+                        fresh := false
+                        break
+            if fresh
+                if na(mainP) or (bull ? lvl < mainP : lvl > mainP)
+                    mainP := lvl
+                    mainK := j
+                if na(nearP) or (bull ? lvl > nearP : lvl < nearP)
+                    nearP := lvl
+                    nearK := j
+    if not na(nearK) and nearK == mainK
+        nearP := na
+        nearK := na
+    [mainP, mainK, nearP, nearK]
+
+// QM: ไหล่ซ้าย = swing ล่าสุด (ฝั่งตรงข้ามกับระดับ MSS) ก่อนเกิด swing ที่ถูกทะลุ
+f_findQM(bool bull, int beforeBar) =>
+    float p = na
+    int   b = na
+    arrP = bull ? ilP : ihP
+    arrB = bull ? ilB : ihB
+    if arrP.size() > 0
+        for i = arrP.size() - 1 to 0
+            if arrB.get(i) < beforeBar
+                p := arrP.get(i)
+                b := arrB.get(i)
+                break
+    [p, b]
+
+// OB = แท่งสวนทางสุดท้ายที่ปลายขา
+f_findOB(bool bull, int n) =>
+    int   k    = na
+    float best = na
+    for i = 0 to n
+        if bull
+            if close[i] < open[i] and (na(best) or low[i] < best)
+                best := low[i]
+                k    := i
+        else
+            if close[i] > open[i] and (na(best) or high[i] > best)
+                best := high[i]
+                k    := i
+    float top = na
+    float bot = na
+    if not na(k)
+        top := obType == "Full" ? high[k] : math.max(open[k], close[k])
+        bot := obType == "Full" ? low[k] : math.min(open[k], close[k])
+    [k, top, bot]
+
+// FVG ที่ใหญ่ที่สุดในขา MSS
+f_findFVG(bool bull, int n) =>
+    int   k      = na
+    float top    = na
+    float bot    = na
+    float bestSz = 0.0
+    for i = 0 to n - 2
+        if bull
+            if high[i + 2] < low[i]
+                sz = low[i] - high[i + 2]
+                if sz > bestSz
+                    bestSz := sz
+                    k      := i + 2
+                    top    := low[i]
+                    bot    := high[i + 2]
+        else
+            if low[i + 2] > high[i]
+                sz = low[i + 2] - high[i]
+                if sz > bestSz
+                    bestSz := sz
+                    k      := i + 2
+                    top    := low[i + 2]
+                    bot    := high[i]
+    [k, top, bot]
+
+// Demand / Supply: ฐาน (base) แท่งเล็ก 1–N แท่ง ตามด้วยแท่ง impulse
+// คืนค่า [top, bottom, offset ซ้ายสุดของ base, offset ของแท่ง impulse, ชนิด RBD/DBD/DBR/RBR]
+f_findSD(bool bull, int n) =>
+    float  zt = na
+    float  zb = na
+    int    zk = na
+    int    zi = na
+    string ty = ""
+    for i = 0 to n - 1
+        bd  = math.abs(close[i] - open[i])
+        imp = bd >= impAtr * atrV and (bull ? close[i] > open[i] : close[i] < open[i])
+        if imp
+            int   cnt = 0
+            float hB  = na
+            float lB  = na
+            for j = i + 1 to i + maxBase
+                if math.abs(close[j] - open[j]) <= baseAtr * atrV
+                    cnt += 1
+                    if bull
+                        lB := na(lB) ? low[j] : math.min(lB, low[j])
+                        hB := na(hB) ? math.max(open[j], close[j]) : math.max(hB, math.max(open[j], close[j]))
+                    else
+                        hB := na(hB) ? high[j] : math.max(hB, high[j])
+                        lB := na(lB) ? math.min(open[j], close[j]) : math.min(lB, math.min(open[j], close[j]))
+                else
+                    break
+            if cnt > 0 and hB > lB
+                if na(zk) or (bull ? lB < zb : hB > zt)
+                    zt := hB
+                    zb := lB
+                    zk := i + cnt
+                    zi := i
+                    pre     = i + cnt + 1
+                    preBull = close[pre] > open[pre]
+                    ty := bull ? (preBull ? "RBR" : "DBR") : (preBull ? "RBD" : "DBD")
+    [zt, zb, zk, zi, ty]
+
+// ประเมินคุณภาพโซน → [Fresh, Displacement, Premium/Discount, ขนาดพอดี, อยู่ที่จุด Sweep]
+// kAfter = offset ของแท่งสุดท้ายที่ยังเป็นส่วนของการเกิดโซน (แท่งที่ใหม่กว่านี้ใช้เช็ค Fresh)
+f_zoneEval(bool bull, float top, float bot, int kAfter, bool isSD, float legMid, float swLvl) =>
+    bool fr = true
+    if kAfter >= 1
+        for m = 0 to kAfter - 1
+            if bull ? low[m] <= top : high[m] >= bot
+                fr := false
+                break
+    bool dp = isSD
+    if not isSD and kAfter >= 0
+        lo = math.max(0, kAfter - 2)
+        for m = lo to kAfter
+            bd = math.abs(close[m] - open[m])
+            if bd >= impAtr * atrV and (bull ? close[m] > open[m] : close[m] < open[m])
+                dp := true
+            if bull ? high[m + 2] < low[m] : low[m + 2] > high[m]
+                dp := true
+    pd = bull ? (top + bot) / 2 <= legMid : (top + bot) / 2 >= legMid
+    sz = maxZAtr == 0 or (top - bot) <= maxZAtr * atrV
+    sw = bull ? bot <= swLvl : top >= swLvl
+    // LTF: แท่ง impulse ที่ออกจากโซน (offset kAfter-2 .. kAfter)
+    bool  la = false
+    bool  li = false
+    float ld = 0.0
+    // Leg-out: ราคาวิ่งออกจากโซนไกลแค่ไหน
+    float lx = na
+    if kAfter >= 0
+        lo2 = math.max(0, kAfter - 2)
+        for m = lo2 to kAfter
+            if ltfHas[m]
+                la := true
+                if bull ? ltfFvgB[m] : ltfFvgS[m]
+                    li := true
+                ld := math.max(ld, bull ? ltfDelta[m] : -ltfDelta[m])
+        for m = 0 to kAfter
+            lx := na(lx) ? (bull ? high[m] : low[m]) : (bull ? math.max(lx, high[m]) : math.min(lx, low[m]))
+    zh  = top - bot
+    dep = depMin == 0 or (zh > 0 and not na(lx) and (bull ? lx - top : bot - lx) >= depMin * zh)
+    lOk = not (useLtfZ and reqLtfImb) or not la or li
+    lI  = useLtfZ and li
+    lD  = useLtfZ and la and ld * 100 >= ltfDMin
+    [fr, dp, pd, sz, sw, lOk, lI, lD, dep]
+
+// Fib คัดโซน: Bull = โซนต้องลงไปถึงระดับ Fib (ฝั่ง Discount ลึก) · Bear = ขึ้นไปถึง (Premium ลึก)
+f_fibOk(bool bull, float top, float bot, float fibP, float tol) =>
+    fibHow == "แตะ" ? (bull ? bot <= fibP + tol : top >= fibP - tol) : (bull ? top <= fibP + tol : bot >= fibP - tol)
+
+f_activate(Sig s, array<Sig> arr) =>
+    col = s.bull ? bullCol : bearCol
+    nx  = bar_index + zExt
+    if not s.drawn
+        f_draw(s, false)
+    else
+        if not na(s.lb)
+            s.lb.set_text("SFP" + (s.tag == "Swing" ? "" : " · " + s.tag))
+            s.lb.set_color(col)
+            s.lb.set_textcolor(color.white)
+        if not na(s.ln)
+            s.ln.set_color(col)
+        if not na(s.wk)
+            s.wk.set_color(col)
+    if showMss and not na(s.cl)
+        s.cl.set_x2(bar_index)
+        s.cl.set_color(col)
+        s.cl.set_style(line.style_solid)
+        s.cl.set_width(2)
+        s.ml := label.new(math.round((s.trigBar + bar_index) / 2), s.trig, "MSS", style = s.bull ? label.style_label_down : label.style_label_up, color = color.new(color.black, 100), textcolor = col, size = size.tiny)
+    n = math.max(3, math.min(60, bar_index - s.bar + 3))
+    float entryP = na
+    bool  klMiss = false
+    // ── MSNR ──
+    if useMsnr
+        [mp, mk, np2, nk] = f_findMSNR(s.bull, n)
+        nm = s.bull ? "V" : "A"
+        if not na(mp)
+            s.m1P := mp
+            s.m1  := line.new(bar_index - mk, mp, nx, mp, color = col, width = 2)
+            s.m1N := nm + " · Main"
+            s.m1L := label.new(nx, mp, nm + " · Main · Fresh", style = label.style_label_left, color = color.new(col, 85), textcolor = col, size = size.tiny)
+        if msnrNear and not na(np2)
+            s.m2P := np2
+            s.m2  := line.new(bar_index - nk, np2, nx, np2, color = color.new(col, 30), width = 1, style = line.style_dashed)
+            s.m2N := nm + " · Near"
+            s.m2L := label.new(nx, np2, nm + " · Near · Fresh", style = label.style_label_left, color = color.new(col, 88), textcolor = color.new(col, 20), size = size.tiny)
+        entryP := entryAt == "Main" ? mp : (not na(np2) ? np2 : mp)
+    // ── Zone (OB / Demand-Supply) + Confluence (A/V, SBR/RBS, QM) ──
+    if useConf
+        // 1) ระดับ confluence
+        array<float>  cP = array.new<float>()
+        array<string> cN = array.new<string>()
+        array<int>    cB = array.new<int>()
+        if useA
+            [mp, mk, np2, nk] = f_findMSNR(s.bull, n)
+            nm = s.bull ? "V" : "A"
+            if not na(mp)
+                cP.push(mp)
+                cN.push(nm)
+                cB.push(bar_index - mk)
+            if not na(np2)
+                cP.push(np2)
+                cN.push(nm)
+                cB.push(bar_index - nk)
+        if useSBR
+            // SBR / RBS = body ของแท่ง swing ที่เป็นระดับ MSS (Bear: ก้น body ของ swing low · Bull: หัว body ของ swing high)
+            // = แนวรับ/ต้านเดิมที่ถูก MSS ทุบ → หลัง MSS กลายเป็นแนวต้าน/รับ
+            kS = bar_index - s.trigBar
+            if kS >= 0 and kS < 400
+                sp = s.bull ? math.max(open[kS], close[kS]) : math.min(open[kS], close[kS])
+                if s.bull ? (sp < close and sp > s.ext) : (sp > close and sp < s.ext)
+                    cP.push(sp)
+                    cN.push(s.bull ? "RBS" : "SBR")
+                    cB.push(s.trigBar)
+        if useQM
+            [qp0, qb] = f_findQM(s.bull, s.trigBar)
+            if not na(qb)
+                kq = bar_index - qb
+                if kq >= 0 and kq < 400
+                    qp = s.bull ? math.min(open[kq], close[kq]) : math.max(open[kq], close[kq])
+                    if s.bull ? (qp > s.ext and qp < close) : (qp < s.ext and qp > close)
+                        cP.push(qp)
+                        cN.push("QM")
+                        cB.push(qb)
+        // 2) กลางขา (สำหรับ Premium / Discount)
+        float legY = na
+        for m = 0 to n
+            legY := na(legY) ? (s.bull ? high[m] : low[m]) : (s.bull ? math.max(legY, high[m]) : math.min(legY, low[m]))
+        legMid = (s.ext + legY) / 2
+        // Fib: 1 = ปลายไส้ sweep · 0 = ยอดขา MSS
+        fibP  = legY + fibLvl * (s.ext - legY)
+        fTolV = fibTol * atrV
+        useFb = fibMode != "Off"
+        fibF  = fibMode == "ตัวกรอง"
+        s.legHi := legY
+        // 3) หาโซน + กรอง + ให้คะแนน
+        array<float>  zT = array.new<float>()
+        array<float>  zB = array.new<float>()
+        array<int>    zK = array.new<int>()
+        array<string> zN = array.new<string>()
+        array<int>    zS = array.new<int>()
+        array<bool>   zO = array.new<bool>()
+        array<bool>   zF = array.new<bool>()
+        if useOBz
+            [k, t, b] = f_findOB(s.bull, n)
+            if not na(k)
+                [fr, dp, pd, sz, sw, lOk, lI, lD, dep] = f_zoneEval(s.bull, t, b, k - 1, false, legMid, s.lvl)
+                fb = f_fibOk(s.bull, t, b, fibP, fTolV)
+                if (not reqFresh or fr) and (not reqDisp or dp) and (not reqPD or pd) and sz and lOk and dep
+                    zT.push(t)
+                    zB.push(b)
+                    zK.push(k)
+                    zN.push("OB")
+                    zS.push((fr ? 1 : 0) + (dp ? 1 : 0) + (pd ? 1 : 0) + (sz ? 1 : 0) + (sw ? 1 : 0) + (lI ? 1 : 0) + (lD ? 1 : 0) + (dep and depMin > 0 ? 1 : 0) + (fibMode == "คะแนน ★" and fb ? 1 : 0))
+                    zO.push(true)
+                    zF.push(fb)
+        if useSDz
+            [st, sb2, sk, si, sty] = f_findSD(s.bull, n)
+            if not na(sk)
+                [fr, dp, pd, sz, sw, lOk, lI, lD, dep] = f_zoneEval(s.bull, st, sb2, si, true, legMid, s.lvl)
+                fb = f_fibOk(s.bull, st, sb2, fibP, fTolV)
+                if (not reqFresh or fr) and (not reqDisp or dp) and (not reqPD or pd) and sz and lOk and dep
+                    zT.push(st)
+                    zB.push(sb2)
+                    zK.push(sk)
+                    zN.push((s.bull ? "Demand " : "Supply ") + sty)
+                    zS.push((fr ? 1 : 0) + (dp ? 1 : 0) + (pd ? 1 : 0) + (sz ? 1 : 0) + (sw ? 1 : 0) + (lI ? 1 : 0) + (lD ? 1 : 0) + (dep and depMin > 0 ? 1 : 0) + (fibMode == "คะแนน ★" and fb ? 1 : 0))
+                    zO.push(false)
+                    zF.push(fb)
+        // + คะแนนจากระดับ confluence ในโซน (สูงสุด 3)
+        for [zi, zt] in zT
+            lo  = zB.get(zi) - confTol * atrV
+            hi  = zt + confTol * atrV
+            int cnt = 0
+            for p in cP
+                if p >= lo and p <= hi
+                    cnt += 1
+            zS.set(zi, zS.get(zi) + math.min(cnt, 3))
+        // + คะแนนเมื่อ OB ซ้อนกับ Demand/Supply
+        bool overlap = false
+        if zT.size() == 2
+            overlap := math.min(zT.get(0), zT.get(1)) >= math.max(zB.get(0), zB.get(1))
+            if overlap
+                zS.set(0, zS.get(0) + 1)
+                zS.set(1, zS.get(1) + 1)
+        // 4) เลือกโซนที่ดีที่สุด
+        // โหมดตัวกรอง: เลือกโซนที่ผ่าน Fib ก่อน · ไม่มี → ใช้โซนดีสุดแบบ "รอ Fib" (รอขา MSS วิ่งต่อจนโซนผ่าน)
+        int best = na
+        for [zi, sc] in zS
+            if sc >= minScore and (not fibF or zF.get(zi)) and (na(best) or sc > zS.get(best))
+                best := zi
+        bool waitFib = false
+        if fibF and na(best)
+            for [zi, sc] in zS
+                if sc >= minScore and (na(best) or sc > zS.get(best))
+                    best := zi
+            waitFib := not na(best)
+        s.armed := not waitFib
+        if not na(best)
+            s.zTop := zT.get(best)
+            s.zBot := zB.get(best)
+        // 5) วาดโซนที่ผ่านเกณฑ์
+        for [zi, sc] in zS
+            if sc >= minScore
+                isOB  = zO.get(zi)
+                zc    = isOB ? (s.bull ? obBullCol : obBearCol) : (s.bull ? sdBullCol : sdBearCol)
+                isBst = not na(best) and zi == best
+                bxz   = box.new(bar_index - zK.get(zi), zT.get(zi), nx, zB.get(zi), border_color = color.new(zc, isBst ? 20 : 55), border_width = isBst ? 2 : 1, bgcolor = zc, text = zN.get(zi) + " ★" + str.tostring(sc) + (fibF and not zF.get(zi) ? " · ยังไม่ถึง Fib" : ""), text_size = size.tiny, text_color = color.new(chart.fg_color, isBst ? 10 : 45), text_halign = text.align_right)
+                if isBst
+                    s.bx   := bxz
+                    s.zTxt := zN.get(zi) + " ★" + str.tostring(sc)
+                else
+                    s.sx := bxz
+        // 6) จุดเข้าในโซนที่ดีที่สุด
+        float  pick  = na
+        int    pickB = na
+        string pickN = ""
+        if not na(best)
+            t      = zT.get(best)
+            b      = zB.get(best)
+            lo     = b - confTol * atrV
+            hi     = t + confTol * atrV
+            string cfTxt = ""
+            string klTx = ""
+            for [i, p] in cP
+                if p >= lo and p <= hi
+                    // Key Level: ระดับต้องซ้อนโซน TF ใหญ่ด้วย
+                    [kOk, kTx] = f_klCheck(s.bull, p)
+                    if not useKL or kOk
+                        if not str.contains(cfTxt, cN.get(i))
+                            cfTxt := cfTxt + " + " + cN.get(i)
+                        bool klDeep  = useKL and klPick == "โซนสุดท้าย (ลึกสุด)"
+                        bool klNear  = useKL and klPick == "ใกล้ราคาสุด"
+                        bool nearest = klNear or (not klDeep and entryAt == "Nearest")
+                        better = na(pick) or (nearest ? (s.bull ? p > pick : p < pick) : (s.bull ? p < pick : p > pick))
+                        if better
+                            pick  := p
+                            pickB := cB.get(i)
+                            klTx  := kTx
+            if na(pick) and not useKL
+                pick  := s.bull ? t : b
+                pickB := bar_index - zK.get(best)
+            if na(pick)
+                klMiss := true
+            ovTxt = overlap ? " + " + zN.get(best == 0 ? 1 : 0) : ""
+            pickN := zN.get(best) + ovTxt + " ★" + str.tostring(zS.get(best)) + cfTxt + (klTx != "" ? " · Key " + klTx : "")
+        else if cP.size() > 0 and fallMode != "ไม่ใช้"
+            // ไม่มีโซน → ใช้ระดับ confluence ที่ใกล้สุด · "ต้องผ่าน Fib": ระดับต้องผ่าน Fib ด้วย
+            fibFall = fibF and fallMode == "ต้องผ่าน Fib"
+            for [i, p] in cP
+                if (not useKL or f_klPass(s.bull, p)) and (not fibFall or f_fibOk(s.bull, p, p, fibP, fTolV)) and (na(pick) or (s.bull ? p > pick : p < pick))
+                    pick  := p
+                    pickB := cB.get(i)
+                    pickN := cN.get(i) + " (ไม่มีโซนผ่านเกณฑ์)"
+            if fibFall and na(pick)
+                // ยังไม่มีระดับไหนถึง Fib → ใช้ระดับลึกสุดแบบ "รอ Fib"
+                for [i, p] in cP
+                    if (not useKL or f_klPass(s.bull, p)) and (na(pick) or (s.bull ? p < pick : p > pick))
+                        pick  := p
+                        pickB := cB.get(i)
+                        pickN := cN.get(i) + " (ไม่มีโซนผ่านเกณฑ์)"
+                s.armed := false
+                s.zTop  := pick
+                s.zBot  := pick
+            if useKL and na(pick)
+                klMiss := true
+        if not na(pick)
+            tipL = "Entry: " + str.tostring(pick, format.mintick) + "\n" + pickN
+            for [zi, zt] in zT
+                tipL := tipL + "\n" + zN.get(zi) + " ★" + str.tostring(zS.get(zi)) + ": " + str.tostring(zB.get(zi), format.mintick) + " – " + str.tostring(zt, format.mintick)
+            for [i, p] in cP
+                tipL := tipL + "\n" + cN.get(i) + ": " + str.tostring(p, format.mintick)
+            if useFb
+                tipL := tipL + "\nFib " + str.tostring(fibLvl) + ": " + str.tostring(fibP, format.mintick) + " (" + fibMode + " · " + fibHow + ")"
+            s.m1P := pick
+            s.m1N := "Entry · " + pickN
+            s.m1  := line.new(pickB, pick, nx, pick, color = col, width = 2)
+            s.m1L := label.new(nx, pick, s.m1N + (s.armed ? " · Fresh" : " · รอ Fib"), style = label.style_label_left, color = color.new(col, 85), textcolor = col, size = size.tiny, tooltip = tipL)
+            entryP := pick
+        if showAllLv and cP.size() > 0
+            s.xl := array.new<line>()
+            s.xb := array.new<label>()
+            for [i, p] in cP
+                if p != pick
+                    s.xl.push(line.new(cB.get(i), p, nx, p, color = color.new(col, 60), style = line.style_dotted))
+                    s.xb.push(label.new(nx, p, cN.get(i), style = label.style_label_left, color = color.new(col, 92), textcolor = color.new(col, 30), size = size.tiny))
+        if showFib and useFb
+            if na(s.xl)
+                s.xl := array.new<line>()
+            if na(s.xb)
+                s.xb := array.new<label>()
+            fc = color.new(chart.fg_color, 40)
+            s.f0  := line.new(s.bar, legY, nx, legY, color = fc, style = line.style_solid)
+            s.fm  := line.new(s.bar, fibP, nx, fibP, color = color.new(bearCol, 20), width = 2)
+            s.xl.push(line.new(s.bar, s.ext, nx, s.ext, color = fc, style = line.style_solid))
+            s.f0L := label.new(nx, legY, "0 (" + str.tostring(legY, format.mintick) + ")", style = label.style_label_left, color = color.new(color.black, 100), textcolor = fc, size = size.tiny)
+            s.fmL := label.new(nx, fibP, str.tostring(fibLvl) + " (" + str.tostring(fibP, format.mintick) + ")", style = label.style_label_left, color = color.new(color.black, 100), textcolor = bearCol, size = size.tiny)
+            s.xb.push(label.new(nx, s.ext, "1 (" + str.tostring(s.ext, format.mintick) + ")", style = label.style_label_left, color = color.new(color.black, 100), textcolor = fc, size = size.tiny))
+    // ── Sweep wick / OB / FVG ──
+    if wickZone
+        top = s.bull ? s.edge : s.ext
+        bot = s.bull ? s.ext : s.edge
+        zc  = s.bull ? obBullCol : obBearCol
+        s.bx := box.new(s.bar, top, nx, bot, border_color = color.new(zc, 50), bgcolor = zc, text = "SFP", text_size = size.tiny, text_color = color.new(chart.fg_color, 40), text_halign = text.align_right)
+        entryP := s.edge
+    if useOB
+        [k, t, b] = f_findOB(s.bull, n)
+        if not na(k)
+            zc = s.bull ? obBullCol : obBearCol
+            s.bx := box.new(bar_index - k, t, nx, b, border_color = color.new(zc, 40), bgcolor = zc, text = "OB", text_size = size.tiny, text_color = color.new(chart.fg_color, 30), text_halign = text.align_right)
+            if na(entryP)
+                entryP := s.bull ? t : b
+    if useFVG
+        [k2, t2, b2] = f_findFVG(s.bull, n)
+        if not na(k2)
+            fc = s.bull ? fvgBullCol : fvgBearCol
+            s.fx := box.new(bar_index - k2, t2, nx, b2, border_color = color.new(fc, 50), bgcolor = fc, text = "FVG", text_size = size.tiny, text_color = color.new(chart.fg_color, 30), text_halign = text.align_right)
+            if na(entryP)
+                entryP := s.bull ? t2 : b2
+    // ── Entry / SL / TP ──
+    noEntry = na(entryP)
+    s.entry := noEntry ? close : entryP
+    // SL: เลยขอบนอกของโซนเข้า (หรือปลายไส้ sweep)
+    if slMode == "Fixed"
+        fixDist = slFixU == "Points" ? slFix * syminfo.mintick : slFixU == "Price" ? slFix : slFix * atrV
+        s.sl := s.bull ? s.entry - fixDist : s.entry + fixDist
+    else
+        float distal = s.ext
+        if slMode == "Zone" and not na(s.bx)
+            distal := s.bull ? s.bx.get_bottom() : s.bx.get_top()
+        s.sl := s.bull ? math.min(distal, s.entry) - slBuf * atrV : math.max(distal, s.entry) + slBuf * atrV
+    risk  = math.abs(s.entry - s.sl)
+    slPts = risk / syminfo.mintick
+    s.slV := slUnit == "Points" ? slPts : slUnit == "Price" ? risk : risk / atrV
+    slTooBig = slMax > 0 and s.slV > slMax
+    // TP ยังไม่ตั้ง — ตั้ง TP / SL ตอนราคาเข้า Entry จริงเท่านั้น (f_onFill)
+    reason = slTooBig ? 1 : noEntry ? (klMiss ? 4 : 3) : 0
+    if reason != 0
+        // ไม่เข้าออเดอร์ ลบ setup ทิ้ง
+        f_delSig(s)
+    else
+        s.filled := false
+        tr = Trade.new(s.bull, bar_index, s.entry, s.sl, na, false, na, s.ext)
+        tr.armed := s.armed
+        tr.legHi := s.legHi
+        trades.push(tr)
+        s.tr   := tr
+        s.born := bar_index
+        arr.push(s)
+        if arr.size() > maxShow
+            old = arr.shift()
+            // setup เก่าที่ยังไม่ได้เข้า ถูก setup ใหม่ฝั่งเดียวกันแทน → ไม่นับในสถิติ
+            if not old.filled and not na(old.tr)
+                old.tr.dead := true
+            f_delSig(old)
+        alert((s.bull ? "Bullish" : "Bearish") + " SFP + MSS | " + syminfo.ticker + " " + timeframe.period + " | " + s.tag + " " + str.tostring(s.lvl, format.mintick) + " | Limit Entry " + str.tostring(s.entry, format.mintick) + " | SL " + str.tostring(s.sl, format.mintick) + " (" + str.tostring(slPts, "#") + " pts) · TP ตั้งตอนเข้า" + (s.armed ? "" : " · รอขา MSS ถึง Fib"), alert.freq_once_per_bar_close)
+    reason
+
+// TP = liquidity ฝั่งตรงข้ามที่ยังไม่ถูกกวาด ณ ตอนเข้าออเดอร์ (ไม่ใช้ RR คงที่)
+f_findTp(bool bull, float en, float sl) =>
+    float  tpP    = na
+    string tpTag  = ""
+    float  tpK    = na
+    string tpKTag = ""
+    risk = math.abs(en - sl)
+    lim  = bull ? math.max(en, close) : math.min(en, close)
+    if risk > 0
+        arrL = bull ? highsLv : lowsLv
+        for lv in arrL
+            if bull ? lv.price > lim : lv.price < lim
+                if math.abs(lv.price - en) / risk >= tpMinRR
+                    tg = lv.tag == "Swing" ? (bull ? "Swing H" : "Swing L") : lv.tag
+                    if na(tpP) or (bull ? lv.price < tpP : lv.price > tpP)
+                        tpP   := lv.price
+                        tpTag := tg
+                    if lv.tag != "Swing" and (na(tpK) or (bull ? lv.price < tpK : lv.price > tpK))
+                        tpK    := lv.price
+                        tpKTag := tg
+        if tpInt
+            arrP = bull ? ihP : ilP
+            arrB = bull ? ihB : ilB
+            for [i, p] in arrP
+                if (bull ? p > lim : p < lim) and math.abs(p - en) / risk >= tpMinRR and (na(tpP) or (bull ? p < tpP : p > tpP))
+                    // internal swing ต้องยังไม่ถูกกวาด
+                    kb = bar_index - arrB.get(i)
+                    bool taken = false
+                    if kb > 0
+                        for m = 0 to math.min(kb - 1, 300)
+                            if bull ? high[m] > p : low[m] < p
+                                taken := true
+                                break
+                    if not taken
+                        tpP   := p
+                        tpTag := bull ? "iH" : "iL"
+        if tpPick == "Key liquidity ก่อน" and not na(tpK)
+            tpP   := tpK
+            tpTag := tpKTag
+    [tpP, tpTag]
+
+// เข้าออเดอร์แล้ว → ตั้ง TP + วาด TP / SL
+f_onFill(Sig s, float tp, string tag) =>
+    col  = s.bull ? bullCol : bearCol
+    nx   = bar_index + zExt
+    risk = math.abs(s.entry - s.sl)
+    s.tp  := tp
+    s.rrv := risk > 0 ? math.abs(tp - s.entry) / risk : 0.0
+    tpTxt = "TP " + tag + " · " + str.tostring(s.rrv, "#.#") + "R"
+    slTxt = "SL · " + str.tostring(risk / syminfo.mintick, "#") + " pts"
+    if showTP
+        s.tpl  := line.new(bar_index, tp, nx, tp, color = col, style = line.style_dashed)
+        s.sll  := line.new(bar_index, s.sl, nx, s.sl, color = color.new(color.gray, 20), style = line.style_dashed)
+        s.tpLb := label.new(nx, tp, tpTxt, style = label.style_label_left, color = color.new(col, 80), textcolor = col, size = size.tiny)
+        s.slLb := label.new(nx, s.sl, slTxt, style = label.style_label_left, color = color.new(color.gray, 80), textcolor = color.gray, size = size.tiny)
+    if not na(s.m1L)
+        s.m1L.set_text(s.m1N + " · Filled")
+    alert((s.bull ? "Buy" : "Sell") + " filled | " + syminfo.ticker + " " + timeframe.period + " | Entry " + str.tostring(s.entry, format.mintick) + " | SL " + str.tostring(s.sl, format.mintick) + " | " + tpTxt + " " + str.tostring(tp, format.mintick), alert.freq_once_per_bar_close)
+
+f_rejTxt(int r, Sig s) =>
+    r == 1 ? "✖ SL เกิน (" + str.tostring(s.slV, "#.##") + " " + slUnit + ")" : r == 4 ? "✖ ไม่มี Key Level (MSNR ไม่ซ้อนโซน TF ใหญ่)" : "✖ ไม่มีจุดเข้า"
+
+// เช็คลำดับ Entry → SL / TP ด้วยแท่ง LTF (ไม่มีข้อมูล LTF = ใช้แท่งปัจจุบัน)
+// คืน [filled, เพิ่งเข้าแท่งนี้, res]  res: 0 ยังไม่จบ · 1 TP · -1 SL
+// ยังไม่เข้า = ไม่สน TP/SL · แท่งที่เพิ่งเข้า: เช็ค SL ได้ แต่ TP เริ่มนับแท่งถัดไป (TP ตั้งตอนเข้า)
+f_resolve(bool bull, float en, float sl, float tp, bool wasFilled) =>
+    bool f   = wasFilled
+    bool nf  = false
+    int  res = 0
+    n   = ltfH.size()
+    cnt = n > 0 ? n : 1
+    for i = 0 to cnt - 1
+        h = n > 0 ? ltfH.get(i) : high
+        l = n > 0 ? ltfL.get(i) : low
+        if not f
+            if bull ? l <= en : h >= en
+                f  := true
+                nf := true
+                if bull ? l <= sl : h >= sl
+                    res := -1
+                    break
+        else
+            if bull ? l <= sl : h >= sl
+                res := -1
+                break
+            if not nf and not na(tp) and (bull ? h >= tp : l <= tp)
+                res := 1
+                break
+    [f, nf, res]
+
+// จบ setup: ทำให้จาง + แปะป้ายผล (หรือลบทิ้งถ้าปิด keepDone)
+f_finish(Sig s, string res, color rc, float ry, array<Sig> doneArr) =>
+    if keepDone
+        gc = color.new(color.gray, 55)
+        if not na(s.lb)
+            s.lb.set_color(color.new(color.gray, 60))
+            s.lb.set_textcolor(color.new(color.white, 40))
+        if not na(s.ln)
+            s.ln.set_color(gc)
+        if not na(s.wk)
+            s.wk.set_color(gc)
+        if not na(s.cl)
+            s.cl.set_color(gc)
+        if not na(s.ml)
+            s.ml.set_textcolor(gc)
+        if not na(s.m1)
+            s.m1.set_x2(bar_index)
+            s.m1.set_color(gc)
+        if not na(s.m2)
+            s.m2.set_x2(bar_index)
+            s.m2.set_color(gc)
+        if not na(s.tpl)
+            s.tpl.set_x2(bar_index)
+            s.tpl.set_color(gc)
+        if not na(s.sll)
+            s.sll.set_x2(bar_index)
+            s.sll.set_color(gc)
+        if not na(s.bx)
+            s.bx.set_right(bar_index)
+            s.bx.set_bgcolor(color.new(rc, 90))
+            s.bx.set_border_color(color.new(rc, 65))
+            s.bx.set_text_color(color.new(color.gray, 40))
+        if not na(s.sx)
+            s.sx.set_right(bar_index)
+            s.sx.set_bgcolor(color.new(color.gray, 92))
+            s.sx.set_border_color(color.new(color.gray, 75))
+            s.sx.set_text_color(color.new(color.gray, 50))
+        if not na(s.fx)
+            s.fx.set_right(bar_index)
+            s.fx.set_bgcolor(color.new(color.gray, 92))
+        if not na(s.f0)
+            s.f0.set_x2(bar_index)
+            s.f0.set_color(gc)
+        if not na(s.fm)
+            s.fm.set_x2(bar_index)
+            s.fm.set_color(gc)
+        if not na(s.f0L)
+            s.f0L.delete()
+        if not na(s.fmL)
+            s.fmL.delete()
+        if not na(s.xl)
+            for l in s.xl
+                l.set_x2(bar_index)
+                l.set_color(gc)
+        if not na(s.xb)
+            for x in s.xb
+                x.delete()
+        if not na(s.tpLb)
+            s.tpLb.delete()
+        if not na(s.slLb)
+            s.slLb.delete()
+        if not na(s.m1L)
+            s.m1L.delete()
+        if not na(s.m2L)
+            s.m2L.delete()
+        s.rl := label.new(bar_index, ry, res, style = label.style_label_left, color = color.new(rc, 75), textcolor = rc, size = size.tiny, tooltip = s.m1N)
+        doneArr.push(s)
+        if doneArr.size() > maxDone
+            f_delSig(doneArr.shift())
+    else
+        f_delSig(s)
+
+// FVG ของแท่ง MSS (เช็คที่แท่งถัดจากแท่ง MSS): Bull low > high แท่งก่อน MSS · Bear high < low แท่งก่อน MSS
+f_fvgOk(Sig s) =>
+    s.bull ? low > s.fvgRef : high < s.fvgRef
+
+// ราคาแตะ POI (Entry) แต่แท่งนั้นยังไม่ถึงระดับ Fib → ยังไม่เข้า · ทำเครื่องหมาย poiHit (Entry ที่ลึกกว่า Fib แตะเมื่อไหร่ก็ถึง Fib แล้ว)
+f_poiEarly(bool bull, float en, float ext, float leg) =>
+    bool r = false
+    if poiFibX and useConf and fibMode != "Off" and not na(leg) and not na(en)
+        fp  = leg + fibLvl * (ext - leg)
+        tol = fibTol * atrV
+        r := bull ? (low <= en and low > fp + tol) : (high >= en and high < fp - tol)
+    r
+
+// อัปเดต setup ที่ active: เช็ค Entry fill (→ ตั้ง TP/SL) → TP / SL / ไม่ได้เข้า / หมดอายุ  + สถานะ Fresh
+f_updActive(array<Sig> arr, array<Sig> doneArr, bool canAct) =>
+    bool touched = false
+    if arr.size() > 0
+        for i = arr.size() - 1 to 0
+            s = arr.get(i)
+            live = bar_index > s.born
+            string res = ""
+            color  rc  = color.gray
+            float  ry  = close
+            if canAct and live and not s.armed
+                // ยังรอ Fib: ราคาย้อนมาแตะโซนก่อนขา MSS ถึง Fib = ยกเลิก
+                if s.bull ? low <= s.zTop : high >= s.zBot
+                    res := "ยกเลิก · โซนไม่ถึง Fib"
+                    ry  := s.entry
+                    if not na(s.tr)
+                        s.tr.dead := true
+                else if s.bull ? close < s.ext : close > s.ext
+                    res := "ไม่ได้เข้า · ปิดเลยไส้"
+                    ry  := s.ext
+                else if fillBars > 0 and bar_index - s.born >= fillBars
+                    res := "ไม่ได้เข้า · หมดเวลา"
+                    ry  := s.entry
+                else if maxAge > 0 and bar_index - s.bar > maxAge
+                    res := "หมดอายุ"
+                    if not na(s.tr)
+                        s.tr.dead := true
+            else if canAct and live and not s.filled and s.poiX
+                // แตะ POI แล้วขาทำ High/Low ใหม่ = ยกเลิกโซน
+                res := "ยกเลิก · แตะ POI แล้วทำ" + (s.bull ? " High" : " Low") + " ใหม่"
+                ry  := s.entry
+            else if canAct and live and not s.filled and f_poiEarly(s.bull, s.entry, s.ext, s.legHi)
+                // แตะ POI แต่ยังไม่ถึง Fib = ยังไม่เข้า · โซนยังใช้ได้จนกว่าจะทำ High/Low ใหม่
+                s.poiHit := true
+            else if canAct and live
+                [f, nf, r] = f_resolve(s.bull, s.entry, s.sl, s.tp, s.filled)
+                s.filled := f
+                if r == -1
+                    res := "SL ✖ -1R"
+                    rc  := lossC
+                    ry  := s.sl
+                else if r == 1
+                    res := "TP ✔ +" + str.tostring(s.rrv, "#.#") + "R"
+                    rc  := winC
+                    ry  := s.tp
+                else if nf
+                    [tpN, tgN] = f_findTp(s.bull, s.entry, s.sl)
+                    if na(tpN)
+                        res := "ยกเลิก · ไม่มีเป้า TP ตอนเข้า"
+                        ry  := s.entry
+                    else
+                        f_onFill(s, tpN, tgN)
+                else if not s.filled and (s.bull ? close < s.ext : close > s.ext)
+                    res := "ไม่ได้เข้า · ปิดเลยไส้"
+                    ry  := s.ext
+                else if not s.filled and fillBars > 0 and bar_index - s.born >= fillBars
+                    res := "ไม่ได้เข้า · หมดเวลา"
+                    ry  := s.entry
+                else if maxAge > 0 and bar_index - s.bar > maxAge
+                    res := "หมดอายุ"
+                    if not s.filled and not na(s.tr)
+                        s.tr.dead := true
+            if res != ""
+                f_finish(s, res, rc, ry, doneArr)
+                arr.remove(i)
+            else
+                nx = bar_index + zExt
+                if not na(s.m1)
+                    if live and s.m1Fresh and (s.bull ? low <= s.m1P : high >= s.m1P)
+                        s.m1Fresh := false
+                        touched   := true
+                        s.m1.set_style(line.style_dotted)
+                        s.m1L.set_text(s.m1N + (s.filled ? " · Filled" : " · Tested"))
+                    s.m1.set_x2(nx)
+                    s.m1L.set_x(nx)
+                if not na(s.m2)
+                    if live and s.m2Fresh and (s.bull ? low <= s.m2P : high >= s.m2P)
+                        s.m2Fresh := false
+                        touched   := true
+                        s.m2.set_style(line.style_dotted)
+                        s.m2L.set_text(s.m2N + " · Tested")
+                    s.m2.set_x2(nx)
+                    s.m2L.set_x(nx)
+                if not na(s.bx)
+                    if live and high >= s.bx.get_bottom() and low <= s.bx.get_top()
+                        touched := true
+                    s.bx.set_right(nx)
+                if not na(s.fx)
+                    if live and high >= s.fx.get_bottom() and low <= s.fx.get_top()
+                        touched := true
+                    s.fx.set_right(nx)
+                if not na(s.sx)
+                    if live and high >= s.sx.get_bottom() and low <= s.sx.get_top()
+                        touched := true
+                    s.sx.set_right(nx)
+                if not na(s.xl)
+                    for l in s.xl
+                        l.set_x2(nx)
+                if not na(s.xb)
+                    for x in s.xb
+                        x.set_x(nx)
+                if not na(s.f0)
+                    s.f0.set_x2(nx)
+                    s.f0L.set_x(nx)
+                if not na(s.fm)
+                    s.fm.set_x2(nx)
+                    s.fmL.set_x(nx)
+                if not na(s.tpl)
+                    s.tpl.set_x2(nx)
+                if not na(s.sll)
+                    s.sll.set_x2(nx)
+                if not na(s.tpLb)
+                    s.tpLb.set_x(nx)
+                if not na(s.slLb)
+                    s.slLb.set_x(nx)
+    touched
+
+// MSS ตัดสินที่แท่งแรกที่ราคาไปถึงเลยระดับ:
+//   ปิดเนื้อเทียนเลยระดับ (+ displacement ถ้าเปิด) = MSS
+//   แตะ/ทะลุแค่ไส้ (หรือไม่ผ่าน displacement) = ยกเลิก setup → รอ sweep ใหม่
+f_broke(Sig s) =>
+    s.bull ? ((fullBody ? bb > s.trig : close > s.trig) and dispBull) : ((fullBody ? bt < s.trig : close < s.trig) and dispBear)
+
+f_reach(Sig s) =>
+    s.bull ? high > s.trig : low < s.trig
+
+// ระดับ MSS = swing ที่ส่งราคาขึ้นไป sweep (bear) / ลงไป sweep (bull)
+// bear: low ต่ำสุดหลัง swing high ล่าสุดก่อนแท่ง sweep = จุดเริ่มขาขึ้นชุดที่ไป sweep
+// bull: high สูงสุดหลัง swing low ล่าสุดก่อนแท่ง sweep
+// ถ้าขานั้นสั้นกว่า 1 ATR (แค่ pullback เล็กในขา) ย้อนไปใช้ swing ก่อนหน้า (สูงสุด 10 swing)
+f_legOrigin(bool bull, float ext) =>
+    arrB = bull ? ilB : ihB
+    float op = na
+    int   ob = na
+    sz = arrB.size()
+    if sz > 0
+        for j = sz - 1 to math.max(0, sz - 10)
+            n = math.min(bar_index - arrB.get(j), 300)
+            if n >= 2
+                float ep = na
+                int   eb = na
+                for k = 1 to n - 1
+                    v = bull ? high[k] : low[k]
+                    if na(ep) or (bull ? v > ep : v < ep)
+                        ep := v
+                        eb := bar_index - k
+                if not na(ep)
+                    op := ep
+                    ob := eb
+                    if math.abs(ext - ep) >= atrV
+                        break
+    [op, ob]
+
+// ระดับ MSS ตามโครงสร้าง: low ต่ำสุด (Bear) / high สูงสุด (Bull) ระหว่างแท่งที่ทำ liquidity กับแท่ง sweep
+// Swing / EQH / EQL / Asia: ใช้แท่งที่บันทึกไว้ · PDH/PDL · PWH/PWL · HTF: ย้อนหาแท่งล่าสุดที่ high/low แตะระดับนั้น (ไม่เกิน 400 แท่ง)
+// หาไม่ได้ (แท่งติดกัน / เก่าเกิน) → คืน na แล้วไปใช้ f_legOrigin แทน
+f_mssFromLiq(bool bull, float lvl, int lvBar, string tag) =>
+    hasBar = tag == "Swing" or tag == "EQH" or tag == "EQL" or tag == "Asia H" or tag == "Asia L"
+    int sb = na
+    if hasBar
+        sb := lvBar
+    else
+        for k = 1 to 400
+            if bull ? low[k] <= lvl + syminfo.mintick : high[k] >= lvl - syminfo.mintick
+                sb := bar_index - k
+                break
+    float op = na
+    int   ob = na
+    if not na(sb)
+        n = bar_index - sb
+        if n >= 2 and n <= 400
+            for k = 1 to n - 1
+                v = bull ? high[k] : low[k]
+                if na(op) or (bull ? v > op : v < op)
+                    op := v
+                    ob := bar_index - k
+    [op, ob]
+
+// ขา MSS ยังวิ่งต่อ (high ใหม่ / low ใหม่ ก่อนเข้า Entry) → เลื่อนจุด 0 ของ Fib ไปยอดใหม่
+// โซนที่ "รอ Fib" ผ่านเมื่อไหร่ = เปิดให้เข้า Entry
+f_updLeg(array<Sig> arr, bool canAct) =>
+    if canAct and useConf and fibMode != "Off" and arr.size() > 0
+        for s in arr
+            if not s.filled and not na(s.legHi) and (s.bull ? high > s.legHi : low < s.legHi)
+                s.legHi := s.bull ? high : low
+                if s.poiHit
+                    s.poiX := true
+                if not na(s.tr)
+                    s.tr.legHi := s.legHi
+                    if s.tr.poiHit
+                        s.tr.poiX := true
+                fibP = s.legHi + fibLvl * (s.ext - s.legHi)
+                if not na(s.f0)
+                    s.f0.set_y1(s.legHi)
+                    s.f0.set_y2(s.legHi)
+                    s.f0L.set_y(s.legHi)
+                    s.f0L.set_text("0 (" + str.tostring(s.legHi, format.mintick) + ")")
+                if not na(s.fm)
+                    s.fm.set_y1(fibP)
+                    s.fm.set_y2(fibP)
+                    s.fmL.set_y(fibP)
+                    s.fmL.set_text(str.tostring(fibLvl) + " (" + str.tostring(fibP, format.mintick) + ")")
+                if not s.armed and not na(s.zTop) and f_fibOk(s.bull, s.zTop, s.zBot, fibP, fibTol * atrV)
+                    s.armed := true
+                    if not na(s.tr)
+                        s.tr.armed := true
+                    if not na(s.m1L)
+                        s.m1L.set_text(s.m1N + " · Fresh")
+                    if not na(s.bx)
+                        s.bx.set_text(s.zTxt)
+                    alert((s.bull ? "Bullish" : "Bearish") + " โซนผ่าน Fib " + str.tostring(fibLvl) + " | " + syminfo.ticker + " " + timeframe.period + " | Limit Entry " + str.tostring(s.entry, format.mintick), alert.freq_once_per_bar_close)
+
+f_updLeg(actBull, conf)
+f_updLeg(actBear, conf)
+

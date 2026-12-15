@@ -1,0 +1,25 @@
+// ═══ MODULE PART: ka-pro · 04 · Context TF ของ TS: Premium/Discount + IRL (FVG ที่ยังไม่ถูกปิด) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 319–339) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–03 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Context TF ของ TS: Premium/Discount + IRL (FVG ที่ยังไม่ถูกปิด) ─────────
+f_ctx(int R) =>
+    float mid = (ta.highest(high, R) + ta.lowest(low, R)) / 2
+    var float bT = na
+    var float bB = na
+    var float uT = na
+    var float uB = na
+    if not na(bT) and close > bT
+        bT := na
+        bB := na
+    if not na(uB) and close < uB
+        uT := na
+        uB := na
+    if low[2] > high
+        bT := low[2]
+        bB := high
+    if high[2] < low
+        uT := low
+        uB := high[2]
+    [mid[1], bT[1], bB[1], uT[1], uB[1]]
+

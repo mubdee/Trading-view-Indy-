@@ -1,0 +1,27 @@
+// ═══ MODULE PART: sweep-mss · 05 · ALERTS ═══
+// ที่มา: tradingview/sweep-mss/main/sweep-mss-main.pine (บรรทัด 415–437) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–04 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ ALERTS ═══════════════════════
+f_al(bool cond, string msg) =>
+    if cond
+        alert(msg + " | " + syminfo.ticker, alert.freq_once_per_bar)
+
+f_al(sw1u, "Bullish Sweep " + n1 + " · รอ MSS")
+f_al(sw1d, "Bearish Sweep " + n1 + " · รอ MSS")
+f_al(sw2u, "Bullish Sweep " + n2 + " · รอ MSS")
+f_al(sw2d, "Bearish Sweep " + n2 + " · รอ MSS")
+f_al(sw3u, "Bullish Sweep " + n3 + " · รอ MSS")
+f_al(sw3d, "Bearish Sweep " + n3 + " · รอ MSS")
+f_al(m1u, "Bullish MSS ✓ " + n1)
+f_al(m1d, "Bearish MSS ✓ " + n1)
+f_al(m2u, "Bullish MSS ✓ " + n2)
+f_al(m2d, "Bearish MSS ✓ " + n2)
+f_al(m3u, "Bullish MSS ✓ " + n3)
+f_al(m3d, "Bearish MSS ✓ " + n3)
+
+alertcondition(bullSweep, "Bullish Sweep (TF ใหญ่)", "Bullish Sweep | {{ticker}} · รอ MSS")
+alertcondition(bearSweep, "Bearish Sweep (TF ใหญ่)", "Bearish Sweep | {{ticker}} · รอ MSS")
+alertcondition(bullMss, "Bullish MSS ✓ (TF ใหญ่)", "Bullish MSS ✓ | {{ticker}} @ {{close}}")
+alertcondition(bearMss, "Bearish MSS ✓ (TF ใหญ่)", "Bearish MSS ✓ | {{ticker}} @ {{close}}")
+

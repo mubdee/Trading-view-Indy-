@@ -1,0 +1,16 @@
+// ═══ MODULE PART: smc-structure-pro · 08 · MINI DASHBOARD ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 777–788) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–07 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════════ MINI DASHBOARD ═══════════════════════════
+var table tb = table.new(position.top_right, 2, 9, bgcolor = color.new(#0e1118, 10), border_color = color.new(#2a2e39, 0), border_width = 1)
+f_trs(int t) => t == 1 ? "▲ Bull" : t == -1 ? "▼ Bear" : "—"
+f_trc(int t) => t == 1 ? cBull : t == -1 ? cBear : color.gray
+if showDash and barstate.islast
+    tb.cell(0, 0, obBTxt, text_color = color.new(color.white, 30), text_size = size.small)
+    tb.cell(1, 0, f_trs(nz(tB)), text_color = f_trc(nz(tB)), text_size = size.small)
+    tb.cell(0, 1, obATxt, text_color = color.new(color.white, 30), text_size = size.small)
+    tb.cell(1, 1, f_trs(nz(tA)), text_color = f_trc(nz(tA)), text_size = size.small)
+    tb.cell(0, 2, obCTxt, text_color = color.new(color.white, 30), text_size = size.small)
+    tb.cell(1, 2, f_trs(mT), text_color = f_trc(mT), text_size = size.small)
+

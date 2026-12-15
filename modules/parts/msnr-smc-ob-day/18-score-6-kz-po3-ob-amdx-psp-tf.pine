@@ -1,0 +1,10 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 18 · Score เต็ม: 6 ข้อหลัก + KZ + PO3 + OB + AMDX + PSP (ข้อที่ใช้ไม่ได้บน TF นี้ไม่นับ) ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 1487–1492) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–17 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Score เต็ม: 6 ข้อหลัก + KZ + PO3 + OB + AMDX + PSP (ข้อที่ใช้ไม่ได้บน TF นี้ไม่นับ) ─────────
+bool po3On = timeframe.in_seconds(cTfA) > chSec               // PO3: Open ของแท่ง TF A ต้องใหญ่กว่ากราฟ
+bool amdOn = qtMode != QT_OFF and qtDayOk                      // AMDX: ต้องคำนวณ QT วันได้
+bool ssmtPt = ssmtOn and useSMT and (qtDayOk or qt90Ok or qtUOk)   // SSMT แยกแต้ม: ต้องคำนวณ QT ได้อย่างน้อย 1 ระดับ
+int scMax = 6 + (kzOn ? 1 : 0) + (po3On ? 1 : 0) + (obOn and obScore ? 1 : 0) + (qtMode == QT_SC and qtDayOk ? 1 : 0) + (pspOn and useSMT ? 1 : 0) + (ssmtPt ? 1 : 0) + (cisdOn ? 1 : 0)
+

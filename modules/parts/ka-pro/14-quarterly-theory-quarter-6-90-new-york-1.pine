@@ -1,0 +1,78 @@
+// ═══ MODULE PART: ka-pro · 14 · Quarterly Theory: Quarter ของวัน (6 ชม.) + 90 นาที (เวลา New York · วันเริ่ม 18:00) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 842–915) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–13 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Quarterly Theory: Quarter ของวัน (6 ชม.) + 90 นาที (เวลา New York · วันเริ่ม 18:00) ─────────
+int qMin = (hour(time, "America/New_York") * 60 + minute(time, "America/New_York") + 360) % 1440
+int dQ   = math.floor(qMin / 360)              // 0..3 = Q1 Asia · Q2 London · Q3 NY AM · Q4 NY PM
+int mQ   = math.floor((qMin % 360) / 90)       // 0..3 = Q1..Q4 ของ 90 นาที ในเซสชัน
+var float sQ1H = na      // Q1 ของเซสชัน (Accumulation)
+var float sQ1L = na
+var int   sQ1HT = na
+var int   sQ1LT = na
+var float sTO  = na      // True Open 90 นาที (open ต้น Q2 ของเซสชัน)
+var int   sTOT = na
+var bool  sMH  = false   // Q1 High ถูกกวาด (Manipulation ขึ้น → หา Sell)
+var bool  sML  = false   // Q1 Low ถูกกวาด (Manipulation ลง → หา Buy)
+var float dQ1H = na      // Q1 ของวัน (Asia)
+var float dQ1L = na
+var bool  dMH  = false
+var bool  dML  = false
+if dQ != dQ[1]
+    sQ1H  := high
+    sQ1L  := low
+    sQ1HT := time
+    sQ1LT := time
+    sTO   := na
+    sMH   := false
+    sML   := false
+    if dQ == 0
+        dQ1H := high
+        dQ1L := low
+        dMH  := false
+        dML  := false
+else if mQ == 0
+    if high > sQ1H
+        sQ1H  := high
+        sQ1HT := time
+    if low < sQ1L
+        sQ1L  := low
+        sQ1LT := time
+else
+    if mQ == 1 and mQ[1] == 0
+        sTO  := open
+        sTOT := time
+        if useQ1K
+            f_kAdd(kHi, sQ1H, sQ1HT, "Q1", na, mrg, true)
+            f_kAdd(kLo, sQ1L, sQ1LT, "Q1", na, mrg, false)
+    if high > sQ1H
+        sMH := true
+    if low < sQ1L
+        sML := true
+if dQ == 0 and dQ[1] == 0
+    dQ1H := math.max(dQ1H, high)
+    dQ1L := math.min(dQ1L, low)
+if dQ > 0 and not na(dQ1H)
+    if high > dQ1H
+        dMH := true
+    if low < dQ1L
+        dML := true
+
+// ตรง AMDX: Manipulation ฝั่งตรงข้ามเกิดแล้ว + Entry อยู่ฝั่งถูกของ True Open (เซสชัน หรือ วัน)
+f_qtOk(int d, float e) =>
+    bool sOk = d == 1 ? sML and (na(sTO) or e <= sTO) : sMH and (na(sTO) or e >= sTO)
+    bool dOk = dQ > 0 and (d == 1 ? dML and (na(dOpen) or e <= dOpen) : dMH and (na(dOpen) or e >= dOpen))
+    sOk or dOk
+
+f_qtWhy(int d, float e) =>
+    qtNoA and dQ == 0 ? "AMDX: Q1 สะสม (Asia)" : qtMode == QT_REQ and not f_qtOk(d, e) ? "AMDX: ยังไม่มี Manipulation / ผิดฝั่ง True Open" : ""
+
+f_qtSc(int d, float e) =>
+    qtMode == QT_SC and f_qtOk(d, e) ? 1 : 0
+
+string dnS = "/" + str.tostring(8 + (qtMode == QT_SC ? 1 : 0))
+
+// filter MTF: ไม้ REV (สวน Bias) ข้าม (เช็ก M5 MSS ใน Reversal แล้ว)
+f_mw(int d, int b) =>
+    useBias and b != d ? "" : f_mtfWhy(d)
+

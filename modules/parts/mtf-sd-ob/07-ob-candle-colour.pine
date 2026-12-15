@@ -1,0 +1,6 @@
+// ═══ MODULE PART: mtf-sd-ob · 07 · OB CANDLE COLOUR ═══
+// ที่มา: tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (บรรทัด 250–252) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–06 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════ OB CANDLE COLOUR ═════════════════════
+barcolor(colorBars and useChart and barstate.isconfirmed and cS ? cBarSup : colorBars and useChart and barstate.isconfirmed and cD ? cBarDem : na, offset=-2)

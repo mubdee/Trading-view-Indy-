@@ -1,0 +1,9 @@
+// ═══ MODULE PART: smc-structure-pro · 00 · ส่วนหัว / ตั้งค่า (ก่อนหัวข้อแรก) ═══
+// ที่มา: tradingview/smc-structure-pro/main/smc-structure-pro-main.pine (บรรทัด 1–5) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: —
+// ─────────────────────────────────────
+//@version=6
+// SMC Structure PRO — โครงสร้าง (IDM) · LQ · IDM · OB (ลอจิก OB คัดลอกจาก MSNR&OB&QT Super .MD MAIN)
+// ไม่มีจุดเข้า / ไม่มี Score — วาดอย่างเดียว ให้ดูง่าย
+indicator("SMC Structure PRO • IDM · LQ · OB · PA", "SMC STRUCT PRO", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, max_bars_back = 500, calc_bars_count = 3000)
+

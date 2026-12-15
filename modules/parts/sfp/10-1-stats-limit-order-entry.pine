@@ -1,0 +1,48 @@
+// ═══ MODULE PART: sfp · 10 · 1) STATS (limit order ที่ระดับ Entry) ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1464–1507) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–09 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 1) STATS (limit order ที่ระดับ Entry) ═════════════════════════
+// ไม่ได้เข้า (ไม่ถึง Entry) = ไม่นับ SL · ไม่นับใน W/L
+if conf and trades.size() > 0
+    for i = trades.size() - 1 to 0
+        t = trades.get(i)
+        if t.dead and not t.filled
+            nNoFill += 1
+            trades.remove(i)
+        else if bar_index > t.bar and not t.armed
+            // ยังรอ Fib = ยังไม่เปิดให้เข้า
+            if (t.bull ? close < t.ext : close > t.ext) or (fillBars > 0 and bar_index - t.bar >= fillBars)
+                nNoFill += 1
+                trades.remove(i)
+        else if bar_index > t.bar and not t.filled and t.poiX
+            // แตะ POI แล้วขาทำ High/Low ใหม่ = ยกเลิก ไม่นับ W/L
+            cPoi += 1
+            trades.remove(i)
+        else if bar_index > t.bar and not t.filled and f_poiEarly(t.bull, t.entry, t.ext, t.legHi)
+            // แตะ POI แต่ยังไม่ถึง Fib = ยังไม่เข้า (รอดูว่าจะทำ High/Low ใหม่ไหม)
+            t.poiHit := true
+        else if bar_index > t.bar
+            [f, nf, r] = f_resolve(t.bull, t.entry, t.sl, t.tp, t.filled)
+            t.filled := f
+            if r == 1
+                nWin    += 1
+                sumWinR += t.rrv
+                trades.remove(i)
+            else if r == -1
+                nLoss += 1
+                trades.remove(i)
+            else if nf
+                // เพิ่งเข้า → ตั้ง TP ตอนนี้
+                [tpN, tgN] = f_findTp(t.bull, t.entry, t.sl)
+                if na(tpN)
+                    nNoTp += 1
+                    trades.remove(i)
+                else
+                    rk = math.abs(t.entry - t.sl)
+                    t.tp  := tpN
+                    t.rrv := rk > 0 ? math.abs(tpN - t.entry) / rk : 0.0
+            else if not t.filled and ((t.bull ? close < t.ext : close > t.ext) or (fillBars > 0 and bar_index - t.bar >= fillBars))
+                nNoFill += 1
+                trades.remove(i)
+

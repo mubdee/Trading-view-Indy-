@@ -1,0 +1,67 @@
+// ═══ MODULE PART: htf-ce05 · 08 · ออเดอร์ ═══
+// ที่มา: tradingview/htf-ce05/main/htf-ce05-main.pine (บรรทัด 545–607) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–07 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ ออเดอร์ ═══════════════════════
+f_name(int src) =>
+    src == 1 ? "Hidden" : src == 2 ? "Single" : "LTF"
+
+f_setSt(Ev ev, int src, string s) =>
+    if src == 1
+        ev.st1 := s
+    else if src == 2
+        ev.st2 := s
+    else
+        ev.st3 := s
+
+// ตั้ง Limit → คืน "" ถ้าตั้งได้ · ไม่งั้นคืนเหตุผล
+// ไม่ตั้ง: ซ้ำราคาเดิม · ราคาผ่านจุดเข้าไปแล้ว (Limit ผิดฝั่ง) · SL แคบเกิน
+f_place(Ev ev, int src, string tag, float entry, float sl0, float legTp) =>
+    bool  bull = ev.bull
+    float tolD = kTol * atrV
+    bool  dup  = false
+    if ords.size() > 0
+        for o in ords
+            if o.bull == bull and math.abs(o.entry - entry) <= tolD
+                dup := true
+                break
+    float  sl   = bull ? sl0 - slAtr * atrV : sl0 + slAtr * atrV
+    float  risk = math.abs(entry - sl)
+    bool   liqM = tpMode == "Liquidity ฝั่งตรงข้าม (HTF)"
+    float  tp   = liqM ? ev.tgt : tpMode == "High/Low ของขา" ? legTp : na
+    if na(tp) or (bull ? tp <= entry : tp >= entry)
+        tp := bull ? entry + risk * rr : entry - risk * rr
+    float  rrv  = risk > 0 ? math.abs(tp - entry) / risk : 0.0
+    string why  = dup ? "ซ้ำกับออเดอร์ที่มีแล้ว" : not (bull ? biasB : biasS) ? "สวน Bias " + f_tfStr(biasTF) : (bull ? entry >= close : entry <= close) ? "ราคาผ่านจุดเข้าแล้ว" : (bull ? entry <= sl : entry >= sl) ? "SL ผิดฝั่ง" : risk < minRisk * atrV ? "SL แคบเกิน" : liqM and rrv < minRR ? "RR " + str.tostring(rrv, "#.#") + " ต่ำกว่า " + str.tostring(minRR) : ""
+    if why == ""
+        color  col = bull ? cBull : cBear
+        string tx  = f_name(src) + " · " + tag + "\n" + (bull ? "Buy" : "Sell") + " " + str.tostring(entry, format.mintick) + " · SL " + str.tostring(sl, format.mintick) + " · TP " + str.tostring(tp, format.mintick) + " · 1:" + str.tostring(rrv, "#.#")
+        line   ln  = line.new(bar_index, entry, bar_index + 5, entry, color = col, width = 2, style = line.style_dashed)
+        label  lb  = label.new(bar_index + 5, entry, tx, style = label.style_label_left, color = color.new(col, 85), textcolor = col, size = size.small)
+        ords.push(Ord.new(ev = ev, src = src, tag = tag, bull = bull, entry = entry, sl = sl, tp = tp, risk = risk, rrv = rrv, born = bar_index, ln = ln, lb = lb))
+        alert(syminfo.ticker + " " + timeframe.period + " | " + f_name(src) + " · " + tag + " | " + (bull ? "Buy" : "Sell") + " Limit " + str.tostring(entry, format.mintick) + " SL " + str.tostring(sl, format.mintick) + " TP " + str.tostring(tp, format.mintick), alert.freq_once_per_bar_close)
+    why
+
+// ออเดอร์ A (Key) + B (CE) · Key กับ CE ใกล้กัน = ออเดอร์เดียว ★ → คืนข้อความสถานะ
+f_pair(Ev ev, int src, float kp, string kt, float sl, float tp) =>
+    int d = ev.bull ? 1 : -1
+    [cOk, cTy] = f_ceMsnr(d, ev.ce)
+    bool   ceOk = not ev.ceDone and (cOk or not ceNeed) and (ev.bull ? ev.ce > ev.ext : ev.ce < ev.ext)
+    string out  = ""
+    if ceOk and math.abs(kp - ev.ce) <= kTol * atrV
+        string r = f_place(ev, src, "★ Key " + kt + " + CE", kp, sl, tp)
+        ev.ceDone := true
+        out := r == "" ? "Limit ★ Key+CE" : "Key: " + r
+    else
+        string r1 = f_place(ev, src, "Key " + kt, kp, sl, tp)
+        out := r1 == "" ? "Limit Key" : "Key: " + r1
+        if ceOk
+            string r2 = f_place(ev, src, "CE" + (cOk ? " + " + cTy : ""), ev.ce, ev.ext, na)
+            ev.ceDone := true
+            out += r2 == "" ? " + CE" : " · CE: " + r2
+    out
+
+// ออเดอร์พร้อมเข้าเมื่อเงื่อนไขของเซ็ตอัพครบ
+f_armed(Ord o) =>
+    o.src == 1 ? ((not needIDM or o.ev.idmS) and o.ev.lq1 >= lqMin) : o.src == 3 ? o.ev.lq3 >= lqMin : true
+

@@ -1,0 +1,80 @@
+// ═══ MODULE PART: htf-alignment · 03 · HELPERS ═══
+// ที่มา: tradingview/htf-alignment/main/htf-alignment-main.pine (บรรทัด 103–178) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═══════════════════════ HELPERS ═══════════════════════
+f_tfName(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    string r = ""
+    if s < 60
+        r := str.tostring(s) + "s"
+    else if s < 3600
+        r := str.tostring(int(s / 60)) + "m"
+    else if s < 86400
+        r := s % 3600 == 0 ? str.tostring(int(s / 3600)) + "H" : str.tostring(int(s / 60)) + "m"
+    else if s < 604800
+        r := s == 86400 ? "D" : str.tostring(int(s / 86400)) + "D"
+    else if s < 2419200
+        r := s == 604800 ? "W" : str.tostring(int(s / 604800)) + "W"
+    else
+        r := "M"
+    r
+
+f_short(string sym) =>
+    array<string> p = str.split(sym, ":")
+    string t = p.size() > 0 ? p.last() : sym
+    t := str.replace_all(t, "1!", "")
+    t := str.replace_all(t, "2!", "")
+    t
+
+f_div(float a, float b, float ca, float cb, bool isHigh) =>
+    bool r = false
+    if not na(a) and not na(b) and not na(ca) and not na(cb)
+        r := isHigh ? ((b > a) != (cb > ca)) : ((b < a) != (cb < ca))
+    r
+
+f_hasTf(string t, string tfn) =>
+    str.contains(t, "| " + tfn) or str.contains(t, ", " + tfn)
+
+f_cisd(array<HC> cs) =>
+    float lvl   = na
+    int   idx   = -1
+    int   dir   = 0
+    float bullO = na
+    float bearO = na
+    int   bullI = -1
+    int   bearI = -1
+    bool  bullUsed = true
+    bool  bearUsed = true
+    int   sz = cs.size()
+    if sz > 0
+        for k = 0 to sz - 1
+            HC c = cs.get(k)
+            bool up  = c.c > c.o
+            bool dn  = c.c < c.o
+            bool pUp = false
+            bool pDn = false
+            if k > 0
+                HC p = cs.get(k - 1)
+                pUp := p.c > p.o
+                pDn := p.c < p.o
+            if up and not pUp
+                bullO    := c.o
+                bullI    := k
+                bullUsed := false
+            if dn and not pDn
+                bearO    := c.o
+                bearI    := k
+                bearUsed := false
+            if not bullUsed and k > bullI and c.c < bullO
+                lvl      := bullO
+                idx      := bullI
+                dir      := -1
+                bullUsed := true
+            if not bearUsed and k > bearI and c.c > bearO
+                lvl      := bearO
+                idx      := bearI
+                dir      := 1
+                bearUsed := true
+    [lvl, idx, dir]
+

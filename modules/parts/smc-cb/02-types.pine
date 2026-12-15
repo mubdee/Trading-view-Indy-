@@ -1,0 +1,109 @@
+// ═══ MODULE PART: smc-cb · 02 · TYPES ═══
+// ที่มา: tradingview/smc-cb/main/smc-cb-main.pine (บรรทัด 104–208) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ TYPES ═════════════════════════
+type Zone
+    float  top
+    float  bot
+    int    t
+    int    born
+    bool   dem     = false
+    string kind    = ""
+    bool   touched = false
+    bool   dead    = false
+    string tf      = ""
+
+// ระดับ confluence (A / V / SBR / RBS) หรือ swing ที่รอถูกทะลุ
+type Lvl
+    float  p
+    float  x
+    int    t
+    int    born
+    string kind = ""
+
+type St
+    string tf
+    int    trend
+    int    bDir
+    int    bT
+    float  lvl
+    int    lvlT
+    float  org
+    int    orgT
+    bool   choch = false
+    bool   disp  = false
+    bool   cDn   = false
+    bool   cUp   = false
+    float  idDn
+    int    idDnT
+    float  idUp
+    int    idUpT
+    int    bDnT
+    int    bUpT
+
+type Setup
+    bool   buy    = false
+    string tfS    = ""
+    string tfC    = ""
+    string tfE    = ""
+    bool   choch  = false
+    bool   disp   = false
+    float  lvl
+    int    lvlT
+    int    bT
+    int    bTc
+    float  org
+    int    orgT
+    float  ext
+    int    extT
+    int    cSt    = 0
+    int    cBt
+    float  idm
+    int    idmT
+    string idmTf  = ""
+    string reTxt  = ""
+    float  qm
+    bool   idmSw  = false
+    bool   frozen = false
+    bool   cBody  = true
+    bool   hadZ   = false
+    bool   filled = false
+    int    zLvl   = 1
+    float  after  = 0.0
+    Zone   z
+    Zone   z2
+    int    zSc    = 0
+    string zTxt   = ""
+    float  entry
+    float  sl
+    float  tp
+    string tpTxt  = ""
+    float  rr
+    int    st     = 0
+    float  cfLvl
+    float  cfExt
+    int    fillT
+    string why    = ""
+    line   lBos
+    label  bBos
+    line   lIdm
+    label  bIdm
+    line   f1
+    line   f6
+    line   f7
+    line   f0
+    label  f1L
+    label  f6L
+    label  f7L
+    label  f0L
+    box    bx1
+    box    bx2
+    line   enl
+    line   tpl
+    line   sll
+    label  enLb
+    label  tpLb
+    label  slLb
+    label  rl
+

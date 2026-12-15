@@ -1,0 +1,60 @@
+// ═══ MODULE PART: sfp · 13 · 4) LIQUIDITY LEVELS ═══
+// ที่มา: tradingview/sfp/main/sfp-pro-x-main-v2.pine (บรรทัด 1635–1690) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–12 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════════ 4) LIQUIDITY LEVELS ═════════════════════════
+ph = ta.pivothigh(high, pivLeft, pivRight)
+pl = ta.pivotlow(low, pivLeft, pivRight)
+
+if conf and not na(ph)
+    string tg = "Swing"
+    if useEq
+        for lv in highsLv
+            if math.abs(lv.price - ph) <= eqTol * atrV
+                tg := "EQH"
+                if lv.tag == "Swing"
+                    lv.tag := "EQH"
+    f_pushLv(highsLv, ph, bar_index - pivRight, tg)
+
+if conf and not na(pl)
+    string tg = "Swing"
+    if useEq
+        for lv in lowsLv
+            if math.abs(lv.price - pl) <= eqTol * atrV
+                tg := "EQL"
+                if lv.tag == "Swing"
+                    lv.tag := "EQL"
+    f_pushLv(lowsLv, pl, bar_index - pivRight, tg)
+
+if conf and usePD and newDay and not na(pdh)
+    f_pushLv(highsLv, pdh, bar_index, "PDH")
+    f_pushLv(lowsLv, pdl, bar_index, "PDL")
+
+if conf and usePW and newWk and not na(pwh)
+    f_pushLv(highsLv, pwh, bar_index, "PWH")
+    f_pushLv(lowsLv, pwl, bar_index, "PWL")
+
+if conf and useHtfLv and newHtf and not na(hH1)
+    f_pushLv(highsLv, hH1, bar_index, "HTF H")
+    f_pushLv(lowsLv, hL1, bar_index, "HTF L")
+
+var float asH  = na
+var float asL  = na
+var int   asHB = na
+var int   asLB = na
+if inAsia and not inAsia[1]
+    asH  := high
+    asL  := low
+    asHB := bar_index
+    asLB := bar_index
+else if inAsia
+    if high > asH
+        asH  := high
+        asHB := bar_index
+    if low < asL
+        asL  := low
+        asLB := bar_index
+if conf and useAsia and inAsia[1] and not inAsia and not na(asH)
+    f_pushLv(highsLv, asH, asHB, "Asia H")
+    f_pushLv(lowsLv, asL, asLB, "Asia L")
+

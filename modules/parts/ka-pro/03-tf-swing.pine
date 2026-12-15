@@ -1,0 +1,16 @@
+// ═══ MODULE PART: ka-pro · 03 · TF ใหญ่: swing ที่ยืนยันแล้ว (ส่งเฉพาะแท่งที่ปิดแล้ว) ═══
+// ที่มา: tradingview/ka-pro/main/ka-pro-main.pine (บรรทัด 307–318) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–02 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── TF ใหญ่: swing ที่ยืนยันแล้ว (ส่งเฉพาะแท่งที่ปิดแล้ว) ─────────
+f_piv(int L) =>
+    float ph  = ta.pivothigh(high, L, L)
+    float pl  = ta.pivotlow(low, L, L)
+    float ceH = (high[L] + math.max(open[L], close[L])) / 2     // CE 0.5 ของไส้บนแท่ง swing
+    float ceL = (low[L] + math.min(open[L], close[L])) / 2      // CE 0.5 ของไส้ล่างแท่ง swing
+    // โมเดล 3 แท่ง: แท่ง 2 (แท่งนี้) กวาด High/Low แท่ง 1 แล้วปิดกลับเป็นแท่งสวนทาง
+    int   c3  = high > high[1] and close < high[1] and close < open ? -1 : low < low[1] and close > low[1] and close > open ? 1 : 0
+    float c3k = c3 == -1 ? high[1] : c3 == 1 ? low[1] : na
+    float c3c = c3 == -1 ? (high + math.max(open, close)) / 2 : c3 == 1 ? (low + math.min(open, close)) / 2 : na
+    [ph[1], pl[1], time[L + 1], ceH[1], ceL[1], c3[1], c3k[1], c3c[1], time[2]]
+

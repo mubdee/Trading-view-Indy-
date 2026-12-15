@@ -1,0 +1,35 @@
+// ═══ MODULE PART: mtf-sd-ob · 06 · UPDATE / MITIGATE / REMOVE ═══
+// ที่มา: tradingview/mtf-sd-ob/main/mtf-sd-ob-main.pine (บรรทัด 219–249) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–05 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ═════════════════════ UPDATE / MITIGATE / REMOVE ═════════════════════
+if zones.size() > 0
+    for i = zones.size() - 1 to 0
+        Zone z = zones.get(i)
+        bool removeIt = false
+        if bar_index > z.createdBar
+            float m = (z.top + z.bot) / 2
+            if z.isSup
+                removeIt := removeMode == "Wick fully through" ? high > z.top : close > z.top
+                if not removeIt and not z.mitigated and high >= z.bot
+                    z.mitigated := true
+                    z.onMitigate()
+                if midDelete and not na(z.mid) and high >= m
+                    z.mid.delete()
+                    z.mid := na
+            else
+                removeIt := removeMode == "Wick fully through" ? low < z.bot : close < z.bot
+                if not removeIt and not z.mitigated and low <= z.top
+                    z.mitigated := true
+                    z.onMitigate()
+                if midDelete and not na(z.mid) and low <= m
+                    z.mid.delete()
+                    z.mid := na
+        if removeIt
+            z.kill()
+            zones.remove(i)
+        else
+            z.bx.set_right(time + extMs)
+            if not na(z.mid)
+                z.mid.set_x2(time + extMs)
+

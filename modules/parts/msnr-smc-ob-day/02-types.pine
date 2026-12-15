@@ -1,0 +1,19 @@
+// ═══ MODULE PART: msnr-smc-ob-day · 02 · Types ═══
+// ที่มา: tradingview/msnr-smc-ob-day/main/msnr-smc-ob-day-main.pine (บรรทัด 182–196) · โค้ดเดิมทุกบรรทัด ไม่ได้แก้ logic
+// ต้องมีก่อน: ส่วน 00–01 ในโฟลเดอร์นี้ (ต่อไฟล์ตามเลข = อินดี้ตัวเต็ม)
+// ─────────────────────────────────────
+// ───────── Types ─────────
+type Lvl
+    float  price
+    int    t0
+    int    born
+    int    kind      // 1 = แนวรับ, -1 = แนวต้าน
+    string base
+    string tag
+    int    src       // 0 = ชาร์ต, 1 = HTF1, 2 = HTF2
+    string tf
+    bool   fresh
+    int    ftouch
+    line   ln
+    label  lb
+
