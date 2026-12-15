@@ -581,7 +581,7 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
-[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on)
+[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น: ค่าที่ใหญ่สุดของ 1.8% ช่วง 150 แท่ง · 1.2% ADR · 8% ATR H1 · 1% ช่วงสัปดาห์นี้ (กัน M1 ป้ายชนกัน)
 float lvTolV = math.max(lvTol, nz(dAdr) * 0.012, nz(h1At) * 0.08, nz(cwH - cwL) * 0.01)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
