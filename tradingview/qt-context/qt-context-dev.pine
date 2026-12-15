@@ -92,7 +92,7 @@ string NY = "America/New_York"
 int chS = timeframe.in_seconds()
 bool intraOK = chS <= 1800
 bool drawOK = time >= last_bar_time - histD * 86400000
-bool calcOK = false
+bool calcOK = time >= last_bar_time - math.max(calcD, histD) * 86400000
 bool hidOn = false
 var array<int> _nv = array.new<int>(1, 0)
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
@@ -378,7 +378,7 @@ var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), 
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
-if intraOK and calcOK and pairOK
+if intraOK and calcOK and pairOK and false
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i)
