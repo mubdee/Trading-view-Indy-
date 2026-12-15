@@ -679,8 +679,14 @@ f_mlAdd(float p, int k, int t, int tf) =>
             mlU.push(int(na))
             mlC.push(bar_index)
             mlV.set(0, mlV.get(0) + 1)
-            if mlP.size() > 60
-                f_mlRm(0)
+            // เกิน 80 เส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
+            if mlP.size() > 80
+                int ev = 0
+                for i = 0 to mlP.size() - 1
+                    if math.abs(mlK.get(i)) == 3
+                        ev := i
+                        break
+                f_mlRm(ev)
 // ปิด (ราคาปิดของ TF นั้น) ทะลุ: A → RBS · V → SBR · RBS/SBR/QM ทะลุ = ลบ · จุดเริ่มเส้น = แท่งสุดท้ายของแท่ง TF นั้น (จุดราคาปิดบนกราฟ Line)
 f_msUpd(int tf, float a, float v, int t, float c, float qs, float qb, int qst, int qbt, bool addA, bool addQ) =>
     if mlP.size() > 0
@@ -688,14 +694,16 @@ f_msUpd(int tf, float a, float v, int t, float c, float qs, float qb, int qst, i
             if mlF.get(i) == tf and mlC.get(i) < bar_index
                 float p = mlP.get(i)
                 int   k = mlK.get(i)
-                if k == 1 and c > p
-                    mlK.set(i, -2)
-                    mlU.set(i, int(na))
-                    mlV.set(0, mlV.get(0) + 1)
-                else if k == -1 and c < p
-                    mlK.set(i, 2)
-                    mlU.set(i, int(na))
-                    mlV.set(0, mlV.get(0) + 1)
+                // A ถูกปิดทะลุขึ้น = RBS · V ถูกปิดทะลุลง = SBR · ย้ายไปท้ายรายการ (นับเป็นเส้นใหม่ ไม่ถูกลบตอนเกินจำนวน)
+                if k == 1 and c > p or k == -1 and c < p
+                    int t0 = mlT.get(i)
+                    f_mlRm(i)
+                    mlP.push(p)
+                    mlK.push(k == 1 ? -2 : 2)
+                    mlT.push(t0)
+                    mlF.push(tf)
+                    mlU.push(int(na))
+                    mlC.push(bar_index)
                 else if (k == -2 or k == -3) and c < p or (k == 2 or k == 3) and c > p
                     f_mlRm(i)
     if addA
@@ -1100,23 +1108,27 @@ if barstate.isfirst
         swL.push(f_nl(line.style_dashed))
         swB.push(f_nb())
 f_near(float y) => lvFar <= 0 or na(dAdr) or na(y) ? true : math.abs(y - close) <= lvFar * dAdr
-// MSNR/QM ที่ยังไม่ใช้ ใกล้ราคา msN เส้นเหนือ / ใต้ (วาดก่อน) + ที่ใช้แล้ววันนี้ (สูงสุด 4)
+// MSNR (A · V · RBS · SBR) และ QM แยกกลุ่ม: กลุ่มละ msN เส้นที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ + ที่ใช้แล้ววันนี้ (สูงสุด 4)
+f_msCut(bool qm, bool up) =>
+    array<float> d = array.new<float>()
+    for i = 0 to mlP.size() - 1
+        float v = mlP.get(i)
+        if na(mlU.get(i)) and (math.abs(mlK.get(i)) == 3) == qm and (v >= close) == up
+            d.push(math.abs(v - close))
+    d.sort()
+    d.size() > 0 ? d.get(math.min(msN, d.size()) - 1) : -1.0
 f_msPick() =>
     array<int> out = array.new<int>()
     if mlP.size() > 0
-        array<float> dU = array.new<float>()
-        array<float> dL = array.new<float>()
-        for i = 0 to mlP.size() - 1
-            if na(mlU.get(i))
-                float v = mlP.get(i)
-                (v >= close ? dU : dL).push(math.abs(v - close))
-        dU.sort()
-        dL.sort()
-        float cU = dU.size() > 0 ? dU.get(math.min(msN, dU.size()) - 1) : -1.0
-        float cL = dL.size() > 0 ? dL.get(math.min(msN, dL.size()) - 1) : -1.0
+        float mU = f_msCut(false, true)
+        float mD = f_msCut(false, false)
+        float qU = f_msCut(true, true)
+        float qD0 = f_msCut(true, false)
         for i = 0 to mlP.size() - 1
             float v = mlP.get(i)
-            if na(mlU.get(i)) and (v >= close ? math.abs(v - close) <= cU : math.abs(v - close) <= cL) and out.size() < 16
+            bool  q = math.abs(mlK.get(i)) == 3
+            float cut = v >= close ? (q ? qU : mU) : (q ? qD0 : mD)
+            if na(mlU.get(i)) and math.abs(v - close) <= cut and out.size() < 16
                 out.push(i)
         int nU = 0
         for i = mlP.size() - 1 to 0
