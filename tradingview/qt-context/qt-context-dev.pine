@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.4", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
+indicator("QT CONTEXT V1.5", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -43,6 +43,7 @@ obN    = input.int(2, "แสดงโซน OB ใกล้ราคา เห�
 obMaxH = input.float(3.0, "ความสูงโซน OB ไม่เกิน (× ATR) · 0 = ปิด", minval = 0, step = 0.5, group = G4)
 msOn   = input.bool(true, "MSNR H1 + H4 (A · V · SBR · RBS · ราคาปิดแบบกราฟ Line)", group = G4)
 qmOn   = input.bool(true, "QM M30 + M15 + M5 (ราคาปิดแบบกราฟ Line)", group = G4)
+pctOn  = input.bool(true, "% เด้ง 1:1 ต่อท้ายชื่อ (ทดสอบทอง 2024–25 · ราคาสุ่ม = 48%)", group = G4, tooltip = "แตะครั้งแรกแล้ววิ่งกลับ 1 ATR(M15) ก่อนทะลุ 1 ATR · แสดงเฉพาะ XAU · ส่วนใหญ่ใกล้ราคาสุ่ม ใช้เทียบกันเท่านั้น")
 msLen  = input.int(3, "Swing MSNR / QM / ERL (แท่งซ้าย/ขวา ของ TF นั้น)", minval = 1, maxval = 10, group = G4)
 msN    = input.int(3, "แสดงเส้น MSNR/QM ที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ (ใช้แล้ววันนี้ = เส้นประ)", minval = 1, maxval = 10, group = G4)
 msRes  = input.color(color.black, "Resistance", inline = "mc", group = G4)
@@ -73,7 +74,7 @@ dpOn = input.bool(true, "Daily Profile", group = G6)
 dpAx = input.float(0.45, "Asia ขยายตัว เมื่อกรอบ ≥ (× ADR)", step = 0.05, group = G6)
 dpLx = input.float(0.6, "London Ext เมื่อกรอบ London ≥ (× ADR)", step = 0.05, group = G6)
 dpNy = input.string("อัตโนมัติ", "เวลาเปิด NY", options = ["อัตโนมัติ", "06:00 NY (ทอง/FX)", "09:30 NY (ดัชนี)"], group = G6)
-sesOn = input.bool(true, "เส้นไฮโล Asia · London (วันนี้) · ✓ = ถูกกวาดแล้ว", group = G6)
+sesOn = input.bool(true, "เส้นไฮโล Asia (วันนี้) · ✓ = ถูกกวาดแล้ว", group = G6)
 
 G7 = "⑦ แสดงผล · Alert"
 showDash = input.bool(true, "Dashboard", group = G7)
@@ -770,7 +771,9 @@ if intraOK and calcOK
         frR := r1
         frS := u1
         frV := mlV.get(0)
-f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf)
+bool isXau = str.contains(syminfo.ticker, "XAU")
+f_pc(int v) => pctOn and isXau and v > 0 ? " " + str.tostring(v) + "%" : ""
+f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf) + f_pc(math.abs(k) == 2 ? (tf == 240 ? 54 : 51) : math.abs(k) == 1 ? 48 : tf == 30 ? 50 : 48)
 
 // ═══════════════════════════ PSP H1 + M15 (11) ═══════════════════════════
 var array<int>   psD  = array.new<int>(2, 0)
@@ -1080,8 +1083,6 @@ if barstate.islast
     if sesOn and intraOK
         f_sesDraw(asH, asT, asHs, color.gray, "Asia H")
         f_sesDraw(asL, asT, asLs, color.gray, "Asia L")
-        f_sesDraw(lnH, lnT, lnHs, #2962ff, "London H")
-        f_sesDraw(lnL, lnT, lnLs, #2962ff, "London L")
 [dpK0, dpD0] = f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, dAdr, dpAx, dpLx)
 int   dpK  = dpOn and intraOK ? dpK0 : 0
 int   dpDr = dpOn and intraOK ? dpD0 : 0
@@ -1229,7 +1230,7 @@ f_obDraw(string tf) =>
             if obN > 0 and ar.size() > 0 and dd <= ar.get(math.min(obN, ar.size()) - 1)
                 bool sp = ozS.get(i)
                 color c = sp ? color.red : color.green
-                tmpBx.push(box.new(ozX.get(i), ozT.get(i), time + int(chS * 1000 * 15), ozB.get(i), xloc = xloc.bar_time, bgcolor = color.new(c, 88), border_color = color.new(c, tf == "15M" ? 40 : 65), text = tf + (sp ? " Supply OB" : " Demand OB"), text_size = size.tiny, text_color = color.new(c, 30), text_halign = text.align_right, text_valign = text.align_center))
+                tmpBx.push(box.new(ozX.get(i), ozT.get(i), time + int(chS * 1000 * 15), ozB.get(i), xloc = xloc.bar_time, bgcolor = color.new(c, 88), border_color = color.new(c, tf == "15M" ? 40 : 65), text = tf + (sp ? " Supply OB" : " Demand OB") + f_pc(tf == "15M" ? 48 : tf == "5M" ? 49 : 0), text_size = size.tiny, text_color = color.new(c, 30), text_halign = text.align_right, text_valign = text.align_center))
 // FVG ใกล้ราคา fvN โซนเหนือ / ใต้ ต่อ TF (ราคาอยู่ในโซน = แสดงเสมอ)
 f_fvDraw(string tf) =>
     array<float> dU = array.new<float>()
@@ -1253,7 +1254,7 @@ f_fvDraw(string tf) =>
             bool show = (not up and not dn) or (ar.size() > 0 and dd <= ar.get(math.min(fvN, ar.size()) - 1))
             if show
                 color c = fvD.get(i) > 0 ? cBu : cBe
-                tmpBx.push(box.new(fvX.get(i), t, time + int(chS * 1000 * 15), b, xloc = xloc.bar_time, bgcolor = color.new(c, tf == "H4" ? 84 : 90), border_color = color(na), text = "FVG " + tf, text_size = size.tiny, text_color = color.new(c, 35), text_halign = text.align_right, text_valign = text.align_bottom))
+                tmpBx.push(box.new(fvX.get(i), t, time + int(chS * 1000 * 15), b, xloc = xloc.bar_time, bgcolor = color.new(c, tf == "H4" ? 84 : 90), border_color = color(na), text = "FVG " + tf + f_pc(tf == "H4" ? 49 : 51), text_size = size.tiny, text_color = color.new(c, 35), text_halign = text.align_right, text_valign = text.align_bottom))
 if barstate.islast
     lvY.clear()
     lvB.clear()
