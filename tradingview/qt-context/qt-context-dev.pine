@@ -738,7 +738,7 @@ f_msFr() =>
 var float frR = na
 var float frS = na
 var int   frV = -1
-if intraOK
+if intraOK and calcOK
     if dayChg and mlP.size() > 0
         for i = mlP.size() - 1 to 0
             if not na(mlU.get(i))
@@ -837,13 +837,13 @@ bool sMonH = monDone and aftH > monH
 bool sMonL = monDone and aftL < monL
 var int pdhX = na
 var int pdlX = na
-if intraOK
+if intraOK and calcOK
     if dPH != dPH[1]
         pdhX := f_xAt(dPH, time - 259200000, time, 1)
     if dPL != dPL[1]
         pdlX := f_xAt(dPL, time - 259200000, time, -1)
 string erlTxt = ""
-if intraOK
+if intraOK and calcOK
     erlTxt += pdOn and sPDH and not sPDH[1] and not dayChg ? "PDH " + f_m(dPH) + " " : ""
     erlTxt += pdOn and sPDL and not sPDL[1] and not dayChg ? "PDL " + f_m(dPL) + " " : ""
     erlTxt += pwOn and sPWH and not sPWH[1] and not wkChg ? "PWH " + f_m(dPWH) + " " : ""
@@ -887,7 +887,7 @@ f_swAdd(float p, int k, int t, int tf, float at) =>
             if swP.size() > 80
                 f_swRm(0)
 f_swNm(int i) => (swE.get(i) ? (swK.get(i) > 0 ? "EQH " : "EQL ") : (swK.get(i) > 0 ? "SWH " : "SWL ")) + f_tfn(swF.get(i))
-if swOn and intraOK
+if swOn and intraOK and calcOK
     if dayChg and swP.size() > 0
         for i = swP.size() - 1 to 0
             if not na(swS.get(i))
@@ -932,7 +932,7 @@ f_fvAdd(int d, float t, float b, int x, string tf) =>
     if fvT.size() > 60
         f_fvRm(0)
 string irlTxt = ""
-if fvOn and intraOK
+if fvOn and intraOK and calcOK
     if h1New and not na(h1At)
         if h1fU and h1fUT - h1fUB >= fvMin * h1At
             f_fvAdd(1, h1fUT, h1fUB, h1fT, "H1")
@@ -972,7 +972,7 @@ f_gpRm(int i) =>
     gpD.remove(i)
     gpX.remove(i)
     _nv.set(0, 0)
-if gpOn and intraOK
+if gpOn and intraOK and calcOK
     if gpT.size() > 0
         for i = gpT.size() - 1 to 0
             if gpD.get(i) > 0 ? low <= gpB.get(i) : high >= gpT.get(i)
