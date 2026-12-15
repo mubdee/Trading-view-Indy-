@@ -120,15 +120,15 @@ def nmax(a, b):
 DEF = dict(chainMin=3, toW=True, toD=True, toS=True, toM=False, toMin=2, dfrOn=True, dfrN=20, dfrLo=0.75, dfrHi=1.25,
            lyW=True, lyD=True, lyS=True, lyU=False, hidOn=True, ssLife=2, entOn=True, trgLy="D6", toReq=True, chReq=True,
            req2=False, dfrReq=False, trgC=True, trgP=True, slBuf=0.1, minRR=1.5, rrReq=True, fvgMin=0.3, qjOn=True, qjF=0.618,
-           obOn=True, obMaxH=3.0, msOn=True, qmOn=True, msLen=3, obReq=False, msReq=False, msTp=False)
+           obOn=True, obMaxH=3.0, msOn=True, qmOn=True, msLen=3, obReq=False, msReq=False, msTp=False, tf="5min")
 
 
 def run(m1, p1, cfg=None, spread=0.0):
     c_ = dict(DEF)
     c_.update(cfg or {})
     C = type("C", (), c_)
-    m5 = resample(m1, "5min")
-    pm5 = resample(p1, "5min").reindex(m5.index).ffill()
+    m5 = resample(m1, C.tf)
+    pm5 = resample(p1, C.tf).reindex(m5.index).ffill()
     m15 = resample(m1, "15min")
     h1 = resample(m1, "1h")
     h4 = h4_bars(m1)
