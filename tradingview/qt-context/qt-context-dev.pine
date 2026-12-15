@@ -581,7 +581,7 @@ f_obAdd(bool sp, float t, float b, int x, string tf) =>
     ozX.push(x)
     ozC.push(bar_index)
     ozF.push(tf)
-    if ozT.size() > 60
+    if ozT.size() > 40
         f_ozRm(0)
 string obTfC = f_tfs(chS)
 bool   ob15  = chS < 900
@@ -596,7 +596,7 @@ if obOn and intraOK and calcOK
             f_obAdd(true, m15sT, m15sB, m15oT, "15M")
         if m15dD
             f_obAdd(false, m15dT, m15dB, m15oT, "15M")
-    // ไส้ทะลุทั้งโซน = ลบ · แตะ = ใช้แล้ว (ไม่แสดง)
+    // แตะ = ใช้แล้ว ลบทิ้ง (Fresh Only แบบ QT FRACTAL)
     if ozT.size() > 0
         for i = ozT.size() - 1 to 0
             if bar_index > ozC.get(i)
@@ -604,7 +604,7 @@ if obOn and intraOK and calcOK
                 if sp ? high > ozT.get(i) : low < ozB.get(i)
                     f_ozRm(i)
                 else if sp ? high >= ozB.get(i) : low <= ozT.get(i)
-                    ozM.set(i, true)
+                    f_ozRm(i)
 
 // ═══════════════════════════ MSNR H1/H4 (13) · QM M30/M15/M5 (14) ═══════════════════════════
 // k: 1 A · -1 V · 2 SBR · -2 RBS · 3 QM ขาย · -3 QM ซื้อ (บวก = Resistance · ลบ = Support) · tf เป็นนาที
