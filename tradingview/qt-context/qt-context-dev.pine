@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.3", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
+indicator("QT CONTEXT V1.4", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -73,6 +73,7 @@ dpOn = input.bool(true, "Daily Profile", group = G6)
 dpAx = input.float(0.45, "Asia ขยายตัว เมื่อกรอบ ≥ (× ADR)", step = 0.05, group = G6)
 dpLx = input.float(0.6, "London Ext เมื่อกรอบ London ≥ (× ADR)", step = 0.05, group = G6)
 dpNy = input.string("อัตโนมัติ", "เวลาเปิด NY", options = ["อัตโนมัติ", "06:00 NY (ทอง/FX)", "09:30 NY (ดัชนี)"], group = G6)
+sesOn = input.bool(true, "เส้นไฮโล Asia · London (วันนี้) · ✓ = ถูกกวาดแล้ว", group = G6)
 
 G7 = "⑦ แสดงผล · Alert"
 showDash = input.bool(true, "Dashboard", group = G7)
@@ -1038,6 +1039,49 @@ else if nyM >= 360 and nyM < dpNyM
 else if nyM >= dpNyM
     nyH := math.max(nz(nyH, high), high)
     nyL := math.min(nz(nyL, low), low)
+// เส้นไฮโล Asia · London วันนี้ (ขยับตามราคาแบบเรียลไทม์ · ✓ = ราคาออกนอกหลังจบ session)
+var int  asT  = na
+var int  lnT  = na
+var bool asHs = false
+var bool asLs = false
+var bool lnHs = false
+var bool lnLs = false
+if dayChg
+    asT  := na
+    lnT  := na
+    asHs := false
+    asLs := false
+    lnHs := false
+    lnLs := false
+if nyM >= 120 and nyM < 360 and na(asT)
+    asT := time
+if nyM >= 360 and nyM < dpNyM and na(lnT)
+    lnT := time
+if nyM >= 360
+    asHs := asHs or (not na(asH) and high > asH)
+    asLs := asLs or (not na(asL) and low < asL)
+if nyM >= dpNyM
+    lnHs := lnHs or (not na(lnH) and high > lnH)
+    lnLs := lnLs or (not na(lnL) and low < lnL)
+var array<line>  sesLn = array.new<line>()
+var array<label> sesLb = array.new<label>()
+f_sesDraw(float p, int t0, bool sw, color c, string nm) =>
+    if not na(p) and not na(t0)
+        int x2 = time + int(chS * 1000 * 8)
+        sesLn.push(line.new(t0, p, x2, p, xloc = xloc.bar_time, color = color.new(c, 35), style = sw ? line.style_dotted : line.style_dashed))
+        sesLb.push(label.new(x2, p, nm + (sw ? " ✓" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(c, 100), textcolor = color.new(c, 15), size = size.tiny))
+if barstate.islast
+    for l in sesLn
+        l.delete()
+    for b in sesLb
+        b.delete()
+    sesLn.clear()
+    sesLb.clear()
+    if sesOn and intraOK
+        f_sesDraw(asH, asT, asHs, color.gray, "Asia H")
+        f_sesDraw(asL, asT, asLs, color.gray, "Asia L")
+        f_sesDraw(lnH, lnT, lnHs, #2962ff, "London H")
+        f_sesDraw(lnL, lnT, lnLs, #2962ff, "London L")
 [dpK0, dpD0] = f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, dAdr, dpAx, dpLx)
 int   dpK  = dpOn and intraOK ? dpK0 : 0
 int   dpDr = dpOn and intraOK ? dpD0 : 0
