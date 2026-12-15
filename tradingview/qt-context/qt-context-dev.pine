@@ -97,21 +97,21 @@ bool hidOn = false
 var array<int> _nv = array.new<int>(1, 0)
 float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.018
 f_tfs(int s) => s % 86400 == 0 ? str.tostring(s / 86400) + "D" : s % 3600 == 0 ? str.tostring(s / 3600) + "H" : str.tostring(s / 60) + "M"
-// แท่งย้อนหลัง 1500 แท่ง (วงกลม) · ใช้หาแท่งจริงที่ทำราคาของ TF ใหญ่ เพื่อให้เส้นเริ่มตรงแท่ง
-var array<int>   rbT = array.new<int>(1500, na)
-var array<float> rbH = array.new<float>(1500, na)
-var array<float> rbL = array.new<float>(1500, na)
-rbT.set(bar_index % 1500, time)
-rbH.set(bar_index % 1500, high)
-rbL.set(bar_index % 1500, low)
+// แท่งย้อนหลัง 900 แท่ง (วงกลม) · ใช้หาแท่งจริงที่ทำราคาของ TF ใหญ่ เพื่อให้เส้นเริ่มตรงแท่ง
+var array<int>   rbT = array.new<int>(900, na)
+var array<float> rbH = array.new<float>(900, na)
+var array<float> rbL = array.new<float>(900, na)
+rbT.set(bar_index % 900, time)
+rbH.set(bar_index % 900, high)
+rbL.set(bar_index % 900, low)
 // เวลาแท่งล่าสุดในช่วง [t0, t1) ที่ทำราคา p · md: 1 = High · -1 = Low · ไม่เจอ = na
 f_xAt(float p, int t0, int t1, int md) =>
     int r = na
     if not na(p) and not na(t0)
-        for k = 0 to 1499
+        for k = 0 to 899
             if bar_index - k < 0
                 break
-            int ri = (bar_index - k) % 1500
+            int ri = (bar_index - k) % 900
             int ti = rbT.get(ri)
             if na(ti) or ti < t0
                 break
@@ -614,6 +614,7 @@ var array<int>   mlT = array.new<int>()
 var array<int>   mlF = array.new<int>()
 var array<int>   mlU = array.new<int>()
 var array<int>   mlC = array.new<int>()
+var array<int>   mlV = array.from(0)   // นับการเปลี่ยนแปลง · คำนวณระดับสดใหม่เมื่อเปลี่ยนเท่านั้น
 f_mlRm(int i) =>
     mlP.remove(i)
     mlK.remove(i)
@@ -621,6 +622,7 @@ f_mlRm(int i) =>
     mlF.remove(i)
     mlU.remove(i)
     mlC.remove(i)
+    mlV.set(0, mlV.get(0) + 1)
     _nv.set(0, 0)
 // ราคาใกล้กัน (≤ lvTol) ฝั่งเดียวกัน = เส้นเดียว · TF ใหญ่กว่าแทนที่ TF เล็ก
 f_mlAdd(float p, int k, int t, int tf) =>
@@ -638,6 +640,7 @@ f_mlAdd(float p, int k, int t, int tf) =>
                 mlT.set(hit, t)
                 mlF.set(hit, tf)
                 mlC.set(hit, bar_index)
+                mlV.set(0, mlV.get(0) + 1)
         else
             mlP.push(p)
             mlK.push(k)
@@ -645,7 +648,8 @@ f_mlAdd(float p, int k, int t, int tf) =>
             mlF.push(tf)
             mlU.push(int(na))
             mlC.push(bar_index)
-            if mlP.size() > 100
+            mlV.set(0, mlV.get(0) + 1)
+            if mlP.size() > 60
                 f_mlRm(0)
 // ปิด (ราคาปิดของ TF นั้น) ทะลุ: A → RBS · V → SBR · RBS/SBR/QM ทะลุ = ลบ · จุดเริ่มเส้น = แท่งสุดท้ายของแท่ง TF นั้น (จุดราคาปิดบนกราฟ Line)
 f_msUpd(int tf, float a, float v, int t, float c, float qs, float qb, int qst, int qbt, bool addA, bool addQ) =>
@@ -657,9 +661,11 @@ f_msUpd(int tf, float a, float v, int t, float c, float qs, float qb, int qst, i
                 if k == 1 and c > p
                     mlK.set(i, -2)
                     mlU.set(i, int(na))
+                    mlV.set(0, mlV.get(0) + 1)
                 else if k == -1 and c < p
                     mlK.set(i, 2)
                     mlU.set(i, int(na))
+                    mlV.set(0, mlV.get(0) + 1)
                 else if (k == -2 or k == -3) and c < p or (k == 2 or k == 3) and c > p
                     f_mlRm(i)
     if addA
@@ -684,6 +690,7 @@ f_msFr() =>
     [r, u]
 var float frR = na
 var float frS = na
+var int   frV = -1
 if intraOK and calcOK
     if dayChg and mlP.size() > 0
         for i = mlP.size() - 1 to 0
@@ -699,10 +706,11 @@ if intraOK and calcOK
         f_msUpd(15, na, na, na, m15C, m15qS, m15qB, m15qSt, m15qBt, false, true)
     if qmOn and chS <= 300 and m5New
         f_msUpd(5, na, na, na, m5C, m5qS, m5qB, m5qSt, m5qBt, false, true)
-    if dayChg or h1New or h4New or m30New or m15New or m5New
+    if mlV.get(0) != frV
         [r0, u0] = f_msFr()
         frR := r0
         frS := u0
+        frV := mlV.get(0)
     // ไส้แตะ = ใช้แล้ว (เส้นประ ถึงสิ้นวัน)
     if (not na(frR) and high >= frR) or (not na(frS) and low <= frS)
         for i = 0 to mlP.size() - 1
@@ -712,6 +720,7 @@ if intraOK and calcOK
         [r1, u1] = f_msFr()
         frR := r1
         frS := u1
+        frV := mlV.get(0)
 f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf)
 
 // ═══════════════════════════ PSP H1 + M15 (11) ═══════════════════════════
