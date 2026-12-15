@@ -92,7 +92,7 @@ string NY = "America/New_York"
 int chS = timeframe.in_seconds()
 bool intraOK = chS <= 1800
 bool drawOK = time >= last_bar_time - histD * 86400000
-bool calcOK = time >= last_bar_time - math.max(calcD, histD) * 86400000
+bool calcOK = time >= last_bar_time - math.max(calcD, histD) * 86400000 and bar_index > last_bar_index - 2500   // จำกัด 2500 แท่ง (M1 ≈ 2 วัน)
 bool hidOn = false
 var array<int> _nv = array.new<int>(1, 0)
 float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.018
@@ -415,12 +415,13 @@ if intraOK and calcOK and pairOK
 
 // ═══════════════════════════ ข้อมูล TF ใหญ่ (แท่งที่ปิดแล้ว [1]) ═══════════════════════════
 // MSNR (A · V) + QM + Swing (ไส้) ของ TF นั้น
-f_msE() =>
+f_msE(bool on) =>
     // MSNR แบบกราฟ Line: A / V = จุดสูง / ต่ำของราคาปิด · QM ใช้ swing ราคาปิดเช่นกัน · ph / pl (ไส้) ใช้กับ ERL
-    float pa = ta.pivothigh(close, msLen, msLen)
-    float pv = ta.pivotlow(close, msLen, msLen)
-    float ph = ta.pivothigh(high, msLen, msLen)
-    float pl = ta.pivotlow(low, msLen, msLen)
+    // on = false: TF นี้ไม่ได้ใช้บนกราฟนี้ · ข้ามการคำนวณ (ลดเวลา)
+    float pa = na
+    float pv = na
+    float ph = na
+    float pl = na
     var float qH = na
     var int   qHB = na
     var int   qHT = na
@@ -437,32 +438,38 @@ f_msE() =>
     float qB = na
     int   qSt = na
     int   qBt = na
-    if not na(pa)
-        if not na(qH) and pa > qH and qLB > qHB
-            qmS  := qH
-            qmSx := qL
-            qmSt := qHT
-        qH  := pa
-        qHB := bar_index
-        qHT := time_close[msLen]
-    if not na(pv)
-        if not na(qL) and pv < qL and qHB > qLB
-            qmB  := qL
-            qmBx := qH
-            qmBt := qLT
-        qL  := pv
-        qLB := bar_index
-        qLT := time_close[msLen]
-    if not na(qmS) and close < qmSx
-        qS  := qmS
-        qSt := qmSt
-        qmS := na
-    if not na(qmB) and close > qmBx
-        qB  := qmB
-        qBt := qmBt
-        qmB := na
-    float at = ta.atr(14)
+    float at = na
     int j = msLen + 1
+    if on
+        pa := ta.pivothigh(close, msLen, msLen)
+        pv := ta.pivotlow(close, msLen, msLen)
+        ph := ta.pivothigh(high, msLen, msLen)
+        pl := ta.pivotlow(low, msLen, msLen)
+        at := ta.atr(14)
+        if not na(pa)
+            if not na(qH) and pa > qH and qLB > qHB
+                qmS  := qH
+                qmSx := qL
+                qmSt := qHT
+            qH  := pa
+            qHB := bar_index
+            qHT := time_close[msLen]
+        if not na(pv)
+            if not na(qL) and pv < qL and qHB > qLB
+                qmB  := qL
+                qmBx := qH
+                qmBt := qLT
+            qL  := pv
+            qLB := bar_index
+            qLT := time_close[msLen]
+        if not na(qmS) and close < qmSx
+            qS  := qmS
+            qSt := qmSt
+            qmS := na
+        if not na(qmB) and close > qmBx
+            qB  := qmB
+            qBt := qmBt
+            qmB := na
     [pa[1], pv[1], time[j], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1], ph[1], pl[1], at[1], open[1], time_close[j]]
 // OB 3 แท่ง (OB PRO ของ QT FRACTAL)
 f_obD() =>
@@ -486,23 +493,28 @@ f_obD() =>
         dem := hOK and close[1] > h2 and l2 < low[3] and low[4] >= l2
     [sup, sT, sB, dem, dT, dB, time[2]]
 // จุดสุดเดิมของ N แท่ง (สำหรับ PSP)
-f_psx() =>
-    float lw  = ta.lowest(low, psLen)[1]
-    float hi  = ta.highest(high, psLen)[1]
-    int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
-    int   hiT = time[1 - ta.highestbars(high, psLen)[1]]
+f_psx(bool on) =>
+    float lw  = na
+    float hi  = na
+    int   lwT = na
+    int   hiT = na
+    if on
+        lw  := ta.lowest(low, psLen)[1]
+        hi  := ta.highest(high, psLen)[1]
+        lwT := time[1 - ta.lowestbars(low, psLen)[1]]
+        hiT := time[1 - ta.highestbars(high, psLen)[1]]
     [lw[1], hi[1], lwT[1], hiT[1]]
-f_htf() =>
-    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE()
-    [lw, hi, lwT, hiT] = f_psx()
+f_htf(bool on) =>
+    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE(on)
+    [lw, hi, lwT, hiT] = f_psx(on)
     [a, v, tp, c1, h1, l1, t1, ph, pl, at, o1, low[1] > high[3], high[1] < low[3], low[1], high[3], low[3], high[1], time[2], lw, hi, lwT, hiT, tc]
-f_m15() =>
-    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE()
+f_m15(bool on) =>
+    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE(on)
     [s, sT, sB, d, dT, dB, oT] = f_obD()
-    [lw, hi, lwT, hiT] = f_psx()
+    [lw, hi, lwT, hiT] = f_psx(on)
     [c1, h1, l1, t1, qs, qb, qst, qbt, o1, lw, hi, lwT, hiT, s[1], sT[1], sB[1], d[1], dT[1], dB[1], oT[1]]
-f_qm() =>
-    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE()
+f_qm(bool on) =>
+    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE(on)
     [c1, h1, l1, t1, qs, qb, qst, qbt]
 f_pr1() => [open[1], close[1], time[1]]
 // แท่ง D: PDH/PDL · ADR · เทรนด์ EMA20 (ปิดแล้ว) · PWH/PWL · PMH/PML (สัปดาห์/เดือนที่จบแล้ว)
@@ -542,11 +554,11 @@ string tf5  = chS <= 300 ? "5" : timeframe.period
 string tf30 = chS <= 1800 ? "30" : timeframe.period
 string tf60 = chS <= 3600 ? "60" : timeframe.period
 string tf240 = chS <= 14400 ? "240" : timeframe.period
-[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc] = request.security(tk, tf60, f_htf(), lookahead = barmerge.lookahead_on)
-[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc] = request.security(tk, tf240, f_htf(), lookahead = barmerge.lookahead_on)
-[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(), lookahead = barmerge.lookahead_on)
-[m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt] = request.security(tk, tf30, f_qm(), lookahead = barmerge.lookahead_on)
-[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, tf5, f_qm(), lookahead = barmerge.lookahead_on)
+[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc] = request.security(tk, tf60, f_htf(chS <= 1800), lookahead = barmerge.lookahead_on)
+[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc] = request.security(tk, tf240, f_htf(chS <= 1800), lookahead = barmerge.lookahead_on)
+[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on)
+[m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt] = request.security(tk, tf30, f_qm(chS <= 1800), lookahead = barmerge.lookahead_on)
+[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on)
