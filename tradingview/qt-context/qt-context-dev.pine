@@ -538,11 +538,14 @@ f_day() =>
 string tk = syminfo.tickerid
 [h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc] = request.security(tk, "60", f_htf(), lookahead = barmerge.lookahead_on)
 [h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc] = request.security(tk, "240", f_htf(), lookahead = barmerge.lookahead_on)
-[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, "15", f_m15(), lookahead = barmerge.lookahead_on)
+// TF ต่ำกว่ากราฟไม่ใช้ · ขอเป็น TF กราฟแทน เพื่อไม่ให้คำนวณหนักเกินเวลา
+string tf15 = chS <= 900 ? "15" : timeframe.period
+string tf5  = chS <= 300 ? "5" : timeframe.period
+[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(), lookahead = barmerge.lookahead_on)
 [m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt] = request.security(tk, "30", f_qm(), lookahead = barmerge.lookahead_on)
-[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, "5", f_qm(), lookahead = barmerge.lookahead_on)
+[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, tf5, f_qm(), lookahead = barmerge.lookahead_on)
 [pH1o, pH1c, pH1t] = request.security(pSym, "60", f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
-[pM15o, pM15c, pM15t] = request.security(pSym, "15", f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+[pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
 bool h4New  = not na(h4T) and h4T != nz(h4T[1])
