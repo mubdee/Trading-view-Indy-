@@ -1,0 +1,1280 @@
+//@version=6
+// QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
+// ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
+// ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
+indicator("QT CONTEXT V1.0", overlay = true, max_lines_count = 300, max_boxes_count = 150, max_labels_count = 100)
+
+// ═══════════════════════════ INPUTS ═══════════════════════════
+G1 = "① เวลา QT · Chain"
+chainMin = input.int(3, "Chain ขั้นต่ำ (ชั้นติดกันใน Q เดียวกัน)", minval = 2, maxval = 4, group = G1, tooltip = "ชั้น: สัปดาห์ → วัน → 6 ชม. → 90 น. · เชื่อมข้าม Q ได้แค่ Q4↔Q1 ครั้งเดียว")
+showCh   = input.bool(true, "พื้นหลังช่วง Chain", group = G1)
+showBolt = input.bool(true, "พื้นหลัง ⚡ (วัน = 6 ชม. = 90 น.)", group = G1)
+showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
+histD    = input.int(7, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
+
+G2 = "② True Open"
+toW    = input.bool(true, "สัปดาห์ TWO (อังคาร 06:00 ไทย)", group = G2)
+toD    = input.bool(true, "วัน TDO (12:00 ไทย)", group = G2)
+toS    = input.bool(true, "Session TSO (13:30 · 19:30 · 01:30 · 07:30 ไทย)", group = G2)
+toM    = input.bool(false, "เดือน TMO (สัปดาห์เต็มที่ 2)", group = G2)
+toLine = input.bool(true, "เส้น True Open", group = G2)
+
+G3 = "③ SSMT · PSP"
+pAuto  = input.bool(true, "เลือกคู่อัตโนมัติ (ทอง↔เงิน · NAS100↔SPX500 · NQ↔ES · GC↔SI)", group = G3)
+pIn    = input.symbol("OANDA:XAGUSD", "คู่เทียบ (เมื่อปิดอัตโนมัติ / ไม่รู้จัก)", group = G3)
+pInv   = input.bool(false, "คู่สวนทาง (เช่น DXY)", group = G3)
+lyW    = input.bool(true, "SSMT ชั้นสัปดาห์ (เทียบวันต่อวัน)", group = G3)
+lyD    = input.bool(true, "SSMT ชั้นวัน (เทียบ Q 6 ชม.)", group = G3)
+lyS    = input.bool(true, "SSMT ชั้น 6 ชม. (เทียบ Q 90 น.)", group = G3)
+lyU    = input.bool(false, "SSMT ชั้น 90 น. (เทียบ Q 22.5 น. · แม่นบน M1)", group = G3)
+ssLife = input.int(2, "SSMT อายุหลัง Q ปิด (จำนวน Q ของชั้นนั้น)", minval = 1, maxval = 6, group = G3)
+ssLine = input.bool(true, "เส้น SSMT ไส้ชนไส้", group = G3)
+psOn   = input.bool(true, "PSP (ทอง/คู่เทียบ ปิดคนละสีที่จุดสุดใหม่)", inline = "p0", group = G3)
+psCol  = input.color(#FF9800, "", inline = "p0", group = G3)
+psH1   = input.bool(true, "H1", inline = "pt", group = G3)
+psM15  = input.bool(true, "M15", inline = "pt", group = G3)
+psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", minval = 3, maxval = 50, group = G3)
+psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
+
+G4 = "④ OB · MSNR · QM"
+obOn   = input.bool(true, "OB H1 + H4 (สด ยังไม่ถูกแตะ)", group = G4)
+obN    = input.int(2, "แสดงโซน OB ใกล้ราคา เหนือ / ใต้ (ต่อ TF)", minval = 0, maxval = 10, group = G4)
+obMaxH = input.float(3.0, "ความสูงโซน OB ไม่เกิน (× ATR) · 0 = ปิด", minval = 0, step = 0.5, group = G4)
+msOn   = input.bool(true, "MSNR H1 + H4 (A · V · SBR · RBS ที่ยังไม่ถูกใช้)", group = G4)
+qmOn   = input.bool(true, "QM M30 + M15 + M5 (ที่ยังไม่ถูกใช้)", group = G4)
+msLen  = input.int(3, "Swing MSNR / QM / ERL (แท่งซ้าย/ขวา ของ TF นั้น)", minval = 1, maxval = 10, group = G4)
+msN    = input.int(3, "แสดงเส้น MSNR/QM ใกล้ราคา เหนือ / ใต้", minval = 1, maxval = 10, group = G4)
+msRes  = input.color(#e91e63, "Resistance", inline = "mc", group = G4)
+msSup  = input.color(#00897b, "Support", inline = "mc", group = G4)
+
+G5 = "⑤ ERL · IRL"
+pdOn  = input.bool(true, "PDH / PDL", inline = "e1", group = G5)
+pwOn  = input.bool(true, "PWH / PWL", inline = "e1", group = G5)
+monOn = input.bool(true, "H/L วันจันทร์", inline = "e2", group = G5)
+midOn = input.bool(true, "50% สัปดาห์ก่อน / เดือนก่อน", inline = "e2", group = G5)
+adOn  = input.bool(true, "ADR + ขอบ ADR", inline = "e3", group = G5)
+adN   = input.int(14, "วัน", minval = 5, maxval = 50, inline = "e3", group = G5)
+swOn  = input.bool(true, "Swing H1/H4 ที่ยังไม่ถูกกวาด", group = G5)
+swN   = input.int(2, "แสดง Swing ใกล้ราคา เหนือ / ใต้", minval = 1, maxval = 5, group = G5)
+eqOn  = input.bool(true, "Equal High/Low (REH / REL)", inline = "eq", group = G5)
+eqTol = input.float(0.1, "ห่างไม่เกิน (× ATR)", minval = 0.02, step = 0.02, inline = "eq", group = G5)
+fvOn  = input.bool(true, "FVG H1/H4 ที่ยังไม่ถูกเติม (IRL)", group = G5)
+fvN   = input.int(2, "แสดง FVG ใกล้ราคา เหนือ / ใต้ (ต่อ TF)", minval = 1, maxval = 5, group = G5)
+fvMin = input.float(0.3, "FVG ขั้นต่ำ (× ATR)", step = 0.05, group = G5)
+gpOn  = input.bool(true, "NDOG / NWOG + เส้น C.E.", group = G5)
+gpN   = input.int(3, "เก็บ gap ที่ยังไม่ปิด (ต่อชนิด)", minval = 1, maxval = 5, group = G5)
+lvFar = input.float(1.5, "ซ่อนเส้น ERL ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G5)
+cEr   = input.color(#7e57c2, "สี ERL", inline = "ce", group = G5)
+cGp   = input.color(#787b86, "สี Gap", inline = "ce", group = G5)
+
+G6 = "⑥ Daily Profile"
+dpOn = input.bool(true, "Daily Profile", group = G6)
+dpAx = input.float(0.45, "Asia ขยายตัว เมื่อกรอบ ≥ (× ADR)", step = 0.05, group = G6)
+dpLx = input.float(0.6, "London Ext เมื่อกรอบ London ≥ (× ADR)", step = 0.05, group = G6)
+dpNy = input.string("อัตโนมัติ", "เวลาเปิด NY", options = ["อัตโนมัติ", "06:00 NY (ทอง/FX)", "09:30 NY (ดัชนี)"], group = G6)
+
+G7 = "⑦ แสดงผล · Alert"
+showDash = input.bool(true, "Dashboard", group = G7)
+dashPos  = input.string("Bottom Right", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = G7)
+dashSz   = input.string("Tiny", "ขนาดตัวอักษร", options = ["Tiny", "Small", "Normal"], group = G7)
+cBu = input.color(#089981, "Bull", inline = "c", group = G7)
+cBe = input.color(#f23645, "Bear", inline = "c", group = G7)
+cTO = input.color(color.orange, "True Open", inline = "c", group = G7)
+cQ1 = input.color(color.gray, "Q1", inline = "c", group = G7)
+alErl = input.bool(true, "Alert กวาด ERL", inline = "a1", group = G7)
+alIrl = input.bool(true, "เข้า IRL", inline = "a1", group = G7)
+alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7)
+alPs  = input.bool(true, "PSP ใหม่", inline = "a2", group = G7)
+
+// ═══════════════════════════ ตัวช่วย ═══════════════════════════
+string NY = "America/New_York"
+int chS = timeframe.in_seconds()
+bool intraOK = chS <= 1800
+bool drawOK = time >= last_bar_time - histD * 86400000
+bool hidOn = false
+// ═══════════════════════════ ตัวช่วย ═══════════════════════════
+string NY = "America/New_York"
+int chS = timeframe.in_seconds()
+bool intraOK = chS <= 1800
+bool drawOK = time >= last_bar_time - histD * 86400000
+f_th(int t) => str.format_time(t, "HH:mm", "Asia/Bangkok")
+f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
+f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
+// เวลา NY → [นาทีนับจาก 18:00 NY, วันที่ของวันเทรด, วันในสัปดาห์ของวันเทรด]
+f_nt(int t) =>
+    int t6 = t + 21600000
+    [(hour(t, NY) * 60 + minute(t, NY) + 360) % 1440, dayofmonth(t6, NY), dayofweek(t6, NY)]
+// Q ของทุกชั้น (0..3 · สัปดาห์: ศุกร์ = -1 คือ Q0)
+f_q4(int t) =>
+    [m, dm, w0] = f_nt(t)
+    int qw = w0 == dayofweek.monday ? 0 : w0 == dayofweek.tuesday ? 1 : w0 == dayofweek.wednesday ? 2 : w0 == dayofweek.thursday ? 3 : -1
+    [qw, int(m / 360), int((m % 360) / 90), int((m % 90) / 22.5), w0, m]
+// ลิงก์ระหว่างชั้นติดกัน: 1 = Q เดียวกัน · 2 = สะพาน Q4↔Q1 · 0 = ไม่ต่อ
+f_lt(int a, int b) => a < 0 or b < 0 ? 0 : a == b ? 1 : (a == 3 and b == 0) or (a == 0 and b == 3) ? 2 : 0
+f_pr(int x, int y) => x > 0 and y > 0 and not (x == 2 and y == 2)
+// Chain ยาวสุด → [จำนวนชั้น, ชั้นเริ่ม]
+f_chain(int a, int b, int c, int d) =>
+    int k1 = f_lt(a, b)
+    int k2 = f_lt(b, c)
+    int k3 = f_lt(c, d)
+    bool ok4 = k1 > 0 and k2 > 0 and k3 > 0 and (k1 == 2 ? 1 : 0) + (k2 == 2 ? 1 : 0) + (k3 == 2 ? 1 : 0) <= 1
+    int n  = ok4 ? 4 : f_pr(k1, k2) or f_pr(k2, k3) ? 3 : k1 > 0 or k2 > 0 or k3 > 0 ? 2 : 1
+    int st = ok4 ? 0 : f_pr(k1, k2) ? 0 : f_pr(k2, k3) ? 1 : k1 > 0 ? 0 : k2 > 0 ? 1 : k3 > 0 ? 2 : -1
+    [n, st]
+f_ln(int st, int n) =>
+    string s = ""
+    if st >= 0
+        for i = st to st + n - 1
+            s += (s == "" ? "" : "·") + (i == 0 ? "W" : i == 1 ? "D" : i == 2 ? "6" : "9")
+    s
+
+f_tfn(int tf) => tf == 240 ? "H4" : tf == 60 ? "H1" : "M" + str.tostring(tf)
+// เวลา NY (ของวันเทรดนี้) → เวลาไทย
+f_ny(int h, int m) =>
+    int t6 = time + 21600000
+    f_th(timestamp(NY, year(t6, NY), month(t6, NY), dayofmonth(t6, NY), h, m) - (h >= 18 ? 86400000 : 0))
+f_d1(float v) => str.tostring(v, "#.##")
+
+// ═══════════════════════════ เวลาแท่งนี้ ═══════════════════════════
+[qW, qD, qS, qU, dw, nyM] = f_q4(time)
+int dId = dayofmonth(time + 21600000, NY)
+bool dayChg = dId != dId[1]
+int wk = weekofyear(time + 21600000, NY)
+bool wkChg = wk != wk[1]
+int mo = month(time + 21600000, NY)
+[chLen, chSt] = f_chain(qW, qD, qS, qU)
+bool inCh = chLen >= chainMin
+bool bolt = qD == qS and qS == qU
+int uW = dId
+int uD = dId * 10 + qD
+int uS = dId * 100 + qD * 10 + qS
+int uU = dId * 1000 + qD * 100 + qS * 10 + qU
+
+bgcolor(intraOK and showBolt and bolt ? color.new(color.yellow, 86) : intraOK and showCh and inCh ? color.new(color.purple, 90) : na, title = "Chain / ⚡")
+
+// H/L วันนี้ · สัปดาห์นี้ (นับจากแท่งกราฟ)
+var float tdH = na
+var float tdL = na
+var int   dayT = na
+var float cwH = na
+var float cwL = na
+if dayChg
+    tdH  := high
+    tdL  := low
+    dayT := time
+else
+    tdH := math.max(nz(tdH, high), high)
+    tdL := math.min(nz(tdL, low), low)
+if wkChg
+    cwH := high
+    cwL := low
+else
+    cwH := math.max(nz(cwH, high), high)
+    cwL := math.min(nz(cwL, low), low)
+
+// ═══════════════════════════ กล่อง Q วัน (1) ═══════════════════════════
+f_qc(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
+var array<box> bxD = array.new<box>()
+f_qbox(array<box> arr, bool chg, int q, string nm, int keep) =>
+    if chg
+        color c = f_qc(q)
+        arr.push(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = color.new(c, 55), bgcolor = color.new(c, 93), text = "QT " + nm + " Q" + str.tostring(q + 1), text_color = color.new(c, 20), text_size = size.tiny, text_halign = text.align_left, text_valign = text.align_top))
+        if arr.size() > keep
+            arr.shift().delete()
+    else if arr.size() > 0
+        box b = arr.last()
+        b.set_top(math.max(b.get_top(), high))
+        b.set_bottom(math.min(b.get_bottom(), low))
+        b.set_right(time)
+if intraOK and drawOK and showQD
+    f_qbox(bxD, uD != uD[1], qD, "6 ชม.", 16)
+
+// ═══════════════════════════ TRUE OPEN (3) ═══════════════════════════
+var float wto = na
+var float tdo = na
+var float sto = na
+var float mto = na
+var int wtoT = na
+var int tdoT = na
+var int stoT = na
+var int mtoT = na
+if wkChg
+    wto := na
+if dayChg
+    tdo := na
+if uD != uD[1]
+    sto := na
+if mo != mo[1]
+    mto := na
+if toW and na(wto) and dw != dayofweek.monday
+    wto  := open
+    wtoT := time
+if toD and na(tdo) and qD >= 1
+    tdo  := open
+    tdoT := time
+if toS and na(sto) and qS >= 1
+    sto  := open
+    stoT := time
+if toM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000, NY) - (dw - dayofweek.monday) >= 8
+    mto  := open
+    mtoT := time
+f_side1(float v) => na(v) ? 0 : close > v ? 1 : close < v ? -1 : 0
+int toUp = (f_side1(wto) > 0 ? 1 : 0) + (f_side1(tdo) > 0 ? 1 : 0) + (f_side1(sto) > 0 ? 1 : 0) + (f_side1(mto) > 0 ? 1 : 0)
+int toDn = (f_side1(wto) < 0 ? 1 : 0) + (f_side1(tdo) < 0 ? 1 : 0) + (f_side1(sto) < 0 ? 1 : 0) + (f_side1(mto) < 0 ? 1 : 0)
+int toN  = (na(wto) ? 0 : 1) + (na(tdo) ? 0 : 1) + (na(sto) ? 0 : 1) + (na(mto) ? 0 : 1)
+
+// ═══════════════════════════ SSMT (8) ═══════════════════════════
+string tkr = syminfo.ticker
+string pre = syminfo.prefix
+string rt  = syminfo.root
+string pAu = str.contains(tkr, "XAU") ? pre + ":" + str.replace(tkr, "XAU", "XAG", 0) : str.contains(tkr, "XAG") ? pre + ":" + str.replace(tkr, "XAG", "XAU", 0) : str.contains(tkr, "NAS100") ? pre + ":" + str.replace(tkr, "NAS100", "SPX500", 0) : str.contains(tkr, "SPX500") ? pre + ":" + str.replace(tkr, "SPX500", "NAS100", 0) : str.contains(tkr, "US100") ? pre + ":" + str.replace(tkr, "US100", "US500", 0) : str.contains(tkr, "US500") ? pre + ":" + str.replace(tkr, "US500", "US100", 0) : rt == "NQ" ? "CME_MINI:ES1!" : rt == "MNQ" ? "CME_MINI:MES1!" : rt == "ES" ? "CME_MINI:NQ1!" : rt == "MES" ? "CME_MINI:MNQ1!" : rt == "GC" or rt == "MGC" ? "COMEX:SI1!" : rt == "SI" ? "COMEX:GC1!" : ""
+string pSym = pAuto and pAu != "" ? pAu : pIn
+bool   pFlip = not (pAuto and pAu != "") and pInv
+[pO0, pH0, pL0, pC0] = request.security(pSym, timeframe.period, [open, high, low, close], ignore_invalid_symbol = true)
+float pO = pFlip ? -pO0 : pO0
+float pH = pFlip ? -pL0 : pH0
+float pL = pFlip ? -pH0 : pL0
+float pC = pFlip ? -pC0 : pC0
+bool pairOK = not na(pC) and not na(pH) and not na(pL)
+
+// ฝั่งหนึ่งของชั้น (ค่าแบบ "หัน" แล้ว: ฝั่ง High ใช้ราคาจริง · ฝั่ง Low ใช้ราคาติดลบ)
+type Sd
+    float m   = na
+    float mb  = na
+    float p   = na
+    float pb  = na
+    float mP  = na
+    float mbP = na
+    float pP  = na
+    float pbP = na
+    int   xB  = na
+    int   xBP = na
+    float xL  = na
+// SSMT หนึ่งรายการ · st: 0 ไม่มี · 1 กำลังเกิด (Q ยังไม่ปิด) · 2 ยืนยัน (Q ปิดแล้ว ยังไม่เสีย)
+type Smt
+    int   st     = 0
+    int   uid    = na
+    bool  std    = false
+    bool  hid    = false
+    float rM     = na
+    float rP     = na
+    float rMb    = na
+    float rPb    = na
+    float mx     = na
+    float px     = na
+    float mbx    = na
+    float pbx    = na
+    float ext    = na
+    int   extBar = na
+    float cisd   = na
+    int   chAt   = 0
+    int   qdAt   = -1
+    int   bornT  = na
+    int   left   = 0
+    bool  cU     = false
+    bool  pU     = false
+    line  ln     = na
+type Ly
+    Sd  hi
+    Sd  lo
+    Smt be
+    Smt bu
+    int id = na
+
+f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
+    float mh  = s > 0 ? high : -low
+    float mbh = math.max(s * open, s * close)
+    float mbl = math.min(s * open, s * close)
+    if roll
+        d.mP  := d.m
+        d.mbP := d.mb
+        d.pP  := d.p
+        d.pbP := d.pb
+        d.xBP := d.xB
+        d.m   := mh
+        d.mb  := mbh
+        d.p   := pHo
+        d.pb  := pBo
+        d.xB  := bar_index
+        d.xL  := mbl
+        if r.st == 1
+            r.st   := 2
+            r.left := ssLife
+        else if r.st == 2
+            r.left := r.left - 1
+            if r.left <= 0
+                r.st := 0
+                if not na(r.ln)
+                    r.ln.delete()
+                    r.ln := na
+    else
+        if mh > d.m
+            d.m  := mh
+            d.xB := bar_index
+            d.xL := mbl
+        d.mb := math.max(d.mb, mbh)
+        d.p  := math.max(d.p, pHo)
+        d.pb := math.max(d.pb, pBo)
+    bool nw = false
+    if r.st > 0
+        r.mx  := math.max(r.mx, mh)
+        r.px  := math.max(r.px, pHo)
+        r.mbx := math.max(r.mbx, mbh)
+        r.pbx := math.max(r.pbx, pBo)
+        if mh > r.ext
+            r.ext    := mh
+            r.extBar := bar_index
+            r.cisd   := mbl
+            r.chAt   := chLen
+            r.qdAt   := qD
+            if not na(r.ln)
+                r.ln.set_xy2(bar_index, s * mh)
+    if not na(d.mP)
+        bool sv = (d.m > d.mP) != (d.p > d.pP)
+        bool hv = false
+        if (sv or hv) and (r.st == 0 or r.uid != uid)
+            nw       := true
+            r.st     := 1
+            r.uid    := uid
+            r.std    := sv
+            r.hid    := hv
+            r.rM     := d.mP
+            r.rP     := d.pP
+            r.rMb    := d.mbP
+            r.rPb    := d.pbP
+            r.mx     := d.m
+            r.px     := d.p
+            r.mbx    := d.mb
+            r.pbx    := d.pb
+            r.ext    := d.m
+            r.extBar := d.xB
+            r.cisd   := d.xL
+            r.chAt   := chLen
+            r.qdAt   := qD
+            r.bornT  := time
+            r.left   := ssLife
+            r.cU     := false
+            r.pU     := false
+            r.ln     := na
+            if ssLine and drawOK and not na(d.xBP)
+                r.ln := line.new(d.xBP, s * d.mP, d.xB, s * d.m, color = s > 0 ? cBe : cBu, width = li == 0 ? 2 : 1, style = li >= 2 ? (li == 2 ? line.style_dashed : line.style_dotted) : line.style_solid)
+        else if (sv or hv) and r.st == 1
+            r.std := r.std or sv
+            r.hid := r.hid or hv
+    if r.st > 0 and not nw
+        bool sOK = r.std and not (r.mx > r.rM and r.px > r.rP)
+        bool hOK = r.hid and not (r.mbx > r.rMb and r.pbx > r.rPb)
+        if sOK or hOK
+            r.std := sOK
+            r.hid := hOK
+        else
+            r.st := 0
+            if not na(r.ln)
+                r.ln.delete()
+                r.ln := na
+    nw
+
+
+var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()))
+f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
+f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
+string ssNew = ""
+if intraOK and pairOK
+    for i = 0 to 3
+        Ly ly = LY.get(i)
+        if f_lyOn(i)
+            int uid = i == 0 ? uW : i == 1 ? uD : i == 2 ? uS : uU
+            bool roll = na(ly.id) or uid != ly.id
+            bool nb = f_side(ly.hi, ly.be, 1, roll, uid, i, pH, math.max(pO, pC))
+            bool nu = f_side(ly.lo, ly.bu, -1, roll, uid, i, -pL, math.max(-pO, -pC))
+            ssNew += (nb ? f_lyNm(i) + " ▼ " : "") + (nu ? f_lyNm(i) + " ▲ " : "")
+            ly.id := uid
+
+// ═══════════════════════════ ข้อมูล TF ใหญ่ (แท่งที่ปิดแล้ว [1]) ═══════════════════════════
+// MSNR (A · V) + QM + Swing (ไส้) ของ TF นั้น
+f_msE() =>
+    float pa = ta.pivothigh(math.max(open, close), msLen, msLen)
+    float pv = ta.pivotlow(math.min(open, close), msLen, msLen)
+    float ph = ta.pivothigh(high, msLen, msLen)
+    float pl = ta.pivotlow(low, msLen, msLen)
+    var float qH = na
+    var int   qHB = na
+    var int   qHT = na
+    var float qL = na
+    var int   qLB = na
+    var int   qLT = na
+    var float qmS = na
+    var float qmSx = na
+    var int   qmSt = na
+    var float qmB = na
+    var float qmBx = na
+    var int   qmBt = na
+    float qS = na
+    float qB = na
+    int   qSt = na
+    int   qBt = na
+    if not na(ph)
+        if not na(qH) and ph > qH and qLB > qHB
+            qmS  := qH
+            qmSx := qL
+            qmSt := qHT
+        qH  := ph
+        qHB := bar_index
+        qHT := time[msLen]
+    if not na(pl)
+        if not na(qL) and pl < qL and qHB > qLB
+            qmB  := qL
+            qmBx := qH
+            qmBt := qLT
+        qL  := pl
+        qLB := bar_index
+        qLT := time[msLen]
+    if not na(qmS) and close < qmSx
+        qS  := qmS
+        qSt := qmSt
+        qmS := na
+    if not na(qmB) and close > qmBx
+        qB  := qmB
+        qBt := qmBt
+        qmB := na
+    float at = ta.atr(14)
+    int j = msLen + 1
+    [pa[1], pv[1], time[j], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1], ph[1], pl[1], at[1], open[1]]
+// OB 3 แท่ง (OB PRO ของ QT FRACTAL)
+f_obD() =>
+    float a  = ta.atr(14)
+    float h2 = high[2]
+    float l2 = low[2]
+    bool  sup = false
+    bool  dem = false
+    float sT = na
+    float sB = na
+    float dT = na
+    float dB = na
+    bool  hOK = obMaxH <= 0 or h2 - l2 <= obMaxH * a
+    if close[1] < open[1] and high < l2
+        sT  := h2
+        sB  := l2
+        sup := hOK and close[1] < l2 and h2 > high[3] and high[4] <= h2
+    else if close[1] > open[1] and low > h2
+        dT  := h2
+        dB  := l2
+        dem := hOK and close[1] > h2 and l2 < low[3] and low[4] >= l2
+    [sup, sT, sB, dem, dT, dB, time[2]]
+// จุดสุดเดิมของ N แท่ง (สำหรับ PSP)
+f_psx() =>
+    float lw  = ta.lowest(low, psLen)[1]
+    float hi  = ta.highest(high, psLen)[1]
+    int   lwT = time[1 - ta.lowestbars(low, psLen)[1]]
+    int   hiT = time[1 - ta.highestbars(high, psLen)[1]]
+    [lw[1], hi[1], lwT[1], hiT[1]]
+f_htf() =>
+    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1] = f_msE()
+    [s, sT, sB, d, dT, dB, oT] = f_obD()
+    [lw, hi, lwT, hiT] = f_psx()
+    [a, v, tp, c1, h1, l1, t1, ph, pl, at, o1, s[1], sT[1], sB[1], d[1], dT[1], dB[1], oT[1], low[1] > high[3], high[1] < low[3], low[1], high[3], low[3], high[1], time[2], lw, hi, lwT, hiT]
+f_m15() =>
+    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1] = f_msE()
+    [lw, hi, lwT, hiT] = f_psx()
+    [c1, h1, l1, t1, qs, qb, qst, qbt, o1, lw, hi, lwT, hiT]
+f_qm() =>
+    [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1] = f_msE()
+    [c1, h1, l1, t1, qs, qb, qst, qbt]
+f_pr1() => [open[1], close[1], time[1]]
+// แท่ง D: PDH/PDL · ADR · เทรนด์ EMA20 (ปิดแล้ว) · PWH/PWL · PMH/PML (สัปดาห์/เดือนที่จบแล้ว)
+f_day() =>
+    int wkD = weekofyear(time + 28800000, NY)
+    int moD = month(time + 28800000, NY)
+    var float cH = na
+    var float cL = na
+    var float pwH = na
+    var float pwL = na
+    var float cmH = na
+    var float cmL = na
+    var float pmH = na
+    var float pmL = na
+    if wkD != wkD[1]
+        pwH := cH
+        pwL := cL
+        cH  := na
+        cL  := na
+    if moD != moD[1]
+        pmH := cmH
+        pmL := cmL
+        cmH := na
+        cmL := na
+    cH  := math.max(nz(cH, high), high)
+    cL  := math.min(nz(cL, low), low)
+    cmH := math.max(nz(cmH, high), high)
+    cmL := math.min(nz(cmL, low), low)
+    float e = ta.ema(close, 20)
+    int tr = close > e and e > e[3] ? 1 : close < e and e < e[3] ? -1 : 0
+    [high[1], low[1], ta.sma(high - low, adN)[1], tr[1], pwH, pwL, pmH, pmL]
+
+string tk = syminfo.tickerid
+[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1sS, h1sT, h1sB, h1dD, h1dT, h1dB, h1oT, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT] = request.security(tk, "60", f_htf(), lookahead = barmerge.lookahead_on)
+[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4sS, h4sT, h4sB, h4dD, h4dT, h4dB, h4oT, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT] = request.security(tk, "240", f_htf(), lookahead = barmerge.lookahead_on)
+[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT] = request.security(tk, "15", f_m15(), lookahead = barmerge.lookahead_on)
+[m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt] = request.security(tk, "30", f_qm(), lookahead = barmerge.lookahead_on)
+[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, "5", f_qm(), lookahead = barmerge.lookahead_on)
+[pH1o, pH1c, pH1t] = request.security(pSym, "60", f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+[pM15o, pM15c, pM15t] = request.security(pSym, "15", f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on)
+bool h1New  = not na(h1T) and h1T != nz(h1T[1])
+bool h4New  = not na(h4T) and h4T != nz(h4T[1])
+bool m15New = not na(m15T) and m15T != nz(m15T[1])
+bool m30New = not na(m30T) and m30T != nz(m30T[1])
+bool m5New  = not na(m5T) and m5T != nz(m5T[1])
+
+// ═══════════════════════════ OB H1/H4 (12) ═══════════════════════════
+var array<float>  ozT = array.new<float>()
+var array<float>  ozB = array.new<float>()
+var array<bool>   ozS = array.new<bool>()
+var array<bool>   ozM = array.new<bool>()
+var array<int>    ozX = array.new<int>()
+var array<int>    ozC = array.new<int>()
+var array<string> ozF = array.new<string>()
+f_ozRm(int i) =>
+    ozT.remove(i)
+    ozB.remove(i)
+    ozS.remove(i)
+    ozM.remove(i)
+    ozX.remove(i)
+    ozC.remove(i)
+    ozF.remove(i)
+f_obAdd(bool sp, float t, float b, int x, string tf) =>
+    if ozT.size() > 0
+        for i = ozT.size() - 1 to 0
+            if ozS.get(i) == sp and ozF.get(i) == tf and b <= ozT.get(i) and t >= ozB.get(i)
+                f_ozRm(i)
+    ozT.push(t)
+    ozB.push(b)
+    ozS.push(sp)
+    ozM.push(false)
+    ozX.push(x)
+    ozC.push(bar_index)
+    ozF.push(tf)
+    if ozT.size() > 60
+        f_ozRm(0)
+if obOn and intraOK
+    if h1New
+        if h1sS
+            f_obAdd(true, h1sT, h1sB, h1oT, "H1")
+        if h1dD
+            f_obAdd(false, h1dT, h1dB, h1oT, "H1")
+    if h4New
+        if h4sS
+            f_obAdd(true, h4sT, h4sB, h4oT, "H4")
+        if h4dD
+            f_obAdd(false, h4dT, h4dB, h4oT, "H4")
+    // ไส้ทะลุทั้งโซน = ลบ · แตะ = ใช้แล้ว (ไม่แสดง)
+    if ozT.size() > 0
+        for i = ozT.size() - 1 to 0
+            if bar_index > ozC.get(i)
+                bool sp = ozS.get(i)
+                if sp ? high > ozT.get(i) : low < ozB.get(i)
+                    f_ozRm(i)
+                else if sp ? high >= ozB.get(i) : low <= ozT.get(i)
+                    ozM.set(i, true)
+
+// ═══════════════════════════ MSNR H1/H4 (13) · QM M30/M15/M5 (14) ═══════════════════════════
+// k: 1 A · -1 V · 2 SBR · -2 RBS · 3 QM ขาย · -3 QM ซื้อ (บวก = Resistance · ลบ = Support) · tf เป็นนาที
+var array<float> mlP = array.new<float>()
+var array<int>   mlK = array.new<int>()
+var array<int>   mlT = array.new<int>()
+var array<int>   mlF = array.new<int>()
+f_mlRm(int i) =>
+    mlP.remove(i)
+    mlK.remove(i)
+    mlT.remove(i)
+    mlF.remove(i)
+f_mlAdd(float p, int k, int t, int tf) =>
+    if not na(p)
+        mlP.push(p)
+        mlK.push(k)
+        mlT.push(t)
+        mlF.push(tf)
+        if mlP.size() > 150
+            f_mlRm(0)
+f_msUpd(int tf, float a, float v, int t, float c, float h, float l, float qs, float qb, int qst, int qbt, bool addA, bool addQ) =>
+    if mlP.size() > 0
+        for i = mlP.size() - 1 to 0
+            if mlF.get(i) == tf
+                float p = mlP.get(i)
+                int   k = mlK.get(i)
+                if k == 1 and c > p
+                    mlK.set(i, -2)
+                else if k == -1 and c < p
+                    mlK.set(i, 2)
+                else if (k == -2 or k == -3) and c < p or (k == 2 or k == 3) and c > p
+                    f_mlRm(i)
+                else if k > 0 ? h >= p : l <= p
+                    f_mlRm(i)
+    if addA
+        f_mlAdd(a, 1, t, tf)
+        f_mlAdd(v, -1, t, tf)
+    if addQ
+        f_mlAdd(qs, 3, qst, tf)
+        f_mlAdd(qb, -3, qbt, tf)
+if intraOK
+    if msOn and h1New
+        f_msUpd(60, h1A, h1V, h1Tp, h1C, h1H, h1L, na, na, na, na, true, false)
+    if msOn and h4New
+        f_msUpd(240, h4A, h4V, h4Tp, h4C, h4H, h4L, na, na, na, na, true, false)
+    if qmOn and m30New
+        f_msUpd(30, na, na, na, m30C, m30H, m30L, m30qS, m30qB, m30qSt, m30qBt, false, true)
+    if qmOn and chS <= 900 and m15New
+        f_msUpd(15, na, na, na, m15C, m15H, m15L, m15qS, m15qB, m15qSt, m15qBt, false, true)
+    if qmOn and chS <= 300 and m5New
+        f_msUpd(5, na, na, na, m5C, m5H, m5L, m5qS, m5qB, m5qSt, m5qBt, false, true)
+f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf)
+
+// ═══════════════════════════ PSP H1 + M15 (11) ═══════════════════════════
+var array<int>   psD  = array.new<int>(2, 0)
+var array<float> psP1 = array.new<float>(2, na)
+var array<int>   psX1 = array.new<int>(2, na)
+var array<float> psP2 = array.new<float>(2, na)
+var array<int>   psX2 = array.new<int>(2, na)
+f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int lwT, int hiT, float po, float pc, int pt) =>
+    string r = ""
+    if not na(t) and not na(pt) and t == pt and not na(lw) and not na(hi) and not na(po) and not na(pc)
+        bool kU = pFlip ? pc < po : pc > po
+        bool kD = pFlip ? pc > po : pc < po
+        bool dv = (c > o and kD) or (c < o and kU)
+        if dv and l < lw
+            psD.set(i, 1)
+            psP1.set(i, lw)
+            psX1.set(i, lwT)
+            psP2.set(i, l)
+            psX2.set(i, t)
+            r := (i == 0 ? "H1" : "M15") + " ▲ " + f_m(l) + " "
+        else if dv and h > hi
+            psD.set(i, -1)
+            psP1.set(i, hi)
+            psX1.set(i, hiT)
+            psP2.set(i, h)
+            psX2.set(i, t)
+            r := (i == 0 ? "H1" : "M15") + " ▼ " + f_m(h) + " "
+    r
+string psNew = ""
+if psOn and intraOK
+    if psH1 and h1New
+        psNew += f_psEv(0, h1O, h1C, h1H, h1L, h1T, h1Lw, h1Hi, h1LwT, h1HiT, pH1o, pH1c, pH1t)
+    if psM15 and chS <= 900 and m15New
+        psNew += f_psEv(1, m15O, m15C, m15H, m15L, m15T, m15Lw, m15Hi, m15LwT, m15HiT, pM15o, pM15c, pM15t)
+f_pa(int i) =>
+    int ms = i == 0 ? 3600000 : 900000
+    int x  = psX2.get(i)
+    psOn and (i == 0 ? psH1 : psM15) and not na(x) and (psAge == 0 or time - x < (psAge + 1) * ms)
+
+// ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
+var float monH = na
+var float monL = na
+var int   monX = na
+var bool  monDone = false
+var float aftH = na
+var float aftL = na
+if wkChg
+    monH := na
+    monL := na
+    monDone := false
+    aftH := na
+    aftL := na
+if dw == dayofweek.monday
+    monX := na(monH) ? time : monX
+    monH := math.max(nz(monH, high), high)
+    monL := math.min(nz(monL, low), low)
+else if not na(monH)
+    monDone := true
+    aftH := math.max(nz(aftH, high), high)
+    aftL := math.min(nz(aftL, low), low)
+bool sPDH  = not na(dPH) and tdH > dPH
+bool sPDL  = not na(dPL) and tdL < dPL
+bool sPWH  = not na(dPWH) and cwH > dPWH
+bool sPWL  = not na(dPWL) and cwL < dPWL
+bool sMonH = monDone and aftH > monH
+bool sMonL = monDone and aftL < monL
+string erlTxt = ""
+if intraOK
+    erlTxt += pdOn and sPDH and not sPDH[1] and not dayChg ? "PDH " + f_m(dPH) + " " : ""
+    erlTxt += pdOn and sPDL and not sPDL[1] and not dayChg ? "PDL " + f_m(dPL) + " " : ""
+    erlTxt += pwOn and sPWH and not sPWH[1] and not wkChg ? "PWH " + f_m(dPWH) + " " : ""
+    erlTxt += pwOn and sPWL and not sPWL[1] and not wkChg ? "PWL " + f_m(dPWL) + " " : ""
+    erlTxt += monOn and sMonH and not sMonH[1] and not wkChg ? "H วันจันทร์ " : ""
+    erlTxt += monOn and sMonL and not sMonL[1] and not wkChg ? "L วันจันทร์ " : ""
+
+// Swing ที่ยังไม่ถูกกวาด · ใกล้กัน ≤ eqTol × ATR = EQH/EQL (เป้า liquidity ซ้อน) · ถูกกวาด = ✓ ถึงสิ้นวัน
+var array<float> swP = array.new<float>()
+var array<int>   swK = array.new<int>()
+var array<int>   swF = array.new<int>()
+var array<int>   swT = array.new<int>()
+var array<bool>  swE = array.new<bool>()
+var array<int>   swS = array.new<int>()
+f_swRm(int i) =>
+    swP.remove(i)
+    swK.remove(i)
+    swF.remove(i)
+    swT.remove(i)
+    swE.remove(i)
+    swS.remove(i)
+f_swAdd(float p, int k, int t, int tf, float at) =>
+    if not na(p)
+        int hit = -1
+        if eqOn and not na(at) and swP.size() > 0
+            for i = swP.size() - 1 to 0
+                if swK.get(i) == k and swF.get(i) == tf and na(swS.get(i)) and math.abs(swP.get(i) - p) <= eqTol * at
+                    hit := i
+                    break
+        if hit >= 0
+            swE.set(hit, true)
+            swP.set(hit, k > 0 ? math.max(swP.get(hit), p) : math.min(swP.get(hit), p))
+        else
+            swP.push(p)
+            swK.push(k)
+            swF.push(tf)
+            swT.push(t)
+            swE.push(false)
+            swS.push(na)
+            if swP.size() > 80
+                f_swRm(0)
+f_swNm(int i) => (swE.get(i) ? (swK.get(i) > 0 ? "EQH " : "EQL ") : (swK.get(i) > 0 ? "SWH " : "SWL ")) + f_tfn(swF.get(i))
+if swOn and intraOK
+    if dayChg and swP.size() > 0
+        for i = swP.size() - 1 to 0
+            if not na(swS.get(i))
+                f_swRm(i)
+    if h1New
+        f_swAdd(h1Ph, 1, h1Tp, 60, h1At)
+        f_swAdd(h1Pl, -1, h1Tp, 60, h1At)
+    if h4New
+        f_swAdd(h4Ph, 1, h4Tp, 240, h4At)
+        f_swAdd(h4Pl, -1, h4Tp, 240, h4At)
+    if swP.size() > 0
+        for i = 0 to swP.size() - 1
+            if na(swS.get(i))
+                float p = swP.get(i)
+                if swK.get(i) > 0 ? high > p : low < p
+                    swS.set(i, time)
+                    erlTxt += f_swNm(i) + " " + f_m(p) + " "
+
+// ═══════════════════════════ IRL: FVG H1/H4 (20) ═══════════════════════════
+// เก็บเฉพาะส่วนที่ยังไม่ถูกเติม · เติมครบ = ลบ
+var array<float>  fvT = array.new<float>()
+var array<float>  fvB = array.new<float>()
+var array<int>    fvD = array.new<int>()
+var array<string> fvF = array.new<string>()
+var array<int>    fvX = array.new<int>()
+var array<bool>   fvM = array.new<bool>()
+f_fvRm(int i) =>
+    fvT.remove(i)
+    fvB.remove(i)
+    fvD.remove(i)
+    fvF.remove(i)
+    fvX.remove(i)
+    fvM.remove(i)
+f_fvAdd(int d, float t, float b, int x, string tf) =>
+    fvT.push(t)
+    fvB.push(b)
+    fvD.push(d)
+    fvF.push(tf)
+    fvX.push(x)
+    fvM.push(false)
+    if fvT.size() > 60
+        f_fvRm(0)
+string irlTxt = ""
+if fvOn and intraOK
+    if h1New and not na(h1At)
+        if h1fU and h1fUT - h1fUB >= fvMin * h1At
+            f_fvAdd(1, h1fUT, h1fUB, h1fT, "H1")
+        if h1fE and h1fET - h1fEB >= fvMin * h1At
+            f_fvAdd(-1, h1fET, h1fEB, h1fT, "H1")
+    if h4New and not na(h4At)
+        if h4fU and h4fUT - h4fUB >= fvMin * h4At
+            f_fvAdd(1, h4fUT, h4fUB, h4fT, "H4")
+        if h4fE and h4fET - h4fEB >= fvMin * h4At
+            f_fvAdd(-1, h4fET, h4fEB, h4fT, "H4")
+    if fvT.size() > 0
+        for i = fvT.size() - 1 to 0
+            float t = fvT.get(i)
+            float b = fvB.get(i)
+            bool  tc = fvD.get(i) > 0 ? low < t : high > b
+            if tc and not fvM.get(i)
+                fvM.set(i, true)
+                irlTxt += "FVG " + fvF.get(i) + " " + f_m(b) + "–" + f_m(t) + " "
+            if fvD.get(i) > 0 ? low <= b : high >= t
+                f_fvRm(i)
+            else if tc
+                if fvD.get(i) > 0
+                    fvT.set(i, low)
+                else
+                    fvB.set(i, high)
+
+// ═══════════════════════════ NDOG / NWOG (43 44) ═══════════════════════════
+var array<float> gpT = array.new<float>()
+var array<float> gpB = array.new<float>()
+var array<int>   gpK = array.new<int>()
+var array<int>   gpD = array.new<int>()
+var array<int>   gpX = array.new<int>()
+f_gpRm(int i) =>
+    gpT.remove(i)
+    gpB.remove(i)
+    gpK.remove(i)
+    gpD.remove(i)
+    gpX.remove(i)
+if gpOn and intraOK
+    if gpT.size() > 0
+        for i = gpT.size() - 1 to 0
+            if gpD.get(i) > 0 ? low <= gpB.get(i) : high >= gpT.get(i)
+                f_gpRm(i)
+    if dayChg and not na(close[1]) and open != close[1]
+        int k = wkChg ? 1 : 0
+        gpT.push(math.max(open, close[1]))
+        gpB.push(math.min(open, close[1]))
+        gpK.push(k)
+        gpD.push(open > close[1] ? 1 : -1)
+        gpX.push(time)
+        int n = 0
+        for i = gpT.size() - 1 to 0
+            if gpK.get(i) == k
+                n += 1
+                if n > gpN
+                    f_gpRm(i)
+f_gpNm(int i) => gpK.get(i) == 1 ? "NWOG" : "NDOG"
+
+// ═══════════════════════════ ADR (15) · Daily Profile (26) ═══════════════════════════
+float adr   = adOn ? dAdr : na
+float adTop = tdL + adr
+float adBot = tdH - adr
+float adU   = na(adr) or adr == 0 ? na : (tdH - tdL) / adr * 100
+bool  dpIx  = syminfo.type == "index" or str.match(syminfo.ticker, "NAS|US100|NDX|NQ|US500|SPX|US30") != ""
+int   dpNyM = dpNy == "09:30 NY (ดัชนี)" ? 930 : dpNy == "06:00 NY (ทอง/FX)" ? 720 : dpIx ? 930 : 720
+// 1 Asia ขยาย · 2 Asia สร้างกรอบ · 3 Trend · 4 Asia ขยาย แต่ London สวน · 5 Classic · 6 London Ext · 7 London ยังในกรอบ · 9 Search & Destroy
+f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
+    float aR = aH - aL
+    int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
+    bool  aX = aR >= ax * ad
+    bool  lU = lH > aH
+    bool  lD = lL < aL
+    int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (aD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= lx * ad ? 6 : 5) : 7
+    int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
+    [k, d]
+var float asH = na
+var float asL = na
+var float asO = na
+var float asC = na
+var float lnH = na
+var float lnL = na
+var float nyH = na
+var float nyL = na
+if dayChg
+    asH := na
+    asL := na
+    asO := na
+    asC := na
+    lnH := na
+    lnL := na
+    nyH := na
+    nyL := na
+if nyM >= 120 and nyM < 360
+    asH := math.max(nz(asH, high), high)
+    asL := math.min(nz(asL, low), low)
+    asO := na(asO) ? open : asO
+    asC := close
+else if nyM >= 360 and nyM < dpNyM
+    lnH := math.max(nz(lnH, high), high)
+    lnL := math.min(nz(lnL, low), low)
+else if nyM >= dpNyM
+    nyH := math.max(nz(nyH, high), high)
+    nyL := math.min(nz(nyL, low), low)
+[dpK0, dpD0] = f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, dAdr, dpAx, dpLx)
+int   dpK  = dpOn and intraOK ? dpK0 : 0
+int   dpDr = dpOn and intraOK ? dpD0 : 0
+float dpTg = dpK == 5 ? (dpDr > 0 ? (close < asH ? asH : dPH) : (close > asL ? asL : dPL)) : dpK == 3 ? (dpDr > 0 ? tdL + dAdr : tdH - dAdr) : dpK == 6 ? (lnH + lnL) / 2 : na
+
+// ═══════════════════════════ ก่อน NY 08:00 กวาด PDH/PDL ฝั่งเดียว (33) ═══════════════════════════
+var bool pnH = false
+var bool pnL = false
+var bool pnFix = false
+if dayChg
+    pnH := false
+    pnL := false
+    pnFix := false
+if not pnFix
+    if nyM >= 840
+        pnFix := true
+    else
+        pnH := pnH or (not na(dPH) and high > dPH)
+        pnL := pnL or (not na(dPL) and low < dPL)
+
+// ═══════════════════════════ วาดเส้น · กล่อง (แท่งล่าสุดเท่านั้น · แบบ QT FRACTAL) ═══════════════════════════
+// เส้นเริ่มที่แท่งจริง ยื่นไปขวา 19 แท่ง · ป้ายขวา ราคาใกล้กันรวมเป็นป้ายเดียว
+int xb = int(chS * 1000 * 40)
+int xe = int(chS * 1000 * 19)
+float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.018
+var array<float>  lvY = array.new<float>()
+var array<label>  lvB = array.new<label>()
+var array<string> lvN = array.new<string>()
+f_nl(string st) => line.new(time, close, time, close, xloc = xloc.bar_time, style = st)
+f_nb() => label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, size = size.tiny)
+f_lv(line l, label b, bool on, float y, string t, color c, int x1) =>
+    if on and not na(y)
+        int xo = time + xe
+        l.set_xy1(na(x1) or x1 > time ? time - xb : x1, y)
+        l.set_xy2(xo, y)
+        l.set_color(c)
+        int hit = -1
+        if lvY.size() > 0
+            for i = 0 to lvY.size() - 1
+                if math.abs(lvY.get(i) - y) < lvTol
+                    hit := i
+                    break
+        if hit >= 0
+            lvN.set(hit, lvN.get(hit) + " · " + t)
+            lvB.get(hit).set_text(lvN.get(hit) + " " + str.tostring(lvY.get(hit), format.mintick))
+            b.set_text("")
+        else
+            lvY.push(y)
+            lvB.push(b)
+            lvN.push(t)
+            b.set_xy(xo, y)
+            b.set_text(t + " " + str.tostring(y, format.mintick))
+            b.set_textcolor(c)
+    else
+        l.set_color(#00000000)
+        l.set_xy1(na, na)
+        l.set_xy2(na, na)
+        b.set_text("")
+        b.set_xy(na, na)
+var array<line>  lvL  = array.from(f_nl(line.style_solid), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted))
+var array<label> lvLb = array.from(f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb())
+var array<line>  msL = array.new<line>()
+var array<label> msB = array.new<label>()
+var array<line>  swL = array.new<line>()
+var array<label> swB = array.new<label>()
+var array<box>   tmpBx = array.new<box>()
+var array<line>  tmpLn = array.new<line>()
+var array<label> tmpLb = array.new<label>()
+if barstate.isfirst
+    for i = 1 to 20
+        msL.push(f_nl(line.style_solid))
+        msB.push(f_nb())
+    for i = 1 to 12
+        swL.push(f_nl(line.style_dashed))
+        swB.push(f_nb())
+f_near(float y) => lvFar <= 0 or na(dAdr) or na(y) ? true : math.abs(y - close) <= lvFar * dAdr
+// MSNR/QM ใกล้ราคา msN เส้นเหนือ / ใต้
+f_msPick() =>
+    array<int> out = array.new<int>()
+    if mlP.size() > 0
+        array<float> dU = array.new<float>()
+        array<float> dL = array.new<float>()
+        for v in mlP
+            (v >= close ? dU : dL).push(math.abs(v - close))
+        dU.sort()
+        dL.sort()
+        float cU = dU.size() > 0 ? dU.get(math.min(msN, dU.size()) - 1) : -1.0
+        float cL = dL.size() > 0 ? dL.get(math.min(msN, dL.size()) - 1) : -1.0
+        for i = 0 to mlP.size() - 1
+            float v = mlP.get(i)
+            if (v >= close ? math.abs(v - close) <= cU : math.abs(v - close) <= cL) and out.size() < 20
+                out.push(i)
+    out
+// Swing ที่ยังไม่ถูกกวาด swN เส้นเหนือ / ใต้ + ที่เพิ่งกวาดวันนี้ (สูงสุด 4)
+f_swPick() =>
+    array<int> out = array.new<int>()
+    if swP.size() > 0
+        array<float> dU = array.new<float>()
+        array<float> dL = array.new<float>()
+        for i = 0 to swP.size() - 1
+            if na(swS.get(i))
+                (swK.get(i) > 0 ? dU : dL).push(math.abs(swP.get(i) - close))
+        dU.sort()
+        dL.sort()
+        float cU = dU.size() > 0 ? dU.get(math.min(swN, dU.size()) - 1) : -1.0
+        float cL = dL.size() > 0 ? dL.get(math.min(swN, dL.size()) - 1) : -1.0
+        int nS = 0
+        for i = 0 to swP.size() - 1
+            bool  sw = not na(swS.get(i))
+            float dd = math.abs(swP.get(i) - close)
+            bool  ok = sw ? (swS.get(i) >= dayT and nS < 4) : (swK.get(i) > 0 ? dd <= cU : dd <= cL)
+            if ok and out.size() < 12 and f_near(swP.get(i))
+                out.push(i)
+                nS += sw ? 1 : 0
+    out
+// โซน OB สดใกล้ราคา obN โซนเหนือ / ใต้ ต่อ TF
+f_obDraw(string tf) =>
+    array<float> dU = array.new<float>()
+    array<float> dL = array.new<float>()
+    for i = 0 to ozT.size() - 1
+        if ozF.get(i) == tf and not ozM.get(i)
+            (ozB.get(i) >= close ? dU : dL).push(ozB.get(i) >= close ? ozB.get(i) - close : math.max(close - ozT.get(i), 0.0))
+    dU.sort()
+    dL.sort()
+    for i = 0 to ozT.size() - 1
+        if ozF.get(i) == tf and not ozM.get(i)
+            bool up = ozB.get(i) >= close
+            float dd = up ? ozB.get(i) - close : math.max(close - ozT.get(i), 0.0)
+            array<float> ar = up ? dU : dL
+            if obN > 0 and ar.size() > 0 and dd <= ar.get(math.min(obN, ar.size()) - 1)
+                bool sp = ozS.get(i)
+                color c = sp ? color.red : color.green
+                tmpBx.push(box.new(ozX.get(i), ozT.get(i), time + int(chS * 1000 * 15), ozB.get(i), xloc = xloc.bar_time, bgcolor = color.new(c, 88), border_color = color.new(c, tf == "H4" ? 40 : 65), text = tf + (sp ? " Supply OB" : " Demand OB"), text_size = size.tiny, text_color = color.new(c, 30), text_halign = text.align_right, text_valign = text.align_center))
+// FVG ใกล้ราคา fvN โซนเหนือ / ใต้ ต่อ TF (ราคาอยู่ในโซน = แสดงเสมอ)
+f_fvDraw(string tf) =>
+    array<float> dU = array.new<float>()
+    array<float> dL = array.new<float>()
+    for i = 0 to fvT.size() - 1
+        if fvF.get(i) == tf
+            if fvB.get(i) >= close
+                dU.push(fvB.get(i) - close)
+            else if fvT.get(i) <= close
+                dL.push(close - fvT.get(i))
+    dU.sort()
+    dL.sort()
+    for i = 0 to fvT.size() - 1
+        if fvF.get(i) == tf
+            float t = fvT.get(i)
+            float b = fvB.get(i)
+            bool up = b >= close
+            bool dn = t <= close
+            float dd = up ? b - close : dn ? close - t : 0.0
+            array<float> ar = up ? dU : dL
+            bool show = (not up and not dn) or (ar.size() > 0 and dd <= ar.get(math.min(fvN, ar.size()) - 1))
+            if show
+                color c = fvD.get(i) > 0 ? cBu : cBe
+                tmpBx.push(box.new(fvX.get(i), t, time + int(chS * 1000 * 15), b, xloc = xloc.bar_time, bgcolor = color.new(c, tf == "H4" ? 84 : 90), border_color = color(na), text = "FVG " + tf, text_size = size.tiny, text_color = color.new(c, 35), text_halign = text.align_right, text_valign = text.align_bottom))
+if barstate.islast
+    lvY.clear()
+    lvB.clear()
+    lvN.clear()
+    bool toOn = toLine and intraOK
+    float pwMid = (dPWH + dPWL) / 2
+    float pmMid = (dPMH + dPML) / 2
+    bool  dOK = intraOK
+    aO = array.from(toOn, toOn, toOn, toOn, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and midOn and f_near(pwMid), dOK and midOn and f_near(pmMid))
+    aY = array.from(wto, tdo, sto, mto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, pwMid, pmMid)
+    aT = array.from("TWO", "TDO", "TSO", "TMO", "PDH" + (sPDH ? " ✓" : ""), "PDL" + (sPDL ? " ✓" : ""), "PWH" + (sPWH ? " ✓" : ""), "PWL" + (sPWL ? " ✓" : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? " ✓" : ""), "L จันทร์" + (sMonL ? " ✓" : ""), "50% W ก่อน", "50% M ก่อน")
+    aC = array.from(cTO, cTO, color.new(cTO, 30), color.new(cTO, 50), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 30), color.new(color.gray, 30))
+    aX = array.from(wtoT, tdoT, stoT, mtoT, dayT, dayT, int(na), int(na), dayT, dayT, monX, monX, int(na), int(na))
+    for i = 0 to 13
+        f_lv(lvL.get(i), lvLb.get(i), aO.get(i), aY.get(i), aT.get(i), aC.get(i), aX.get(i))
+    // Swing / EQH / EQL (ERL)
+    array<int> sp = swOn and intraOK ? f_swPick() : array.new<int>()
+    for j = 0 to 11
+        bool on = j < sp.size()
+        int  ix = on ? sp.get(j) : 0
+        f_lv(swL.get(j), swB.get(j), on, on ? swP.get(ix) : na, on ? f_swNm(ix) + (na(swS.get(ix)) ? "" : " ✓") : "", on ? color.new(cEr, na(swS.get(ix)) ? 0 : 50) : color.gray, on ? swT.get(ix) : na)
+    // MSNR / QM ที่ยังไม่ถูกใช้
+    array<int> pk = (msOn or qmOn) and intraOK ? f_msPick() : array.new<int>()
+    for j = 0 to 19
+        bool on = j < pk.size()
+        int  ix = on ? pk.get(j) : 0
+        f_lv(msL.get(j), msB.get(j), on, on ? mlP.get(ix) : na, on ? f_mlNm(mlK.get(ix), mlF.get(ix)) : "", on ? (mlK.get(ix) > 0 ? msRes : msSup) : color.gray, on ? mlT.get(ix) : na)
+    // กล่อง OB · FVG · Gap และเส้น C.E. · PSP (สร้างใหม่ทุกครั้ง)
+    while tmpBx.size() > 0
+        tmpBx.pop().delete()
+    while tmpLn.size() > 0
+        tmpLn.pop().delete()
+    while tmpLb.size() > 0
+        tmpLb.pop().delete()
+    int xR = time + int(chS * 1000 * 15)
+    if intraOK
+        if obOn and ozT.size() > 0
+            f_obDraw("H1")
+            f_obDraw("H4")
+        if fvOn and fvT.size() > 0
+            f_fvDraw("H1")
+            f_fvDraw("H4")
+        if gpOn and gpT.size() > 0
+            for i = 0 to gpT.size() - 1
+                float ce = (gpT.get(i) + gpB.get(i)) / 2
+                tmpBx.push(box.new(gpX.get(i), gpT.get(i), xR, gpB.get(i), xloc = xloc.bar_time, bgcolor = color.new(cGp, 85), border_color = color.new(cGp, 60), text = f_gpNm(i), text_size = size.tiny, text_color = cGp, text_halign = text.align_left, text_valign = text.align_center))
+                tmpLn.push(line.new(gpX.get(i), ce, xR, ce, xloc = xloc.bar_time, color = color.new(cGp, 20), style = line.style_dashed))
+        for i = 0 to 1
+            if f_pa(i)
+                tmpLn.push(line.new(psX1.get(i), psP1.get(i), psX2.get(i), psP2.get(i), xloc = xloc.bar_time, color = psCol, width = 1))
+                tmpLb.push(label.new(psX2.get(i), psP2.get(i), "PSP " + (i == 0 ? "H1" : "M15"), xloc = xloc.bar_time, style = psD.get(i) > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
+
+// ═══════════════════════════ ALERT (30) ═══════════════════════════
+string sym = syminfo.ticker
+if barstate.isconfirmed and intraOK
+    string am = ""
+    am += alErl and erlTxt != "" ? "QT CONTEXT " + sym + " กวาด ERL: " + erlTxt + "\n" : ""
+    am += alIrl and irlTxt != "" ? "QT CONTEXT " + sym + " เข้า IRL: " + irlTxt + "\n" : ""
+    am += alSs and ssNew != "" ? "QT CONTEXT " + sym + " SSMT ใหม่: " + ssNew + "\n" : ""
+    am += alPs and psNew != "" ? "QT CONTEXT " + sym + " PSP ใหม่: " + psNew + "\n" : ""
+    if am != ""
+        alert(am + f_th(time) + " ไทย", alert.freq_once_per_bar_close)
+
+// ═══════════════════════════ DASHBOARD (24 25 26 33 41 · แบบ QT FRACTAL) ═══════════════════════════
+f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
+var table td = table.new(f_pos(), 2, 20, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+f_ssTxt() =>
+    string t = ""
+    for i = 0 to 3
+        if f_lyOn(i)
+            Ly ly = LY.get(i)
+            string a = ly.be.st > 0 ? "▼" + (ly.be.st == 2 ? "✓" : "…") : ""
+            string b = ly.bu.st > 0 ? "▲" + (ly.bu.st == 2 ? "✓" : "…") : ""
+            t += (t == "" ? "" : " · ") + (i == 0 ? "W " : i == 1 ? "D " : i == 2 ? "6 " : "9 ") + (a + b == "" ? "—" : a + b)
+    t
+f_znTxt() =>
+    float  uP = na
+    string uT = ""
+    float  dP = na
+    string dT = ""
+    if mlP.size() > 0
+        for i = 0 to mlP.size() - 1
+            float v = mlP.get(i)
+            if v >= close and (na(uP) or v < uP)
+                uP := v
+                uT := f_mlNm(mlK.get(i), mlF.get(i)) + " " + f_m(v)
+            else if v < close and (na(dP) or v > dP)
+                dP := v
+                dT := f_mlNm(mlK.get(i), mlF.get(i)) + " " + f_m(v)
+    if ozT.size() > 0
+        for i = 0 to ozT.size() - 1
+            if not ozM.get(i)
+                float b = ozB.get(i)
+                float t = ozT.get(i)
+                if b >= close and (na(uP) or b < uP)
+                    uP := b
+                    uT := "OB " + ozF.get(i) + " " + f_m(b)
+                else if t < close and (na(dP) or t > dP)
+                    dP := t
+                    dT := "OB " + ozF.get(i) + " " + f_m(t)
+    "▲ " + (uT == "" ? "—" : uT) + " · ▼ " + (dT == "" ? "—" : dT)
+if showDash and barstate.islast
+    string tsz = dashSz == "Tiny" ? size.tiny : dashSz == "Small" ? size.small : size.normal
+    // ERL ที่ยังไม่ถูกกวาด ใกล้สุดเหนือ / ใต้ (24) · กวาดแล้ววันนี้ (21)
+    array<float>  eP = array.new<float>()
+    array<string> eN = array.new<string>()
+    string swT0 = ""
+    if pdOn
+        if not sPDH and not na(dPH)
+            eP.push(dPH)
+            eN.push("PDH")
+        if not sPDL and not na(dPL)
+            eP.push(dPL)
+            eN.push("PDL")
+        swT0 += (sPDH ? "PDH ✓ " : "") + (sPDL ? "PDL ✓ " : "")
+    if pwOn
+        if not sPWH and not na(dPWH)
+            eP.push(dPWH)
+            eN.push("PWH")
+        if not sPWL and not na(dPWL)
+            eP.push(dPWL)
+            eN.push("PWL")
+        swT0 += (not na(dPWH) and tdH > dPWH ? "PWH ✓ " : "") + (not na(dPWL) and tdL < dPWL ? "PWL ✓ " : "")
+    if monOn and monDone
+        if not sMonH
+            eP.push(monH)
+            eN.push("H จันทร์")
+        if not sMonL
+            eP.push(monL)
+            eN.push("L จันทร์")
+        swT0 += (dw != dayofweek.monday and tdH > monH ? "H จันทร์ ✓ " : "") + (dw != dayofweek.monday and tdL < monL ? "L จันทร์ ✓ " : "")
+    if swOn and swP.size() > 0
+        for i = 0 to swP.size() - 1
+            if na(swS.get(i))
+                eP.push(swP.get(i))
+                eN.push(f_swNm(i))
+            else if swS.get(i) >= dayT
+                swT0 += f_swNm(i) + " ✓ "
+    float euP = na
+    float edP = na
+    string euT = "—"
+    string edT = "—"
+    if eP.size() > 0
+        for i = 0 to eP.size() - 1
+            float v = eP.get(i)
+            if v > close and (na(euP) or v < euP)
+                euP := v
+                euT := eN.get(i) + " " + f_m(v) + " (+" + f_d1(v - close) + ")"
+            else if v < close and (na(edP) or v > edP)
+                edP := v
+                edT := eN.get(i) + " " + f_m(v) + " (−" + f_d1(close - v) + ")"
+    // IRL ใกล้สุด (25): FVG + C.E. ของ gap
+    float iuP = na
+    float idP = na
+    string iuT = "—"
+    string idT = "—"
+    string inT = ""
+    if fvT.size() > 0
+        for i = 0 to fvT.size() - 1
+            float t = fvT.get(i)
+            float b = fvB.get(i)
+            if b >= close and (na(iuP) or b < iuP)
+                iuP := b
+                iuT := "FVG " + fvF.get(i) + " " + f_m(b) + "–" + f_m(t)
+            else if t <= close and (na(idP) or t > idP)
+                idP := t
+                idT := "FVG " + fvF.get(i) + " " + f_m(b) + "–" + f_m(t)
+            else if b < close and t > close
+                inT := "อยู่ใน FVG " + fvF.get(i) + " "
+    string gpT0 = ""
+    if gpT.size() > 0
+        for i = 0 to gpT.size() - 1
+            float ce = (gpT.get(i) + gpB.get(i)) / 2
+            gpT0 += (gpT0 == "" ? "" : " · ") + f_gpNm(i) + " C.E. " + f_m(ce)
+            if ce > close and (na(iuP) or ce < iuP)
+                iuP := ce
+                iuT := f_gpNm(i) + " C.E. " + f_m(ce)
+            else if ce < close and (na(idP) or ce > idP)
+                idP := ce
+                idT := f_gpNm(i) + " C.E. " + f_m(ce)
+    // Daily Profile (26)
+    string ar = dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : ""
+    string dpV = not dpOn ? "ปิด" : not intraOK ? "ใช้กราฟ M1–M30" : na(dAdr) ? "รอข้อมูล ADR" : dpK == 0 ? "รอ Asia " + f_ny(20, 0) : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM มักพัก" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
+    dpV += na(dpTg) ? "" : " · เป้า " + f_m(dpTg)
+    // TDO + เทรนด์ D (41) · ตัวกรอง ไม่ใช่ตัวทายทิศ
+    string trT = dTr > 0 ? "เทรนด์ D ▲" : dTr < 0 ? "เทรนด์ D ▼" : "เทรนด์ D ไม่ชัด"
+    bool  alB = not na(tdo) and close < tdo and dTr > 0
+    bool  alS = not na(tdo) and close > tdo and dTr < 0
+    string tdT = na(tdo) ? "รอ TDO " + f_ny(0, 0) + " · " + trT : (close < tdo ? "ใต้ TDO" : "เหนือ TDO") + " · " + trT + (alB ? " · ตรงกัน ฝั่งซื้อ" : alS ? " · ตรงกัน ฝั่งขาย" : " · ไม่ตรงกัน")
+    // ก่อน NY 08:00 (33)
+    string pnT = pnH and not pnL ? "▲ กวาด PDH ฝั่งเดียว → มักไปต่อขึ้น" : pnL and not pnH ? "▼ กวาด PDL ฝั่งเดียว → มักไปต่อลง" : pnH and pnL ? "กวาดทั้ง 2 ฝั่ง · ไม่มีสัญญาณ" : "ยังไม่กวาด PDH/PDL"
+    pnT += pnFix ? "" : " (ดูถึง " + f_ny(8, 0) + ")"
+    int pnD = pnH and not pnL ? 1 : pnL and not pnH ? -1 : 0
+    string adT = na(adr) ? "—" : f_d1(adr) + " · ใช้แล้ว " + str.tostring(adU, "#") + "% · ขอบ " + f_m(adTop) + " / " + f_m(adBot)
+    // Chain / ⚡ ถัดไป (มองล่วงหน้า 36 ชม.)
+    [nM, nD, nW] = f_nt(timenow)
+    int stp = 1350000
+    int nx = timenow - (((nM % 90) * 60000 + second(timenow, NY) * 1000) % stp) + stp
+    int chEnd = na
+    int chNext = na
+    int bNext = na
+    string bTxt = ""
+    for k = 0 to 95
+        int tt = nx + k * stp
+        [a1, b1, c1, d1, w1, m1] = f_q4(tt)
+        if w1 != dayofweek.saturday and w1 != dayofweek.sunday
+            [ln1, st1] = f_chain(a1, b1, c1, d1)
+            if inCh and na(chEnd) and ln1 < chainMin
+                chEnd := tt
+            if na(chNext) and ln1 >= chainMin and (not inCh or not na(chEnd))
+                chNext := tt
+            if na(bNext) and b1 == c1 and c1 == d1
+                bNext := tt
+                bTxt := str.tostring(b1 + 1) + str.tostring(b1 + 1) + str.tostring(b1 + 1)
+    string seq = str.tostring(qD + 1) + str.tostring(qS + 1) + str.tostring(qU + 1) + (bolt ? " ⚡" : "")
+    string chT = "Chain " + str.tostring(chLen) + (chLen >= 2 ? " (" + f_ln(chSt, chLen) + ")" : "") + (inCh and not na(chEnd) ? " ถึง " + f_th(chEnd) : "")
+    string nxT = (na(chNext) ? "" : "Chain " + f_th(chNext)) + (na(bNext) ? "" : " · ⚡" + bTxt + " " + f_th(bNext))
+    string toT = "เหนือ " + str.tostring(toUp) + " · ใต้ " + str.tostring(toDn) + " (จาก " + str.tostring(toN) + " เส้น)"
+    string psT = ""
+    for i = 0 to 1
+        psT += (i == 0 ? "H1 " : " · M15 ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" : "—")
+    color kc = color.new(chart.fg_color, 45)
+    color nc = color.new(chart.fg_color, 20)
+    color gc = color.new(chart.fg_color, 60)
+    array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "ก่อน NY", "ADR " + str.tostring(adN) + "D", "", "ERL ▲", "ERL ▼", "กวาดแล้ววันนี้", "IRL ▲", "IRL ▼", "Gap ค้าง", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
+    array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, "", euT, edT, swT0 == "" ? "—" : swT0, inT + iuT, inT + idT, gpT0 == "" ? "—" : gpT0, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
+    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านบน: PDH · PWH · H จันทร์ · Swing/EQH H1 H4", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านล่าง: PDL · PWL · L จันทร์ · Swing/EQL H1 H4", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านบน", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านล่าง", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "เส้น MSNR H1/H4 · QM M30/M15/M5 ที่ยังไม่ถูกใช้ และ OB H1/H4 สด ใกล้ราคาที่สุด")
+    array<color>  vc = array.from(nc, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, gc, nc, nc, nc, nc, nc, nc, gc, nc, nc, nc, nc, psCol, nc)
+    for i = 0 to 18
+        if lb.get(i) == ""
+            td.cell(0, i, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+            td.cell(1, i, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
+        else
+            td.cell(0, i, lb.get(i), text_color = kc, text_size = tsz, text_halign = text.align_left)
+            td.cell(1, i, vl.get(i), text_color = vc.get(i), text_size = tsz, text_halign = text.align_right, tooltip = tt.get(i))
