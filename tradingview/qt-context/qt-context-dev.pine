@@ -92,6 +92,7 @@ int chS = timeframe.in_seconds()
 bool intraOK = chS <= 1800
 bool drawOK = time >= last_bar_time - histD * 86400000
 bool hidOn = false
+var array<int> _nv = array.new<int>(1, 0)
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 f_th(int t) => str.format_time(t, "HH:mm", "Asia/Bangkok")
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
@@ -538,6 +539,7 @@ f_ozRm(int i) =>
     ozX.remove(i)
     ozC.remove(i)
     ozF.remove(i)
+    _nv.set(0, 0)
 f_obAdd(bool sp, float t, float b, int x, string tf) =>
     if ozT.size() > 0
         for i = ozT.size() - 1 to 0
@@ -584,6 +586,7 @@ f_mlRm(int i) =>
     mlK.remove(i)
     mlT.remove(i)
     mlF.remove(i)
+    _nv.set(0, 0)
 f_mlAdd(float p, int k, int t, int tf) =>
     if not na(p)
         mlP.push(p)
@@ -713,6 +716,7 @@ f_swRm(int i) =>
     swT.remove(i)
     swE.remove(i)
     swS.remove(i)
+    _nv.set(0, 0)
 f_swAdd(float p, int k, int t, int tf, float at) =>
     if not na(p)
         int hit = -1
@@ -768,6 +772,7 @@ f_fvRm(int i) =>
     fvF.remove(i)
     fvX.remove(i)
     fvM.remove(i)
+    _nv.set(0, 0)
 f_fvAdd(int d, float t, float b, int x, string tf) =>
     fvT.push(t)
     fvB.push(b)
@@ -817,6 +822,7 @@ f_gpRm(int i) =>
     gpK.remove(i)
     gpD.remove(i)
     gpX.remove(i)
+    _nv.set(0, 0)
 if gpOn and intraOK
     if gpT.size() > 0
         for i = gpT.size() - 1 to 0
