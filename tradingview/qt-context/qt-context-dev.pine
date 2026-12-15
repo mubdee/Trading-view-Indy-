@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.1", overlay = true, max_lines_count = 300, max_boxes_count = 150, max_labels_count = 100)
+indicator("QT CONTEXT V1.1", overlay = true, max_lines_count = 300, max_boxes_count = 150, max_labels_count = 100, calc_bars_count = 5000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -519,8 +519,11 @@ f_qm(bool on) =>
 f_pr1() => [open[1], close[1], time[1]]
 // แท่ง D: PDH/PDL · ADR · เทรนด์ EMA20 (ปิดแล้ว) · PWH/PWL · PMH/PML (สัปดาห์/เดือนที่จบแล้ว)
 f_day() =>
+    // สัปดาห์/เดือนก่อนใช้ได้เมื่อเห็นต้นสัปดาห์/เดือนนั้นครบ (ข้อมูลเริ่มกลางสัปดาห์ = ไม่แสดง แทนค่าผิด)
     int wkD = weekofyear(time + 28800000, NY)
     int moD = month(time + 28800000, NY)
+    var int wkN = 0
+    var int moN = 0
     var float cH = na
     var float cL = na
     var float pwH = na
@@ -529,14 +532,16 @@ f_day() =>
     var float cmL = na
     var float pmH = na
     var float pmL = na
-    if wkD != wkD[1]
-        pwH := cH
-        pwL := cL
+    if bar_index > 0 and wkD != wkD[1]
+        wkN += 1
+        pwH := wkN >= 2 ? cH : na
+        pwL := wkN >= 2 ? cL : na
         cH  := na
         cL  := na
-    if moD != moD[1]
-        pmH := cmH
-        pmL := cmL
+    if bar_index > 0 and moD != moD[1]
+        moN += 1
+        pmH := moN >= 2 ? cmH : na
+        pmL := moN >= 2 ? cmL : na
         cmH := na
         cmL := na
     cH  := math.max(nz(cH, high), high)
@@ -545,7 +550,12 @@ f_day() =>
     cmL := math.min(nz(cmL, low), low)
     float e = ta.ema(close, 20)
     int tr = close > e and e > e[3] ? 1 : close < e and e < e[3] ? -1 : 0
-    [high[1], low[1], ta.sma(high - low, adN)[1], tr[1], pwH, pwL, pmH, pmL]
+    // ADR: ถ้าข้อมูลยังไม่ถึง adN วัน ใช้ค่าเฉลี่ยของวันที่มี (อย่างน้อย 5 วัน)
+    float rg = high - low
+    float ad = ta.sma(rg, adN)
+    float cm = ta.cum(rg)
+    float adF = na(ad) and bar_index >= 4 ? cm / (bar_index + 1) : ad
+    [high[1], low[1], adF[1], tr[1], pwH, pwL, pmH, pmL]
 
 string tk = syminfo.tickerid
 // TF ต่ำกว่ากราฟไม่ใช้ · ขอเป็น TF กราฟแทน เพื่อไม่ให้คำนวณหนักเกินเวลา
