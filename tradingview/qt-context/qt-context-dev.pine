@@ -11,7 +11,7 @@ showCh   = input.bool(true, "พื้นหลังช่วง Chain", group 
 showBolt = input.bool(true, "พื้นหลัง ⚡ (วัน = 6 ชม. = 90 น.)", group = G1)
 showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
 histD    = input.int(5, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
-calcD    = input.int(7, "แจ้งเตือน: ช่วงล่าสุด (วัน)", minval = 5, maxval = 60, group = G1)
+calcD    = input.int(14, "POI ย้อนหลัง (วัน) · MSNR/QM/Swing/FVG/Gap · ลดถ้า timeout", minval = 5, maxval = 60, group = G1)
 
 G2 = "② True Open"
 toW    = input.bool(true, "สัปดาห์ TWO (อังคาร 06:00 ไทย)", group = G2)
@@ -93,7 +93,8 @@ string NY = "America/New_York"
 int chS = timeframe.in_seconds()
 bool intraOK = chS <= 1800
 bool drawOK = time >= last_bar_time - histD * 86400000
-bool calcOK = time >= last_bar_time - math.max(calcD, histD) * 86400000 and bar_index > last_bar_index - 2500   // จำกัด 2500 แท่ง (M1 ≈ 2 วัน)
+bool calcOK = time >= last_bar_time - math.max(calcD, histD) * 86400000 and bar_index > last_bar_index - 4000   // POI: จำกัด 4000 แท่ง
+bool recOK  = time >= last_bar_time - 7 * 86400000 and bar_index > last_bar_index - 2500   // SSMT · PSP · OB · แจ้งเตือน: 7 วัน / 2500 แท่ง (กัน timeout)
 bool hidOn = false
 var array<int> _nv = array.new<int>(1, 0)
 float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.018
@@ -411,7 +412,7 @@ var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), 
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
-if intraOK and calcOK and pairOK
+if intraOK and recOK and pairOK
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i)
@@ -624,7 +625,7 @@ f_obAdd(bool sp, float t, float b, int x, string tf) =>
         f_ozRm(0)
 string obTfC = f_tfs(chS)
 bool   ob15  = chS < 900
-if obOn and intraOK and calcOK
+if obOn and intraOK and recOK
     if barstate.isconfirmed
         if cS
             f_obAdd(true, cST, cSB, cOT, obTfC)
@@ -798,7 +799,7 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
             r := (i == 0 ? "H1" : "M15") + " ▼ " + f_m(h) + " "
     r
 string psNew = ""
-if psOn and intraOK and calcOK
+if psOn and intraOK and recOK
     if psH1 and h1New
         psNew += f_psEv(0, h1O, h1C, h1H, h1L, h1T, h1Lw, h1Hi, h1LwT, h1HiT, pH1o, pH1c, pH1t)
     if psM15 and chS <= 900 and m15New
@@ -1266,7 +1267,7 @@ if barstate.islast
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
 string sym = syminfo.ticker
-if barstate.isconfirmed and intraOK and calcOK
+if barstate.isconfirmed and intraOK and recOK
     string am = ""
     am += alErl and erlTxt != "" ? "QT CONTEXT " + sym + " กวาด ERL: " + erlTxt + "\n" : ""
     am += alIrl and irlTxt != "" ? "QT CONTEXT " + sym + " เข้า IRL: " + irlTxt + "\n" : ""
