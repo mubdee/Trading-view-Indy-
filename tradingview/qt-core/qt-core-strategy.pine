@@ -1,7 +1,7 @@
 //@version=6
 // QT CORE — Quarter Sequence + SSMT (14 เงื่อนไขที่ผู้ใช้เลือก: 1 2 3 4 13 16 17 18 19 21 25 27 28 30)
 // ทุกค่าคำนวณจากแท่งกราฟที่ปิดแล้ว ไม่ใช้ข้อมูล TF ใหญ่ล่วงหน้า · ใช้กราฟ M1–M30 (แนะนำ M5)
-strategy("QT CORE V1.0 STRAT", overlay = true, max_lines_count = 200, max_boxes_count = 120, max_labels_count = 10, initial_capital = 10000, process_orders_on_close = true, pyramiding = 0, commission_type = strategy.commission.cash_per_order, commission_value = 0)
+strategy("QT CORE V1.0 STRAT", overlay = true, max_lines_count = 200, max_boxes_count = 120, max_labels_count = 10, initial_capital = 10000, process_orders_on_close = true, pyramiding = 0, margin_long = 1, margin_short = 1, commission_type = strategy.commission.cash_per_order, commission_value = 0)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา · Sequence · Chain"
@@ -75,7 +75,7 @@ al2   = input.bool(true, "Alert SSMT 2 ขั้น", group = G7)
 string NY = "America/New_York"
 int chS = timeframe.in_seconds()
 bool intraOK = chS <= 1800
-bool drawOK = time >= last_bar_time - histD * 86400000
+bool drawOK = false   // เวอร์ชัน backtest: ไม่วาด เพื่อให้คำนวณทันเวลาของแพลน
 f_th(int t) => str.format_time(t, "HH:mm", "Asia/Bangkok")
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
