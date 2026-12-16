@@ -593,6 +593,25 @@ f_day() =>
         pmL := moN >= 2 ? cmL : na
         cmH := na
         cmL := na
+    // H/L วันจันทร์ + สูง/ต่ำหลังจันทร์ถึงเมื่อวาน (แท่ง D ของตัวเอง ใช้ได้บน M1 ที่ย้อนหลังไม่ถึงวันจันทร์)
+    var float mnH = na
+    var float mnL = na
+    var float afH = na
+    var float afL = na
+    bool isMon = dayofweek(time + 28800000, NY) == dayofweek.monday
+    if bar_index > 0 and wkD != wkD[1]
+        mnH := na
+        mnL := na
+        afH := na
+        afL := na
+    float afH0 = afH
+    float afL0 = afL
+    if isMon
+        mnH := high
+        mnL := low
+    else if not na(mnH)
+        afH := math.max(nz(afH, high), high)
+        afL := math.min(nz(afL, low), low)
     cH  := math.max(nz(cH, high), high)
     cL  := math.min(nz(cL, low), low)
     cmH := math.max(nz(cmH, high), high)
@@ -604,7 +623,7 @@ f_day() =>
     float ad = ta.sma(rg, adN)
     float cm = ta.cum(rg)
     float adF = na(ad) and bar_index >= 2 ? cm / (bar_index + 1) : ad
-    [high[1], low[1], adF[1], tr[1], pwH, pwL, pmH, pmL, ma, mv, mc1, mt1, mqs, mqb, mqst, mqbt, mtc]
+    [high[1], low[1], adF[1], tr[1], pwH, pwL, pmH, pmL, ma, mv, mc1, mt1, mqs, mqb, mqst, mqbt, mtc, isMon ? na : mnH, isMon ? na : mnL, afH0, afL0]
 
 string tk = syminfo.tickerid
 // TF ต่ำกว่ากราฟไม่ใช้ · ขอเป็น TF กราฟแทน เพื่อไม่ให้คำนวณหนักเกินเวลา
@@ -620,7 +639,7 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt, m5A, m5V, m5Tc] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
-[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
+[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc, dMnH, dMnL, dAfH, dAfL] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น: ค่าที่ใหญ่สุดของ 1.8% ช่วง 150 แท่ง · 1.2% ADR · 8% ATR H1 · 1% ช่วงสัปดาห์นี้ (กัน M1 ป้ายชนกัน)
 float lvTolV = na(dAdr) ? lvTol : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
@@ -878,6 +897,14 @@ else if not na(monH)
     monDone := true
     aftH := math.max(nz(aftH, high), high)
     aftL := math.min(nz(aftL, low), low)
+// วันจันทร์จากแท่ง D (กราฟเล็กที่ย้อนหลังไม่ถึงวันจันทร์ยังได้ค่าถูก) · กวาดหลังจันทร์ = สูง/ต่ำวันก่อนหน้า + วันนี้
+if not na(dMnH) and dw != dayofweek.monday
+    monH := dMnH
+    monL := dMnL
+    monDone := true
+    monX := nz(monX, time)
+    aftH := math.max(nz(dAfH, tdH), nz(tdH, dAfH))
+    aftL := math.min(nz(dAfL, tdL), nz(tdL, dAfL))
 bool sPDH  = not na(dPH) and tdH > dPH
 bool sPDL  = not na(dPL) and tdL < dPL
 bool sPWH  = not na(dPWH) and cwH > dPWH
