@@ -144,7 +144,7 @@ f_xAt(float p, int t0, int t1, int md) =>
                 break
     r
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
-f_th(int t) => str.format_time(t, "HH:mm", "Asia/Bangkok")
+f_th(int t) => str.format_time(t, "dd/MM", "Asia/Bangkok") == str.format_time(timenow, "dd/MM", "Asia/Bangkok") ? str.format_time(t, "HH:mm", "Asia/Bangkok") : str.format_time(t, "dd/MM HH:mm", "Asia/Bangkok")   // วันอื่น (เวลาไทย) ใส่วันที่นำหน้า
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
 // เวลา NY → [นาทีนับจาก 18:00 NY, วันที่ของวันเทรด, วันในสัปดาห์ของวันเทรด]
@@ -179,7 +179,7 @@ f_tfn(int tf) => tf == 1440 ? "D" : tf == 240 ? "H4" : tf == 60 ? "H1" : "M" + s
 // เวลา NY (ของวันเทรดนี้) → เวลาไทย
 f_ny(int h, int m) =>
     int t6 = time + 21600000
-    f_th(timestamp(NY, year(t6, NY), month(t6, NY), dayofmonth(t6, NY), h, m) - (h >= 18 ? 86400000 : 0))
+    str.format_time(timestamp(NY, year(t6, NY), month(t6, NY), dayofmonth(t6, NY), h, m) - (h >= 18 ? 86400000 : 0), "HH:mm", "Asia/Bangkok")
 f_d1(float v) => str.tostring(v, "#.##")
 
 // ═══════════════════════════ เวลาแท่งนี้ ═══════════════════════════
