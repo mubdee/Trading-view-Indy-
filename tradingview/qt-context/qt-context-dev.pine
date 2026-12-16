@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.9", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
+indicator("QT CONTEXT V2.0", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -922,14 +922,24 @@ if calcOK
         pdhX := f_xAt(dPH, time - 259200000, time, 1)
     if dPL != dPL[1]
         pdlX := f_xAt(dPL, time - 259200000, time, -1)
+bool ePDH = pdOn and sPDH and (not sPDH[1] or dayChg)
+bool ePDL = pdOn and sPDL and (not sPDL[1] or dayChg)
+bool ePWH = pwOn and sPWH and (not sPWH[1] or wkChg)
+bool ePWL = pwOn and sPWL and (not sPWL[1] or wkChg)
+bool eMoH = monOn and sMonH and not sMonH[1] and not wkChg
+bool eMoL = monOn and sMonL and not sMonL[1] and not wkChg
 string erlTxt = ""
+string eHiN = ""   // V2.0: ชื่อ ERL บน / ล่าง ที่ถูกกวาดแท่งนี้ (แถว ล่าสุด · กำลังไป)
+string eLoN = ""
 if calcOK
-    erlTxt += pdOn and sPDH and (not sPDH[1] or dayChg) ? "PDH " + f_m(dPH) + " " : ""
-    erlTxt += pdOn and sPDL and (not sPDL[1] or dayChg) ? "PDL " + f_m(dPL) + " " : ""
-    erlTxt += pwOn and sPWH and (not sPWH[1] or wkChg) ? "PWH " + f_m(dPWH) + " " : ""
-    erlTxt += pwOn and sPWL and (not sPWL[1] or wkChg) ? "PWL " + f_m(dPWL) + " " : ""
-    erlTxt += monOn and sMonH and not sMonH[1] and not wkChg ? "H วันจันทร์ " : ""
-    erlTxt += monOn and sMonL and not sMonL[1] and not wkChg ? "L วันจันทร์ " : ""
+    erlTxt += ePDH ? "PDH " + f_m(dPH) + " " : ""
+    erlTxt += ePDL ? "PDL " + f_m(dPL) + " " : ""
+    erlTxt += ePWH ? "PWH " + f_m(dPWH) + " " : ""
+    erlTxt += ePWL ? "PWL " + f_m(dPWL) + " " : ""
+    erlTxt += eMoH ? "H วันจันทร์ " : ""
+    erlTxt += eMoL ? "L วันจันทร์ " : ""
+    eHiN := ePWH ? "PWH" : ePDH ? "PDH" : eMoH ? "H จันทร์" : ""
+    eLoN := ePWL ? "PWL" : ePDL ? "PDL" : eMoL ? "L จันทร์" : ""
 
 // Swing ที่ยังไม่ถูกกวาด · ใกล้กัน ≤ eqTol × ATR = EQH/EQL (เป้า liquidity ซ้อน) · ถูกกวาด = ✓ ถึงสิ้นวัน
 var array<float> swP = array.new<float>()
@@ -985,6 +995,10 @@ if swOn and calcOK
                 if swK.get(i) > 0 ? high > p : low < p
                     swS.set(i, time)
                     erlTxt += f_swNm(i) + " " + f_m(p) + " "
+                    if swK.get(i) > 0 and eHiN == ""
+                        eHiN := f_swNm(i)
+                    else if swK.get(i) < 0 and eLoN == ""
+                        eLoN := f_swNm(i)
 
 // ═══════════════════════════ IRL: FVG H1/H4 (20) ═══════════════════════════
 // เก็บเฉพาะส่วนที่ยังไม่ถูกเติม · เติมครบ = ลบ
@@ -1011,6 +1025,13 @@ f_fvAdd(int d, float t, float b, int x, string tf) =>
     fvM.push(false)
     if fvT.size() > 60
         f_fvRm(0)
+// V2.0 ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น
+var int    lsD = 0    // +1 = กวาด ERL บน (เป้าลง) · −1 = กวาด ERL ล่าง (เป้าขึ้น)
+var string lsN = ""
+var int    lsT = na
+var int    liT = na   // เวลาเติม IRL ฝั่งเป้าครั้งแรกหลังกวาด
+var string liN = ""
+string ilN = ""
 string irlTxt = ""
 if fvOn and calcOK
     if h1OK and h1New and not na(h1At)
@@ -1031,6 +1052,8 @@ if fvOn and calcOK
             if tc and not fvM.get(i)
                 fvM.set(i, true)
                 irlTxt += "FVG " + fvF.get(i) + " " + f_m(b) + "–" + f_m(t) + " "
+                if (fvD.get(i) > 0 ? -1 : 1) == -lsD
+                    ilN := "FVG " + fvF.get(i)
             if fvD.get(i) > 0 ? low <= b : high >= t
                 f_fvRm(i)
             else if tc
@@ -1038,6 +1061,17 @@ if fvOn and calcOK
                     fvT.set(i, low)
                 else
                     fvB.set(i, high)
+if calcOK
+    int esD = eHiN != "" and eLoN != "" ? (close < open ? 1 : -1) : eHiN != "" ? 1 : eLoN != "" ? -1 : 0
+    if esD != 0
+        lsD := esD
+        lsN := esD > 0 ? eHiN : eLoN
+        lsT := time
+        liT := na
+        liN := ""
+    else if lsD != 0 and na(liT) and ilN != ""
+        liT := time
+        liN := ilN
 
 // ═══════════════════════════ NDOG / NWOG (43 44) ═══════════════════════════
 var array<float> gpT = array.new<float>()
@@ -1401,7 +1435,7 @@ if barstate.isconfirmed and recOK
 
 // ═══════════════════════════ DASHBOARD (24 25 26 33 41 · แบบ QT FRACTAL) ═══════════════════════════
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
-var table td = table.new(f_pos(), 2, 20, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = table.new(f_pos(), 2, 21, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_ssTxt() =>
     string t = ""
     for i = 0 to 3
@@ -1503,6 +1537,8 @@ if showDash and barstate.islast
     float idP = na
     string iuT = "—"
     string idT = "—"
+    string iuN = ""
+    string idN = ""
     string inT = ""
     if fvT.size() > 0
         for i = 0 to fvT.size() - 1
@@ -1510,10 +1546,12 @@ if showDash and barstate.islast
             float b = fvB.get(i)
             if b >= close and (na(iuP) or b < iuP)
                 iuP := b
-                iuT := "FVG " + fvF.get(i) + " " + f_m(b) + "–" + f_m(t)
+                iuN := "FVG " + fvF.get(i)
+                iuT := iuN + " " + f_m(b) + "–" + f_m(t)
             else if t <= close and (na(idP) or t > idP)
                 idP := t
-                idT := "FVG " + fvF.get(i) + " " + f_m(b) + "–" + f_m(t)
+                idN := "FVG " + fvF.get(i)
+                idT := idN + " " + f_m(b) + "–" + f_m(t)
             else if b < close and t > close
                 inT := "อยู่ใน FVG " + fvF.get(i) + " "
     string gpT0 = ""
@@ -1523,10 +1561,12 @@ if showDash and barstate.islast
             gpT0 += (gpT0 == "" ? "" : " · ") + f_gpNm(i) + " C.E. " + f_m(ce)
             if ce > close and (na(iuP) or ce < iuP)
                 iuP := ce
-                iuT := f_gpNm(i) + " C.E. " + f_m(ce)
+                iuN := f_gpNm(i) + " C.E."
+                iuT := iuN + " " + f_m(ce)
             else if ce < close and (na(idP) or ce > idP)
                 idP := ce
-                idT := f_gpNm(i) + " C.E. " + f_m(ce)
+                idN := f_gpNm(i) + " C.E."
+                idT := idN + " " + f_m(ce)
     // Daily Profile (26)
     string ar = dpDr > 0 ? "▲" : dpDr < 0 ? "▼" : ""
     string dpV = not dpOn ? "ปิด" : chS > 3600 ? "ใช้กราฟ M1–H1" : na(dAdr) ? "รอข้อมูล ADR" : dpK == 0 ? "รอ Asia " + f_ny(20, 0) : dpK == 1 ? "Asia ขยายตัว " + ar + " · รอ London พัก" : dpK == 2 ? "Asia สร้างกรอบ · รอ London" : dpK == 3 ? "Trend " + ar + " · NY ไปต่อทาง Asia" : dpK == 4 ? "Asia ขยาย แต่ London สวน · ไม่ชัด" : dpK == 5 ? "Classic " + ar + " · NY กลับตัว" : dpK == 6 ? "⚠ London Ext " + ar + " · NY AM มักพัก" : dpK == 7 ? "London ยังไม่กวาด Asia · รอ" : "⚠ Search & Destroy · งด/ลดความเสี่ยง"
@@ -1577,14 +1617,26 @@ if showDash and barstate.islast
         psT += (i == 0 ? "H1 " : " · M15 ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" : "—")
     if liteM1
         psT := "ปิดบน M1 (โหมดเบา)"
+    // V2.0 แถว ล่าสุด · กำลังไป
+    bool lsOK = lsD != 0 and not na(lsT) and not na(dayT) and lsT >= dayT
+    string tgA = lsD > 0 ? "▼" : "▲"
+    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + " ✓ " + f_th(lsT) + " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT))
+    string goV = "รอกวาด ERL"
+    if lsOK
+        float ip = lsD > 0 ? idP : iuP
+        string inm = lsD > 0 ? idN : iuN
+        string et = lsD > 0 ? edT : euT
+        string iTx = na(ip) ? "" : "→ IRL " + tgA + " " + inm + " " + f_m(ip) + " (" + (lsD > 0 ? "−" : "+") + f_d1(math.abs(ip - close)) + ")"
+        string eTx = et == "—" ? "" : "→ ERL " + tgA + " " + et
+        goV := na(liT) and iTx != "" ? iTx : eTx != "" ? eTx : iTx != "" ? iTx : "→ " + tgA + " ไม่มีเป้าในระยะ"
     color kc = color.new(chart.fg_color, 45)
     color nc = color.new(chart.fg_color, 20)
     color gc = color.new(chart.fg_color, 60)
-    array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "PDH/PDL", "ADR " + str.tostring(adN) + "D", "", "ERL ▲", "ERL ▼", "กวาดแล้ววันนี้", "IRL ▲", "IRL ▼", "Gap ค้าง", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
-    array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, "", euT, edT, swT0 == "" ? "—" : swT0, inT + iuT, inT + idT, gpT0 == "" ? "—" : gpT0, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
-    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านบน: PDH · PWH · H จันทร์ · Swing/EQH H1 H4", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านล่าง: PDL · PWL · L จันทร์ · Swing/EQL H1 H4", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านบน", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านล่าง", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "MSNR A/V H1/H4 · RBS/SBR และ QM ทุก TF (M5–D) ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
-    array<color>  vc = array.from(nc, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, gc, nc, nc, nc, nc, nc, nc, gc, nc, nc, nc, nc, psCol, nc)
-    for i = 0 to 18
+    array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "PDH/PDL", "ADR " + str.tostring(adN) + "D", "", "ERL ▲", "ERL ▼", "กวาดแล้ววันนี้", "IRL ▲", "IRL ▼", "Gap ค้าง", "ล่าสุด", "กำลังไป", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
+    array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, "", euT, edT, swT0 == "" ? "—" : swT0, inT + iuT, inT + idT, gpT0 == "" ? "—" : gpT0, lsV, goV, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
+    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านบน: PDH · PWH · H จันทร์ · Swing/EQH H1 H4", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านล่าง: PDL · PWL · L จันทร์ · Swing/EQL H1 H4", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านบน", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านล่าง", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "ERL ที่ถูกกวาดล่าสุดวันนี้ และหลังจากนั้นราคาเติม FVG H1/H4 ฝั่งตรงข้ามแล้วหรือยัง (เวลาไทย)", "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น\nวันนี้ยังไม่กวาด = รอกวาด ERL · ยังไม่ได้ทดสอบสถิติ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "MSNR A/V H1/H4 · RBS/SBR และ QM ทุก TF (M5–D) ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
+    array<color>  vc = array.from(nc, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, gc, nc, nc, nc, nc, nc, nc, nc, lsOK ? f_dc(-lsD) : gc, gc, nc, nc, nc, nc, psCol, nc)
+    for i = 0 to 20
         if lb.get(i) == ""
             td.cell(0, i, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
             td.cell(1, i, "", height = 0.2, text_size = 1, bgcolor = color.new(chart.fg_color, 50))
