@@ -1028,7 +1028,7 @@ f_fvAdd(int d, float t, float b, int x, string tf) =>
 // V2.0 ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น
 var int    lsD = 0    // +1 = กวาด ERL บน (เป้าลง) · −1 = กวาด ERL ล่าง (เป้าขึ้น)
 var string lsN = ""
-var int    lsT = na
+var int    erT = na
 var int    liT = na   // เวลาเติม IRL ฝั่งเป้าครั้งแรกหลังกวาด
 var string liN = ""
 string ilN = ""
@@ -1066,7 +1066,7 @@ if calcOK
     if esD != 0
         lsD := esD
         lsN := esD > 0 ? eHiN : eLoN
-        lsT := time
+        erT := time
         liT := na
         liN := ""
     else if lsD != 0 and na(liT) and ilN != ""
@@ -1615,9 +1615,9 @@ if showDash and barstate.islast
     if liteM1
         psT := "ปิดบน M1 (โหมดเบา)"
     // V2.0 แถว ล่าสุด · กำลังไป
-    bool lsOK = lsD != 0 and not na(lsT) and not na(dayT) and lsT >= dayT
+    bool lsOK = lsD != 0 and not na(erT) and not na(dayT) and erT >= dayT
     string tgA = lsD > 0 ? "▼" : "▲"
-    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + " ✓ " + f_th(lsT) + " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT))
+    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + " ✓ " + f_th(erT) + " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT))
     string goV = "รอกวาด ERL"
     if lsOK
         float ip = lsD > 0 ? idP : iuP
