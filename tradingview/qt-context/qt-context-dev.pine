@@ -165,12 +165,15 @@ f_ny(int h, int m) =>
 f_d1(float v) => str.tostring(v, "#.##")
 
 // ═══════════════════════════ เวลาแท่งนี้ ═══════════════════════════
-[qW, qD, qS, qU, dw, nyM] = f_q4(time)
-int dId = dayofmonth(time + 21600000, NY)
+[qW, qD, qS, qU, dwQ, nyM] = f_q4(time)
+// แท่ง H4/D เปิด 17:00 NY ก่อนวันเทรดเริ่ม → ใช้กลางแท่งหาวันเทรด (ไม่งั้น D แท่งอังคารถูกนับเป็นจันทร์)
+int dOff = chS >= 14400 ? chS * 500 : 0
+int dw = dayofweek(time + 21600000 + dOff, NY)
+int dId = dayofmonth(time + 21600000 + dOff, NY)
 bool dayChg = dId != dId[1]
-int wk = weekofyear(time + 21600000, NY)
+int wk = weekofyear(time + 21600000 + dOff, NY)
 bool wkChg = wk != wk[1]
-int mo = month(time + 21600000, NY)
+int mo = month(time + 21600000 + dOff, NY)
 [chLen, chSt] = f_chain(qW, qD, qS, qU)
 bool inCh = chLen >= chainMin
 bool bolt = qD == qS and qS == qU
@@ -263,7 +266,7 @@ if toD and na(tdo) and (ltOn ? not na(ldO) : qD >= 1)
 if toS and na(sto) and (ltOn ? not na(lsO) : qS >= 1)
     sto  := ltOn ? lsO : open
     stoT := ltOn ? lsT : time
-if toM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000, NY) - (dw - dayofweek.monday) >= 8
+if toM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000 + dOff, NY) - (dw - dayofweek.monday) >= 8
     mto  := open
     mtoT := time
 f_side1(float v) => na(v) ? 0 : close > v ? 1 : close < v ? -1 : 0
