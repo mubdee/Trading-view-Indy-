@@ -97,8 +97,8 @@ bool h1OK = chS <= 3600   // H4 ขึ้นไป: แหล่ง H1 = ซ้�
 int  hiTf = chS <= 14400 ? 240 : 1440   // กราฟ D: แหล่ง H4 กลายเป็น D
 string hiN = chS <= 14400 ? "H4" : "D"
 bool drawOK = time >= last_bar_time - histD * tfK * 86400000
-bool calcOK = time >= last_bar_time - math.max(calcD, histD) * tfK * 86400000 and bar_index > last_bar_index - 4000   // POI: จำกัด 4000 แท่ง
-bool recOK  = time >= last_bar_time - 7 * tfK * 86400000 and bar_index > last_bar_index - 2500   // SSMT · PSP · OB · แจ้งเตือน: 7 วัน / 2500 แท่ง (กัน timeout)
+bool calcOK = time >= last_bar_time - math.max(calcD, histD) * tfK * 86400000 and bar_index > last_bar_index - (chS < 300 ? 2000 : 4000)   // POI: จำกัด 4000 แท่ง (M1: 2000 กัน timeout)
+bool recOK  = time >= last_bar_time - 7 * tfK * 86400000 and bar_index > last_bar_index - (chS < 300 ? 1500 : 2500)   // SSMT · PSP · OB · แจ้งเตือน: 7 วัน / 2500 แท่ง (กัน timeout)
 bool hidOn = false
 var array<int> _nv = array.new<int>(1, 0)
 float lvTol = (ta.highest(high, 150) - ta.lowest(low, 150)) * 0.018
@@ -786,7 +786,7 @@ if calcOK
             if not na(mlU.get(i))
                 f_mlRm(i)
     bool mq = msOn or qmOn
-    bool lowOK = time >= last_bar_time - 3 * tfK * 86400000   // M5/M15: 3 วันล่าสุด (กัน timeout)
+    bool lowOK = time >= last_bar_time - (chS < 300 ? 1 : 3) * tfK * 86400000   // M5/M15: 3 วันล่าสุด (กัน timeout)
     // MSNR A/V แสดงเฉพาะ H1/H4 · TF อื่นเก็บ A/V แบบซ่อนไว้ให้เกิด RBS/SBR · QM และ RBS/SBR ทุก TF (M5 M15 M30 H1 H4 D)
     if mq and h1OK and h1New
         f_msUpd(60, h1A, h1V, h1Tc, h1C, h1qS, h1qB, h1qSt, h1qBt, msOn, qmOn)
