@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.6", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
+indicator("QT CONTEXT V1.7", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 5000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -522,18 +522,19 @@ f_psx(bool on) =>
 f_htf(bool on) =>
     [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE(on)
     [lw, hi, lwT, hiT] = f_psx(on)
-    [a, v, tp, c1, h1, l1, t1, ph, pl, at, o1, low[1] > high[3], high[1] < low[3], low[1], high[3], low[3], high[1], time[2], lw, hi, lwT, hiT, tc]
+    [a, v, tp, c1, h1, l1, t1, ph, pl, at, o1, low[1] > high[3], high[1] < low[3], low[1], high[3], low[3], high[1], time[2], lw, hi, lwT, hiT, tc, qs, qb, qst, qbt]
 f_m15(bool on) =>
     [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE(on)
     [s, sT, sB, d, dT, dB, oT] = f_obD()
     [lw, hi, lwT, hiT] = f_psx(on)
-    [c1, h1, l1, t1, qs, qb, qst, qbt, o1, lw, hi, lwT, hiT, s[1], sT[1], sB[1], d[1], dT[1], dB[1], oT[1]]
+    [c1, h1, l1, t1, qs, qb, qst, qbt, o1, lw, hi, lwT, hiT, s[1], sT[1], sB[1], d[1], dT[1], dB[1], oT[1], a, v, tc]
 f_qm(bool on) =>
     [a, v, tp, c1, h1, l1, t1, qs, qb, qst, qbt, ph, pl, at, o1, tc] = f_msE(on)
-    [c1, h1, l1, t1, qs, qb, qst, qbt]
+    [c1, h1, l1, t1, qs, qb, qst, qbt, a, v, tc]
 f_pr1() => [open[1], close[1], time[1]]
 // แท่ง D: PDH/PDL · ADR · เทรนด์ EMA20 (ปิดแล้ว) · PWH/PWL · PMH/PML (สัปดาห์/เดือนที่จบแล้ว)
 f_day() =>
+    [ma, mv, mtp, mc1, mh1, ml1, mt1, mqs, mqb, mqst, mqbt, mph, mpl, mat, mo1, mtc] = f_msE(true)
     // สัปดาห์/เดือนก่อนใช้ได้เมื่อเห็นต้นสัปดาห์/เดือนนั้นครบ (ข้อมูลเริ่มกลางสัปดาห์ = ไม่แสดง แทนค่าผิด)
     int wkD = weekofyear(time + 28800000, NY)
     int moD = month(time + 28800000, NY)
@@ -570,7 +571,7 @@ f_day() =>
     float ad = ta.sma(rg, adN)
     float cm = ta.cum(rg)
     float adF = na(ad) and bar_index >= 2 ? cm / (bar_index + 1) : ad
-    [high[1], low[1], adF[1], tr[1], pwH, pwL, pmH, pmL]
+    [high[1], low[1], adF[1], tr[1], pwH, pwL, pmH, pmL, ma, mv, mc1, mt1, mqs, mqb, mqst, mqbt, mtc]
 
 string tk = syminfo.tickerid
 // TF ต่ำกว่ากราฟไม่ใช้ · ขอเป็น TF กราฟแทน เพื่อไม่ให้คำนวณหนักเกินเวลา
@@ -579,18 +580,19 @@ string tf5  = chS <= 300 ? "5" : timeframe.period
 string tf30 = chS <= 1800 ? "30" : timeframe.period
 string tf60 = chS <= 3600 ? "60" : timeframe.period
 string tf240 = chS <= 14400 ? "240" : timeframe.period
-[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc] = request.security(tk, tf60, f_htf(true), lookahead = barmerge.lookahead_on)
-[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc] = request.security(tk, tf240, f_htf(true), lookahead = barmerge.lookahead_on)
-[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on)
-[m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt] = request.security(tk, tf30, f_qm(chS <= 1800), lookahead = barmerge.lookahead_on)
-[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
+[h1A, h1V, h1Tp, h1C, h1H, h1L, h1T, h1Ph, h1Pl, h1At, h1O, h1fU, h1fE, h1fUT, h1fUB, h1fET, h1fEB, h1fT, h1Lw, h1Hi, h1LwT, h1HiT, h1Tc, h1qS, h1qB, h1qSt, h1qBt] = request.security(tk, tf60, f_htf(true), lookahead = barmerge.lookahead_on)
+[h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc, h4qS, h4qB, h4qSt, h4qBt] = request.security(tk, tf240, f_htf(true), lookahead = barmerge.lookahead_on)
+[m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT, m15A, m15V, m15Tc] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on)
+[m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt, m30A, m30V, m30Tc] = request.security(tk, tf30, f_qm(chS <= 1800), lookahead = barmerge.lookahead_on)
+[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt, m5A, m5V, m5Tc] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
-[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
+[dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น: ค่าที่ใหญ่สุดของ 1.8% ช่วง 150 แท่ง · 1.2% ADR · 8% ATR H1 · 1% ช่วงสัปดาห์นี้ (กัน M1 ป้ายชนกัน)
 float lvTolV = math.max(lvTol, nz(dAdr) * 0.012, nz(h1At) * 0.08, nz(cwH - cwL) * 0.01)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
 bool h4New  = not na(h4T) and h4T != nz(h4T[1])
+bool dNew   = not na(dMt) and dMt != nz(dMt[1])
 bool m15New = not na(m15T) and m15T != nz(m15T[1])
 bool m30New = not na(m30T) and m30T != nz(m30T[1])
 bool m5New  = not na(m5T) and m5T != nz(m5T[1])
@@ -670,12 +672,13 @@ f_mlRm(int i) =>
     mlV.set(0, mlV.get(0) + 1)
     _nv.set(0, 0)
 // ราคาใกล้กัน (≤ lvTol) ฝั่งเดียวกัน = เส้นเดียว · TF ใหญ่กว่าแทนที่ TF เล็ก
+f_vis(int k, int tf) => math.abs(k) != 1 or tf == 60 or tf == 240   // A/V แสดงเฉพาะ H1/H4
 f_mlAdd(float p, int k, int t, int tf) =>
     if not na(p)
         int hit = -1
         if mlP.size() > 0
             for i = 0 to mlP.size() - 1
-                if (mlK.get(i) > 0) == (k > 0) and na(mlU.get(i)) and math.abs(mlP.get(i) - p) <= lvTolV
+                if (mlK.get(i) > 0) == (k > 0) and na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) == f_vis(k, tf) and math.abs(mlP.get(i) - p) <= lvTolV
                     hit := i
                     break
         if hit >= 0
@@ -695,10 +698,10 @@ f_mlAdd(float p, int k, int t, int tf) =>
             mlC.push(bar_index)
             mlV.set(0, mlV.get(0) + 1)
             // เกิน 80 เส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
-            if mlP.size() > 80
+            if mlP.size() > 150
                 int ev = 0
                 for i = 0 to mlP.size() - 1
-                    if math.abs(mlK.get(i)) == 3
+                    if math.abs(mlK.get(i)) == 3 or not f_vis(mlK.get(i), mlF.get(i))
                         ev := i
                         break
                 f_mlRm(ev)
@@ -734,7 +737,7 @@ f_msFr() =>
     float u = na
     if mlP.size() > 0
         for i = 0 to mlP.size() - 1
-            if na(mlU.get(i))
+            if na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i))
                 float p = mlP.get(i)
                 if mlK.get(i) > 0
                     r := na(r) ? p : math.min(r, p)
@@ -749,16 +752,20 @@ if calcOK
         for i = mlP.size() - 1 to 0
             if not na(mlU.get(i))
                 f_mlRm(i)
-    if msOn and h1OK and h1New
-        f_msUpd(60, h1A, h1V, h1Tc, h1C, na, na, na, na, true, false)
-    if msOn and h4New
-        f_msUpd(hiTf, h4A, h4V, h4Tc, h4C, na, na, na, na, true, false)
-    if qmOn and chS <= 1800 and m30New
-        f_msUpd(30, na, na, na, m30C, m30qS, m30qB, m30qSt, m30qBt, false, true)
-    if qmOn and chS <= 900 and m15New
-        f_msUpd(15, na, na, na, m15C, m15qS, m15qB, m15qSt, m15qBt, false, true)
-    if qmOn and chS <= 300 and m5New
-        f_msUpd(5, na, na, na, m5C, m5qS, m5qB, m5qSt, m5qBt, false, true)
+    bool mq = msOn or qmOn
+    // MSNR A/V แสดงเฉพาะ H1/H4 · TF อื่นเก็บ A/V แบบซ่อนไว้ให้เกิด RBS/SBR · QM และ RBS/SBR ทุก TF (M5 M15 M30 H1 H4 D)
+    if mq and h1OK and h1New
+        f_msUpd(60, h1A, h1V, h1Tc, h1C, h1qS, h1qB, h1qSt, h1qBt, msOn, qmOn)
+    if mq and chS <= 14400 and h4New
+        f_msUpd(240, h4A, h4V, h4Tc, h4C, h4qS, h4qB, h4qSt, h4qBt, msOn, qmOn)
+    if mq and dNew
+        f_msUpd(1440, dA, dV, dTc, dC, dqS, dqB, dqSt, dqBt, msOn, qmOn)
+    if mq and chS <= 1800 and m30New
+        f_msUpd(30, m30A, m30V, m30Tc, m30C, m30qS, m30qB, m30qSt, m30qBt, msOn, qmOn)
+    if mq and chS <= 900 and m15New
+        f_msUpd(15, m15A, m15V, m15Tc, m15C, m15qS, m15qB, m15qSt, m15qBt, msOn, qmOn)
+    if mq and chS <= 300 and m5New
+        f_msUpd(5, m5A, m5V, m5Tc, m5C, m5qS, m5qB, m5qSt, m5qBt, msOn, qmOn)
     if mlV.get(0) != frV
         [r0, u0] = f_msFr()
         frR := r0
@@ -767,7 +774,7 @@ if calcOK
     // ไส้แตะ = ใช้แล้ว (เส้นประ ถึงสิ้นวัน)
     if (not na(frR) and high >= frR) or (not na(frS) and low <= frS)
         for i = 0 to mlP.size() - 1
-            if na(mlU.get(i)) and mlC.get(i) < bar_index
+            if na(mlU.get(i)) and mlC.get(i) < bar_index and f_vis(mlK.get(i), mlF.get(i))
                 if mlK.get(i) > 0 ? high >= mlP.get(i) : low <= mlP.get(i)
                     mlU.set(i, time)
         [r1, u1] = f_msFr()
@@ -776,7 +783,7 @@ if calcOK
         frV := mlV.get(0)
 bool isXau = str.contains(syminfo.ticker, "XAU")
 f_pc(int v) => pctOn and isXau and v > 0 ? " " + str.tostring(v) + "%" : ""
-f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf) + f_pc(tf == 1440 ? 0 : math.abs(k) == 2 ? (tf == 240 ? 54 : 51) : math.abs(k) == 1 ? 48 : tf == 30 ? 50 : 48)
+f_mlNm(int k, int tf) => (k == 1 ? "A" : k == -1 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf) + f_pc(math.abs(k) == 2 ? (tf == 240 ? 54 : tf == 60 ? 51 : tf <= 30 ? 50 : 0) : math.abs(k) == 1 ? 48 : tf == 30 ? 50 : tf <= 15 ? 48 : tf == 60 ? 51 : tf == 240 ? 45 : 0)
 
 // ═══════════════════════════ PSP H1 + M15 (11) ═══════════════════════════
 var array<int>   psD  = array.new<int>(2, 0)
@@ -1171,7 +1178,7 @@ f_msCut(bool qm, bool up) =>
     array<float> d = array.new<float>()
     for i = 0 to mlP.size() - 1
         float v = mlP.get(i)
-        if na(mlU.get(i)) and (math.abs(mlK.get(i)) == 3) == qm and (v >= close) == up
+        if na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) and (math.abs(mlK.get(i)) == 3) == qm and (v >= close) == up
             d.push(math.abs(v - close))
     d.sort()
     d.size() > 0 ? d.get(math.min(msN, d.size()) - 1) : -1.0
@@ -1186,7 +1193,7 @@ f_msPick() =>
             float v = mlP.get(i)
             bool  q = math.abs(mlK.get(i)) == 3
             float cut = v >= close ? (q ? qU : mU) : (q ? qD0 : mD)
-            if na(mlU.get(i)) and math.abs(v - close) <= cut and out.size() < 16
+            if na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) and math.abs(v - close) <= cut and out.size() < 16
                 out.push(i)
         int nU = 0
         for i = mlP.size() - 1 to 0

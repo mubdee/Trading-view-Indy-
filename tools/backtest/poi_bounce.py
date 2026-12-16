@@ -12,17 +12,19 @@ def run(path, seed=1):
     m15 = resample(m1, "15min")
     a15 = pd.Series(rma_atr(*(m15[k].to_numpy() for k in "hlc")), index=m15.index).shift(1)
     atr = a15.reindex(T, method="ffill").to_numpy()
-    fr = {"5": resample(m1, "5min"), "15": m15, "30": resample(m1, "30min"), "60": resample(m1, "60min"), "240": h4_bars(m1)}
-    dur = {"5": 5, "15": 15, "30": 30, "60": 60, "240": 240}
+    fr = {"5": resample(m1, "5min"), "15": m15, "30": resample(m1, "30min"), "60": resample(m1, "60min"), "240": h4_bars(m1), "1440": resample(m1, "1440min", origin=pd.Timestamp("2000-01-01 17:00", tz=m1.index.tz))}
+    dur = {"5": 5, "15": 15, "30": 30, "60": 60, "240": 240, "1440": 1440}
+    NM = {"5": "M5", "15": "M15", "30": "M30", "60": "H1", "240": "H4", "1440": "D"}
     lv = []  # (type, k_m1_known, price)
     def at_tf(tf):
         d = fr[tf]; return d, rma_atr(*(d[k].to_numpy() for k in "hlc"))
     def kidx(tf, n): return np.searchsorted(T.values, (fr[tf].index[n] + pd.Timedelta(minutes=dur[tf])).to_datetime64())
-    for tf, nm in (("60", "MSNR H1"), ("240", "MSNR H4"), ("30", "QM M30"), ("15", "QM M15"), ("5", "QM M5")):
-        d = fr[tf]; cl = d[["c"]].copy(); cl["o"] = cl["h"] = cl["l"] = cl["c"]
+    for tf in ("5", "15", "30", "60", "240", "1440"):   # V1.7: A/V ทุก TF (แสดงแค่ H1/H4) เพื่อ RBS/SBR · QM ทุก TF
+        d = fr[tf].dropna(); cl = d[["c"]].copy(); cl["o"] = cl["h"] = cl["l"] = cl["c"]
+        fr[tf] = d
         for n, kind, p in msnr_levels(cl, 3):
-            if nm.startswith("MSNR") and abs(kind) == 1: lv.append((nm, kidx(tf, n), p))
-            if nm.startswith("QM") and abs(kind) == 3: lv.append((nm, kidx(tf, n), p))
+            if abs(kind) == 1: lv.append(("MSNR " + NM[tf], kidx(tf, n), p))
+            if abs(kind) == 3: lv.append(("QM " + NM[tf], kidx(tf, n), p))
     for tf, nm in (("5", "OB M5"), ("15", "OB M15")):
         d, a = at_tf(tf)
         for n, dr, top, bot in ob_zones(d, a): lv.append((nm, kidx(tf, n), top if dr > 0 else bot))
@@ -61,7 +63,7 @@ def run(path, seed=1):
         if not a == a or a <= 0: continue
         d = 1 if pc[i] > P else -1
         b1, b2, j = outcome(i, P, d, a)
-        if b1 >= 0: ev.append((typ, i, P, a, b1, b2))
+        if b1 >= 0 and not (typ.startswith("MSNR") and typ[5:] not in ("H1", "H4")): ev.append((typ, i, P, a, b1, b2))
         if typ.startswith("MSNR") and b1 == 0:   # broken → next touch from other side = RBS/SBR
             i2 = touch(P, j + 1, k + W)
             if i2 > 0 and atr[i2] == atr[i2]:
