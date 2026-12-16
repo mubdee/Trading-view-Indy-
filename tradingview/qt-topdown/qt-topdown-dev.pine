@@ -152,11 +152,11 @@ f_m5(float dk, float zk, int pv) =>
     else
         dH := math.max(nz(dH, high), high)
         dL := math.min(nz(dL, low), low)
-    if hour(time, NY) == 0 and minute(time, NY) == 0
+    if na(tdo) and hour(time, NY) == 0
         tdo := open
     if not na(pH) and not na(a)
-        bool brU = close > pH and dir != 1
-        bool brD = close < pL and dir != -1
+        bool brU = close > pH and (dir != 1 or (st >= 5 and close[1] <= pH))
+        bool brD = close < pL and (dir != -1 or (st >= 5 and close[1] >= pL))
         if brU or brD
             dir := brU ? 1 : -1
             lvl := brU ? pH : pL
@@ -175,7 +175,10 @@ f_m5(float dk, float zk, int pv) =>
             eT := na
         else if st == 1 or st == 2
             ext := dir > 0 ? math.max(ext, high) : math.min(ext, low)
-            if st == 1 and (ext - lvl) * dir >= dk * a
+            if dir > 0 ? close < zB : close > zT
+                st := 7
+                eT := time
+            else if st == 1 and (ext - lvl) * dir >= dk * a
                 st := 2
             else if st == 2 and (dir > 0 ? low <= zT : high >= zB)
                 st := 3
@@ -219,6 +222,7 @@ f_sz() => dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size
 
 // ───── เช็กลิสต์ (คำนวณทุกแท่ง เพื่อ alert)
 int   tRef   = barstate.islast ? timenow : time
+bool  inTr   = st >= 4 and st <= 6
 float pxNow  = close
 bool  trendD = not na(er) and er >= erMin
 float ref    = na(tdo) ? dOpen : tdo
@@ -228,14 +232,14 @@ bool  s3     = dir < 0 ? not na(h1bT) and pxNow < h1bT and pxNow < ref : dir > 0
 float edge   = dir < 0 ? dH - adr : dL + adr
 float left   = dir < 0 ? pxNow - edge : dir > 0 ? edge - pxNow : adr - (dH - dL)
 bool  s4     = dir != 0 and not na(adr) and left >= adrMin * adr
-int   hN     = hour(tRef, TH)
+int   hN     = hour(inTr and not na(mT) ? mT : tRef, TH)
 bool  in1    = f_in(hN, w1S, w1E)
 bool  in2    = w2On and f_in(hN, w2S, w2E)
 bool  s5     = in1 or in2
 bool  s6     = st == 4
-float pEn    = st >= 4 ? en : lvl
-float pSl    = st >= 4 ? sl : dir > 0 ? zB : zT
-float pTp1   = st >= 4 ? tp : dir > 0 ? dH : dL
+float pEn    = inTr ? en : st == 7 ? na : lvl
+float pSl    = inTr ? sl : st == 7 ? na : dir > 0 ? zB : zT
+float pTp1   = inTr ? tp : st == 7 ? na : dir > 0 ? dH : dL
 float pTp2   = dir != 0 and not na(edge) and (dir > 0 ? edge > pTp1 : edge < pTp1) ? edge : na
 float risk   = math.abs(pEn - pSl)
 float rr1    = risk > 0 ? math.abs(pTp1 - pEn) / risk : na
@@ -243,8 +247,10 @@ int   nOK    = (s1 ? 1 : 0) + (s2 ? 1 : 0) + (s3 ? 1 : 0) + (s4 ? 1 : 0) + (s5 ?
 bool  go     = s1 and s4 and s5 and s6 and nOK >= 5 and not na(rr1) and rr1 >= rrMin
 
 // ───── alert ครั้งเดียวต่อ setup
+// แจ้งครั้งเดียว ตอนแท่ง M5 ที่เกิด MSS ปิดแล้วเท่านั้น (ไม่แจ้งย้อนหลังเมื่อเงื่อนไขอื่นมาครบทีหลัง)
+bool  fresh  = not na(mT) and time < mT + 300000 and time_close >= mT + 300000
 var int alT = na
-if go and (na(alT) or mT != alT)
+if go and fresh and (na(alT) or mT != alT)
     alT := mT
     alert("QT TOP-DOWN " + syminfo.ticker + " " + (dir > 0 ? "ซื้อ ▲" : "ขาย ▼") + " ครบ " + str.tostring(nOK) + "/6 · เข้า " + f_p(en) + " · SL " + f_p(sl) + " · TP1 " + f_p(tp) + (na(pTp2) ? "" : " · TP2 " + f_p(pTp2)) + " · RR 1:" + f_p1(rr1), alert.freq_once_per_bar_close)
 
@@ -326,7 +332,7 @@ if barstate.islast
     bx4 := f_bx(bx4, shFvg and dir != 0, sell ? h4bX : h4uX, sell ? h4bT : h4uT, sell ? h4bB : h4uB, dC)
     bx1 := f_bx(bx1, shFvg and dir != 0, sell ? h1bX : h1uX, sell ? h1bT : h1uT, sell ? h1bB : h1uB, dC)
     bxZ := f_bx(bxZ, shZone and (st == 2 or st == 3), bT, zT, zB, color.gray)
-    bool pOn = shPlan and st >= 4
+    bool pOn = shPlan and inTr
     lnE  := f_ln(lnE, pOn, mT, en, chart.fg_color, line.style_solid)
     lnS  := f_ln(lnS, pOn, mT, sl, cSell, line.style_solid)
     lnT1 := f_ln(lnT1, pOn, mT, tp, cBuy, line.style_solid)
@@ -340,12 +346,12 @@ if barstate.islast
     string arw  = dir > 0 ? "▲" : "▼"
     string side = dir > 0 ? "ซื้อ " + arw : "ขาย " + arw
     string refN = na(tdo) ? "เปิดวัน" : "TDO"
-    string miss = not s2 ? "H4" : not s3 ? "H1" : not s5 ? "เวลา" : not s6 ? "จังหวะ M5" : not (not na(rr1) and rr1 >= rrMin) ? "RR" : ""
-    string goT = dir == 0 ? "รอ · ยังไม่หลุด PDH/PDL" : st == 7 ? "ไม่เข้า · ทะลุกลับ ยกเลิก setup" : st == 6 ? "จบ · โดน SL" : st == 5 ? "จบ · ถึง TP1" : not s4 ? "ไม่เข้า · ADR เหลือน้อย" : go ? side + " GO · " + str.tostring(nOK) + "/6" : side + " รอ · " + str.tostring(nOK) + "/6 · ขาด " + miss
+    string miss = (s2 ? "" : " H4") + (s3 ? "" : " H1") + (s5 ? "" : " เวลา") + (s6 ? "" : " M5") + (not na(rr1) and rr1 >= rrMin ? "" : " RR")
+    string goT = dir == 0 ? "รอ · ยังไม่หลุด PDH/PDL" : st == 7 ? "ไม่เข้า · ทะลุกลับ ยกเลิก setup" : st == 6 ? "จบ · โดน SL" : st == 5 ? "จบ · ถึง TP1" : not s4 ? "ไม่เข้า · ADR เหลือน้อย" : go ? side + " GO · " + str.tostring(nOK) + "/6" : side + " รอ · " + str.tostring(nOK) + "/6 · ขาด" + miss
     color goC = dir == 0 or st >= 5 or not s4 ? gC : go ? dC : color.orange
 
     string dTx = (trendD ? "วันเทรนด์ " + (erDir > 0 ? "▲" : erDir < 0 ? "▼" : "–") : "ไซด์เวย์") + " ER " + (na(er) ? "—" : str.tostring(er, "0.00"))
-    string v1 = dir == 0 ? "✗ " + dTx + " · ยังไม่หลุด PDH " + f_p(pH) + " / PDL " + f_p(pL) : "✓ " + dTx + " · หลุด " + (dir > 0 ? "PDH " : "PDL ") + f_p(lvl) + " " + f_t(bT) + (trendD and erDir != dir ? " · สวนเทรนด์" : "")
+    string v1 = dir == 0 ? "✗ " + dTx + " · ยังไม่หลุด PDH " + f_p(nz(pH, pdh)) + " / PDL " + f_p(nz(pL, pdl)) : "✓ " + dTx + " · หลุด " + (dir > 0 ? "PDH " : "PDL ") + f_p(lvl) + " " + f_t(bT) + (trendD and erDir != dir ? " · สวนเทรนด์" : "")
 
     string v2 = dir == 0 ? "— รอทิศจาก D" : (sell ? na(h4bT) : na(h4uB)) ? "✗ ไม่มี FVG " + arw + " ค้าง" : f_ck(s2) + "FVG " + arw + " " + f_p(sell ? h4bB : h4uB) + "–" + f_p(sell ? h4bT : h4uT) + " · " + (pxNow < ref ? "ใต้ " : "เหนือ ") + refN
     string v3 = dir == 0 ? "— รอทิศจาก D" : (sell ? na(h1bT) : na(h1uB)) ? "✗ ไม่มี FVG " + arw + " ค้าง" : f_ck(s3) + "FVG " + arw + " " + f_p(sell ? h1bB : h1uB) + "–" + f_p(sell ? h1bT : h1uT) + " · " + (pxNow < ref ? "ใต้ " : "เหนือ ") + refN
@@ -356,14 +362,16 @@ if barstate.islast
     bool  gTgt = gOn and not gFil and (dir < 0 ? pdc < pxNow : dir > 0 ? pdc > pxNow : false)
     string v4 = dir == 0 ? "— รอทิศจาก D" : f_ck(s4) + "→ " + (sell ? "ต่ำวัน " + f_p(dL) : "สูงวัน " + f_p(dH)) + (na(pTp2) ? "" : " · ขอบ ADR " + f_p(edge)) + (gTgt ? " · ปิด gap " + f_p(pdc) : "") + " · เหลือ " + f_p1(left)
 
-    int nx = hN < w2S and w2On ? w2S : hN < w1S ? w1S : w2On ? w2S : w1S
-    string v5 = f_ck(s5) + (in1 ? f_hh(w1S) + "–" + f_hh(w1E) + " ⏳ สูง/ต่ำของวันมักเกิด" : in2 ? "ลอนดอน " + f_hh(w2S) + "–" + f_hh(w2E) + " ⏳" : "นอกช่วง · ถัดไป " + f_hh(nx))
+    int d1 = (w1S - hN + 24) % 24
+    int d2 = w2On ? (w2S - hN + 24) % 24 : 99
+    int nx = d2 < d1 ? w2S : w1S
+    string v5 = f_ck(s5) + (inTr ? "MSS " + f_t(mT) + " · " : "") + (in1 ? "⏳ " + f_hh(w1S) + "–" + f_hh(w1E) + " ช่วงสูง/ต่ำวัน" : in2 ? "⏳ ลอนดอน " + f_hh(w2S) + "–" + f_hh(w2E) : "นอกช่วง · ถัดไป " + f_hh(nx))
 
     string v6 = dir == 0 ? "— รอทิศ" : st == 1 ? "✗ หลุดแล้ว · รอแรงพุ่ง ≥ " + str.tostring(dispK) + " ATR" : st == 2 ? "✗ รอย่อเข้าโซน " + f_p(zB) + "–" + f_p(zT) : st == 3 ? "✗ ในโซน " + f_t(tT) + " · รอ MSS " + arw + (na(pl) ? " (รอ pivot)" : " ผ่าน " + f_p(pl)) : st == 4 ? "✓ MSS " + arw + " " + f_t(mT) : st == 5 ? "✓ ถึง TP1 " + f_t(eT) : st == 6 ? "✗ โดน SL " + f_t(eT) : "✗ ทะลุกลับ " + f_t(eT) + " · ยกเลิก"
 
-    string vE = dir == 0 ? "—" : st >= 4 ? f_p(en) + " (MSS " + f_t(mT) + ")" : f_p(pEn) + " (รีเทสต์ " + (dir > 0 ? "PDH" : "PDL") + ")"
-    string vS = dir == 0 ? "—" : f_p(pSl) + (st >= 4 ? " (เลยจุดย่อ)" : " (นอกโซน)")
-    string vT = dir == 0 ? "—" : f_p(pTp1) + (na(pTp2) ? "" : " → " + f_p(pTp2)) + " · RR 1:" + f_p1(rr1)
+    string vE = dir == 0 or st == 7 ? "—" : inTr ? f_p(en) + " (MSS " + f_t(mT) + ")" : f_p(pEn) + " (รีเทสต์ " + (dir > 0 ? "PDH" : "PDL") + ")"
+    string vS = dir == 0 or st == 7 ? "—" : f_p(pSl) + (inTr ? " (เลยจุดย่อ)" : " (นอกโซน)")
+    string vT = dir == 0 or st == 7 ? "—" : f_p(pTp1) + (na(pTp2) ? "" : " → " + f_p(pTp2)) + " · RR 1:" + f_p1(rr1)
     string vA = f_p1(adr) + " · ใช้ " + (na(adr) or adr == 0 ? "—" : str.tostring(math.round((dH - dL) / adr * 100))) + "% · เหลือ " + f_p1(left)
     string vO = f_p(dOpen) + " (" + f_t(dT) + ") · " + (not gOn ? "ไม่มี gap" : "gap " + (gap > 0 ? "▲ +" : "▼ ") + f_p1(gap) + (gFil ? " ปิดแล้ว ✓" : " ค้าง"))
     string vF = trendD ? f_p(fib) + (pdUp ? " · รอซื้อ (วันก่อนขึ้น)" : " · รอขาย (วันก่อนลง)") + " · วันเทรนด์ ✓" : "— ไม่ใช่วันเทรนด์ · ไม่ใช้"
