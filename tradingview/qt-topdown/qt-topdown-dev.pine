@@ -355,7 +355,8 @@ if barstate.islast
     bx4 := f_bx(bx4, shFvg and dir != 0 and f_near(sell ? h4bT : h4uT, sell ? h4bB : h4uB), sell ? h4bX : h4uX, sell ? h4bT : h4uT, sell ? h4bB : h4uB, dC)
     bx1 := f_bx(bx1, shFvg and dir != 0 and f_near(sell ? h1bT : h1uT, sell ? h1bB : h1uB), sell ? h1bX : h1uX, sell ? h1bT : h1uT, sell ? h1bB : h1uB, dC)
     bxZ := f_bx(bxZ, shZone and (st == 2 or st == 3), bT, zT, zB, color.gray)
-    bool pOn = shPlan and inTr
+    // เส้นแผนแสดงตอนเทรดยังเปิด และหลังจบอีก 2 ชม. (แผนเก่าที่ไกลจะบีบสเกล · ผลยังอยู่ในแดชบอร์ด)
+    bool pOn = shPlan and (st == 4 or (inTr and not na(eT) and timenow - eT <= 2 * 3600000))
     lnE  := f_ln(lnE, pOn, mT, en, chart.fg_color, line.style_solid)
     lnS  := f_ln(lnS, pOn, mT, sl, cSell, line.style_solid)
     lnT1 := f_ln(lnT1, pOn, mT, tp, cBuy, line.style_solid)
