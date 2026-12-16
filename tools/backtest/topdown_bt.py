@@ -72,9 +72,14 @@ def run(F, dk=2.0, zk=1.0, pv=2, adrMin=0.25, rrMin=1.5, w=((20, 23), (14, 17)))
         brD = c[i] < pL and (dirn != -1 or (st >= 5 and c[i - 1] >= pL))
         if brU or brD:
             dirn = 1 if brU else -1; lvl = pH if brU else pL; st = 1
-            ext = h[i] if brU else l[i]; zT, zB = lvl + zk * a[i], lvl - zk * a[i]; pl = np.nan; tT = None
+            ext = h[i] if brU else l[i]; xT = i; zT, zB = lvl + zk * a[i], lvl - zk * a[i]; pl = np.nan; tT = None
         elif st in (1, 2):
-            ext = max(ext, h[i]) if dirn > 0 else min(ext, l[i])
+            if (h[i] > ext) if dirn > 0 else (l[i] < ext):
+                ext = h[i] if dirn > 0 else l[i]; xT = i; pl = np.nan
+            if dirn < 0 and not np.isnan(pvL) and i - pv > xT:
+                pl = pvL
+            if dirn > 0 and not np.isnan(pvH) and i - pv > xT:
+                pl = pvH
             if (c[i] < zB) if dirn > 0 else (c[i] > zT):
                 st = 7
             elif st == 1 and (ext - lvl) * dirn >= dk * a[i]:
@@ -86,9 +91,9 @@ def run(F, dk=2.0, zk=1.0, pv=2, adrMin=0.25, rrMin=1.5, w=((20, 23), (14, 17)))
             if (c[i] < zB) if dirn > 0 else (c[i] > zT):
                 st = 7
             else:
-                if dirn > 0 and not np.isnan(pvH) and i - pv >= tT:
+                if dirn > 0 and not np.isnan(pvH) and i - pv > xT:
                     pl = pvH
-                if dirn < 0 and not np.isnan(pvL) and i - pv >= tT:
+                if dirn < 0 and not np.isnan(pvL) and i - pv > xT:
                     pl = pvL
                 if not np.isnan(pl) and ((c[i] > pl) if dirn > 0 else (c[i] < pl)):
                     st = 4; en = c[i]; sl = px - dirn * 0.1 * a[i]; tp = dH if dirn > 0 else dL

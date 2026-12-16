@@ -125,6 +125,7 @@ f_m5(float dk, float zk, int pv) =>
     var int   tT = na
     var int   mT = na
     var int   eT = na
+    var int   xT = na
     float a = ta.atr(14)
     float pvL = ta.pivotlow(low, pv, pv)
     float pvH = ta.pivothigh(high, pv, pv)
@@ -149,6 +150,7 @@ f_m5(float dk, float zk, int pv) =>
         tT := na
         mT := na
         eT := na
+        xT := na
     else
         dH := math.max(nz(dH, high), high)
         dL := math.min(nz(dL, low), low)
@@ -163,6 +165,7 @@ f_m5(float dk, float zk, int pv) =>
             st := 1
             bT := time
             ext := brU ? high : low
+            xT := time
             zT := lvl + zk * a
             zB := lvl - zk * a
             px := na
@@ -174,7 +177,15 @@ f_m5(float dk, float zk, int pv) =>
             mT := na
             eT := na
         else if st == 1 or st == 2
-            ext := dir > 0 ? math.max(ext, high) : math.min(ext, low)
+            if dir > 0 ? high > ext : low < ext
+                ext := dir > 0 ? high : low
+                xT := time
+                pl := na
+            // swing ของขาย่อ (higher low ตอนขาย · lower high ตอนซื้อ) ที่เกิดหลังจุดสุดของแรงพุ่ง = ระดับ MSS
+            if dir < 0 and not na(pvL) and time[pv] > xT
+                pl := pvL
+            if dir > 0 and not na(pvH) and time[pv] > xT
+                pl := pvH
             if dir > 0 ? close < zB : close > zT
                 st := 7
                 eT := time
@@ -190,9 +201,9 @@ f_m5(float dk, float zk, int pv) =>
                 st := 7
                 eT := time
             else
-                if dir > 0 and not na(pvH) and time[pv] >= tT
+                if dir > 0 and not na(pvH) and time[pv] > xT
                     pl := pvH
-                if dir < 0 and not na(pvL) and time[pv] >= tT
+                if dir < 0 and not na(pvL) and time[pv] > xT
                     pl := pvL
                 if not na(pl) and (dir > 0 ? close > pl : close < pl)
                     st := 4
