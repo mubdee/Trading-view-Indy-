@@ -307,13 +307,14 @@ f_bx(box bx, bool on, int x1, float top, float bot, color c) =>
         box.delete(r)
         r := na
     r
-f_lb(label lb, bool on, float y, string tx, color c) =>
+// ป้ายวางเหนือเส้น จบที่แท่งล่าสุด (ยื่นไปทางซ้าย) · ไม่วางขวาแท่งล่าสุดเพราะแดชบอร์ดมุมขวาจะบัง
+f_lb(label lb, bool on, int x, float y, string tx, color c) =>
     label r = lb
-    if on and not na(y)
+    if on and not na(y) and not na(x)
         if na(r)
-            r := label.new(xR, y, tx, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.white, 100), textcolor = c, size = size.tiny)
+            r := label.new(x, y, tx, xloc = xloc.bar_time, style = label.style_label_lower_right, color = color.new(color.white, 100), textcolor = c, size = size.tiny)
         else
-            label.set_xy(r, xR, y)
+            label.set_xy(r, x, y)
             label.set_text(r, tx)
             label.set_textcolor(r, c)
     else if not na(r)
@@ -338,6 +339,8 @@ var label lbT1 = na
 var label lbT2 = na
 var table td = table.new(f_pos(), 2, 15, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 
+f_near(float t, float b) => not na(t) and not na(b) and not na(adr) and math.min(math.abs(close - t), math.abs(close - b)) <= adr
+
 if barstate.islast
     color dC  = dir > 0 ? cBuy : cSell
     color gC  = color.new(chart.fg_color, 55)
@@ -348,18 +351,19 @@ if barstate.islast
     lnH := f_ln(lnH, shPD, dT, pdh, gC, line.style_dotted)
     lnL := f_ln(lnL, shPD, dT, pdl, gC, line.style_dotted)
     lnF := f_ln(lnF, shFib and trendD, dT, fib, color.new(color.orange, 20), line.style_dashed)
-    bx4 := f_bx(bx4, shFvg and dir != 0, sell ? h4bX : h4uX, sell ? h4bT : h4uT, sell ? h4bB : h4uB, dC)
-    bx1 := f_bx(bx1, shFvg and dir != 0, sell ? h1bX : h1uX, sell ? h1bT : h1uT, sell ? h1bB : h1uB, dC)
+    // วาดเฉพาะ FVG ที่อยู่ห่างราคาไม่เกิน 1 ADR (กล่องไกลจะบีบสเกลกราฟ · ค่ายังอยู่ในแดชบอร์ด)
+    bx4 := f_bx(bx4, shFvg and dir != 0 and f_near(sell ? h4bT : h4uT, sell ? h4bB : h4uB), sell ? h4bX : h4uX, sell ? h4bT : h4uT, sell ? h4bB : h4uB, dC)
+    bx1 := f_bx(bx1, shFvg and dir != 0 and f_near(sell ? h1bT : h1uT, sell ? h1bB : h1uB), sell ? h1bX : h1uX, sell ? h1bT : h1uT, sell ? h1bB : h1uB, dC)
     bxZ := f_bx(bxZ, shZone and (st == 2 or st == 3), bT, zT, zB, color.gray)
     bool pOn = shPlan and inTr
     lnE  := f_ln(lnE, pOn, mT, en, chart.fg_color, line.style_solid)
     lnS  := f_ln(lnS, pOn, mT, sl, cSell, line.style_solid)
     lnT1 := f_ln(lnT1, pOn, mT, tp, cBuy, line.style_solid)
     lnT2 := f_ln(lnT2, pOn and not na(pTp2), mT, pTp2, cBuy, line.style_dotted)
-    lbE  := f_lb(lbE, pOn, en, "เข้า", chart.fg_color)
-    lbS  := f_lb(lbS, pOn, sl, "SL", cSell)
-    lbT1 := f_lb(lbT1, pOn, tp, "TP1", cBuy)
-    lbT2 := f_lb(lbT2, pOn and not na(pTp2), pTp2, "TP2", cBuy)
+    lbE  := f_lb(lbE, pOn, time, en, "เข้า " + str.tostring(en, format.mintick), chart.fg_color)
+    lbS  := f_lb(lbS, pOn, time, sl, "SL " + str.tostring(sl, format.mintick), cSell)
+    lbT1 := f_lb(lbT1, pOn, time, tp, "TP1 " + str.tostring(tp, format.mintick), cBuy)
+    lbT2 := f_lb(lbT2, pOn and not na(pTp2), time, pTp2, "TP2 " + str.tostring(pTp2, format.mintick), cBuy)
 
     // ── ข้อความแต่ละขั้น
     string arw  = dir > 0 ? "▲" : "▼"
@@ -379,7 +383,7 @@ if barstate.islast
     bool  gOn  = not na(gap) and not na(adr) and math.abs(gap) >= 0.02 * adr
     bool  gFil = gap > 0 ? dL <= pdc : dH >= pdc
     bool  gTgt = gOn and not gFil and (dir < 0 ? pdc < pxNow : dir > 0 ? pdc > pxNow : false)
-    string v4 = dir == 0 ? "— รอทิศจาก D" : f_ck(s4) + "→ " + (sell ? "ต่ำวัน " + f_p(dL) : "สูงวัน " + f_p(dH)) + (na(pTp2) ? "" : " · ขอบ ADR " + f_p(edge)) + (gTgt ? " · ปิด gap " + f_p(pdc) : "") + " · เหลือ " + f_p1(left)
+    string v4 = dir == 0 ? "— รอทิศจาก D" : f_ck(s4) + "→ " + (sell ? "ต่ำวัน " + f_p(dL) : "สูงวัน " + f_p(dH)) + (na(pTp2) ? "" : " · ขอบ ADR " + f_p(edge)) + (gTgt ? " · ปิด gap " + f_p(pdc) : "") + " · ห่างขอบ " + f_p1(left)
 
     int d1 = (w1S - hN + 24) % 24
     int d2 = w2On ? (w2S - hN + 24) % 24 : 99
@@ -391,7 +395,7 @@ if barstate.islast
     string vE = dir == 0 or st == 7 ? "—" : inTr ? f_p(en) + " (MSS " + f_t(mT) + ")" : f_p(pEn) + " (รีเทสต์ " + (dir > 0 ? "PDH" : "PDL") + ")"
     string vS = dir == 0 or st == 7 ? "—" : f_p(pSl) + (inTr ? " (เลยจุดย่อ)" : " (นอกโซน)")
     string vT = dir == 0 or st == 7 ? "—" : f_p(pTp1) + (na(pTp2) ? "" : " → " + f_p(pTp2)) + " · RR 1:" + f_p1(rr1)
-    string vA = f_p1(adr) + " · ใช้ " + (na(adr) or adr == 0 ? "—" : str.tostring(math.round((dH - dL) / adr * 100))) + "% · เหลือ " + f_p1(left)
+    string vA = f_p1(adr) + " · ใช้ " + (na(adr) or adr == 0 ? "—" : str.tostring(math.round((dH - dL) / adr * 100))) + "%" + (dir == 0 ? " · เหลือ " + f_p1(left) : "")
     string vO = f_p(dOpen) + " (" + f_t(dT) + ") · " + (not gOn ? "ไม่มี gap" : "gap " + (gap > 0 ? "▲ +" : "▼ ") + f_p1(gap) + (gFil ? " ปิดแล้ว ✓" : " ค้าง"))
     string vF = trendD ? f_p(fib) + (pdUp ? " · รอซื้อ (วันก่อนขึ้น)" : " · รอขาย (วันก่อนลง)") + " · วันเทรนด์ ✓" : "— ไม่ใช่วันเทรนด์ · ไม่ใช้"
 
