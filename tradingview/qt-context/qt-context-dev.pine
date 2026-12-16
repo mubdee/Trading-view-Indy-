@@ -607,7 +607,7 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น: ค่าที่ใหญ่สุดของ 1.8% ช่วง 150 แท่ง · 1.2% ADR · 8% ATR H1 · 1% ช่วงสัปดาห์นี้ (กัน M1 ป้ายชนกัน)
-float lvTolV = math.max(lvTol, nz(dAdr) * 0.012, nz(h1At) * 0.08, nz(cwH - cwL) * 0.01)
+float lvTolV = na(dAdr) ? lvTol : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
 bool h4New  = not na(h4T) and h4T != nz(h4T[1])
 bool dNew   = not na(dMt) and dMt != nz(dMt[1])
@@ -1369,7 +1369,7 @@ f_znTxt() =>
     string dT = ""
     if mlP.size() > 0
         for i = 0 to mlP.size() - 1
-            float v = na(mlU.get(i)) ? mlP.get(i) : na
+            float v = na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) ? mlP.get(i) : na   // ไม่นับ A/V ที่ซ่อน (A/V แสดงแค่ H1/H4)
             if not na(v) and v >= close and (na(uP) or v < uP)
                 uP := v
                 uT := f_mlNm(mlK.get(i), mlF.get(i)) + " " + f_m(v)
