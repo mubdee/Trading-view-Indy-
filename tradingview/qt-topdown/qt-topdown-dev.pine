@@ -1,8 +1,8 @@
 //@version=6
-// QT TOP-DOWN V1.0 · ไล่กราฟแบบมือโปรก่อนเข้าเทรด: 1 Bias D → 2 H4 → 3 H1 → 4 เป้า → 5 เวลา → 6 จังหวะ M5 → แผน → GO/NO-GO
+// QT TOP-DOWN V1.1 · ไล่กราฟแบบมือโปรก่อนเข้าเทรด: 1 Bias D → 2 H4 → 3 H1 → 4 เป้า → 5 เวลา → 6 จังหวะ M5 → แผน → GO/NO-GO
 // แกนจากผลทดสอบทอง 2021–2025: หลุด PDH/PDL แล้วไปต่อ · ราคาเปิดวัน/gap · Fib 78.6 วันก่อนในวันเทรนด์ · ช่วง 20:00–23:00 ไทย
 // TF ใหญ่ใช้แท่งที่ปิดแล้ว (ไม่ repaint) · ค่าเท่ากันทุก TF · request.security 4 ครั้ง · อินดี้ไม่ส่งออร์เดอร์
-indicator("QT TOP-DOWN V1.0", overlay = true, max_lines_count = 40, max_boxes_count = 10, max_labels_count = 10, behind_chart = false)
+indicator("QT TOP-DOWN V1.1", overlay = true, max_lines_count = 40, max_boxes_count = 10, max_labels_count = 10, behind_chart = false)
 
 G1 = "ทั่วไป"
 G2 = "Setup M5"
@@ -227,7 +227,32 @@ f_m5(float dk, float zk, int pv) =>
                 st := 5
                 eT := time
     [dir, st, lvl, bT, zT, zB, en, sl, tp, mT, dH, dL, pH, pL, tdo, tT, eT, pl]
-[dir, st, lvl, bT, zT, zB, en, sl, tp, mT, dH, dL, pH, pL, tdo, tT, eT, pl] = request.security(tk, "5", f_m5(dispK, zoneK, pvN), calc_bars_count = 3500)
+// V1.1: ใช้แท่ง M5 ที่ปิดแล้วเท่านั้น · ดึงทั้งแท่งล่าสุดและแท่งก่อน แล้วเลือกตาม TF กราฟ
+// M1: แท่งก่อนเสมอ (แท่งล่าสุดคือ M5 ที่ยังไม่ปิด) · M5 ขึ้นไป: แท่งล่าสุดเมื่อแท่งกราฟปิดแล้ว ไม่งั้นแท่งก่อน
+f_m5c(float dk, float zk, int pv) =>
+    [dir0, st0, lvl0, bT0, zT0, zB0, en0, sl0, tp0, mT0, dH0, dL0, pH0, pL0, tdo0, tT0, eT0, pl0] = f_m5(dk, zk, pv)
+    [dir0[1], st0[1], lvl0[1], bT0[1], zT0[1], zB0[1], en0[1], sl0[1], tp0[1], mT0[1], dH0[1], dL0[1], pH0[1], pL0[1], tdo0[1], tT0[1], eT0[1], pl0[1], dir0, st0, lvl0, bT0, zT0, zB0, en0, sl0, tp0, mT0, dH0, dL0, pH0, pL0, tdo0, tT0, eT0, pl0]
+int chS = timeframe.in_seconds()
+[dirP, stP, lvlP, bTP, zTP, zBP, enP, slP, tpP, mTP, dHP, dLP, pHP, pLP, tdoP, tTP, eTP, plP, dirC, stC, lvlC, bTC, zTC, zBC, enC, slC, tpC, mTC, dHC, dLC, pHC, pLC, tdoC, tTC, eTC, plC] = request.security(tk, "5", f_m5c(dispK, zoneK, pvN), lookahead = barmerge.lookahead_on, calc_bars_count = 3500)
+bool m5Cur = chS >= 300 and barstate.isconfirmed
+int   dir = m5Cur ? dirC : dirP
+int   st = m5Cur ? stC : stP
+float lvl = m5Cur ? lvlC : lvlP
+int   bT = m5Cur ? bTC : bTP
+float zT = m5Cur ? zTC : zTP
+float zB = m5Cur ? zBC : zBP
+float en = m5Cur ? enC : enP
+float sl = m5Cur ? slC : slP
+float tp = m5Cur ? tpC : tpP
+int   mT = m5Cur ? mTC : mTP
+float dH = m5Cur ? dHC : dHP
+float dL = m5Cur ? dLC : dLP
+float pH = m5Cur ? pHC : pHP
+float pL = m5Cur ? pLC : pLP
+float tdo = m5Cur ? tdoC : tdoP
+int   tT = m5Cur ? tTC : tTP
+int   eT = m5Cur ? eTC : eTP
+float pl = m5Cur ? plC : plP
 
 // ───── ตัวช่วย
 f_p(float x) => na(x) ? "—" : str.tostring(x, format.mintick)
@@ -267,7 +292,8 @@ bool  go     = s1 and s4 and s5 and s6 and nOK >= 5 and not na(rr1) and rr1 >= r
 
 // ───── alert ครั้งเดียวต่อ setup
 // แจ้งครั้งเดียว ตอนแท่ง M5 ที่เกิด MSS ปิดแล้วเท่านั้น (ไม่แจ้งย้อนหลังเมื่อเงื่อนไขอื่นมาครบทีหลัง)
-bool  fresh  = not na(mT) and time < mT + 300000 and time_close >= mT + 300000
+int   mEnd   = na(mT) ? na : mT + 300000
+bool  fresh  = not na(mT) and mEnd <= time_close and mEnd > time_close - math.max(300000, chS * 1000)   // V1.1: แท่ง M5 ของ MSS ปิดในแท่งกราฟนี้ (M1: ภายใน 5 นาที)
 var int alT = na
 if go and fresh and (na(alT) or mT != alT)
     alT := mT
