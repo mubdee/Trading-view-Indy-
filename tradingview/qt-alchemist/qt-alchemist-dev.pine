@@ -93,7 +93,7 @@ alKa    = input.bool(true, "Alert Key Alchemist (TS · CISD · แผน · Sing
 
 G7 = "⑦ แสดงผล · Alert"
 showDash = input.bool(true, "Dashboard", group = G7)
-dashPos  = input.string("Bottom Right", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = G7)
+dashPos  = input.string("Bottom Left", "ตำแหน่ง", options = ["Top Right", "Bottom Right", "Top Left", "Bottom Left"], group = G7)
 dashSz   = input.string("Tiny", "ขนาดตัวอักษร", options = ["Tiny", "Small", "Normal"], group = G7)
 cBu = input.color(#089981, "Bull", inline = "c", group = G7)
 cBe = input.color(#f23645, "Bear", inline = "c", group = G7)
@@ -1641,7 +1641,7 @@ f_gpRm(int i) =>
 if gpOn and calcOK
     if gpT.size() > 0
         for i = gpT.size() - 1 to 0
-            if gpD.get(i) > 0 ? low <= gpB.get(i) : high >= gpT.get(i)
+            if (gpD.get(i) > 0 ? low <= gpB.get(i) : high >= gpT.get(i)) or time - gpX.get(i) > 7 * 86400000
                 f_gpRm(i)
     if dayChg and not na(close[1]) and open != close[1]
         int k = wkChg ? 1 : 0
@@ -2132,8 +2132,8 @@ f_ar(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "—"
 f_hm(int m) => (m >= 60 ? str.tostring(math.floor(m / 60)) + " ชม. " : "") + str.tostring(m % 60) + " น."
 f_kaTx(string h, string l, int tT, int tD, float tP, int tN, int cT, int cD) =>
     na(tT) ? "รอ TS ที่ Key (" + h + ")" : "TS " + h + " " + f_ar(tD) + " " + f_kn(tN, tD) + " " + f_m(tP) + " " + f_th(tT) + (not na(cT) and cT > tT and cD == tD ? " → CISD " + l + " ✓ " + f_th(cT) : " → ยังไม่มี CISD")
-f_plTx(string nm, int s, int d, float e, float sl, float tp, int tF) =>
-    na(tF) or s == 0 ? "ยังไม่มีแผนที่ผ่านตัวกรอง (" + nm + ")" : nm + " " + f_ar(d) + " Limit " + f_m(e) + " · SL " + f_m(sl) + " · TP " + f_m(tp) + " · " + f_pst(s) + " (" + f_th(tF) + ")"
+f_plTx(string nm, int s, int d, float e, float sl, float tp, int tF, int tE) =>
+    na(tF) or s == 0 ? "ยังไม่มีแผนที่ผ่านตัวกรอง (" + nm + ")" : nm + " " + f_ar(d) + " Limit " + f_m(e) + " · SL " + f_m(sl) + " · TP " + f_m(tp) + " · เกิด " + f_th(tF) + " · " + f_pst(s) + (na(tE) or s < 3 ? "" : " " + f_th(tE))
 f_slTx(int d, int s, float ce, float lq, int tS, int tT) =>
     s == 0 or na(tS) ? "" : f_ar(d) + " CE " + f_m(ce) + " · liQ " + f_m(lq) + " · " + (s == 1 ? "รอกวาด liQ" : s == 2 ? "กวาดแล้ว รอแตะ CE" : s == 3 ? "แตะ CE ✓ " + f_th(tT) : "ยกเลิก")
 if showDash and barstate.islast
@@ -2151,8 +2151,9 @@ if showDash and barstate.islast
     pnT += pnFix ? "" : " (ดูถึง " + f_ny(8, 0) + ")"
     int pnD0 = pnH and not pnL ? 1 : pnL and not pnH ? -1 : 0
     int pdB = sPDH and not sPDL ? 1 : sPDL and not sPDH ? -1 : 0
-    int pnD = pnH or pnL ? pnD0 : pdB
+    int pnD = chS > 3600 ? 0 : pnH or pnL ? pnD0 : pdB
     pnT := pnH or pnL ? pnT : pdB > 0 ? "▲ ทะลุ PDH ฝั่งเดียว → มักไปต่อขึ้น" : pdB < 0 ? "▼ ทะลุ PDL ฝั่งเดียว → มักไปต่อลง" : sPDH and sPDL ? "ทะลุทั้ง 2 ฝั่ง · ไม่มีสัญญาณ" : "ยังไม่ทะลุ PDH/PDL"
+    pnT := chS > 3600 ? "ใช้กราฟ M1–H1 (ดูถึง " + f_ny(8, 0) + ")" : pnT
     // Storyline M/W/D (33)
     bool stAll = dSD != 0 and dSD == dSW and dSW == dSM
     string stT = "M " + f_ar(dSM) + " · W " + f_ar(dSW) + " · D " + f_ar(dSD) + (stAll ? " · ตรงกัน" : "")
@@ -2169,7 +2170,7 @@ if showDash and barstate.islast
     bool use4 = kaSh4 and (not kaSh1 or nz(t4T) >= nz(t1T))
     string kaT = not kaOn ? "ปิด" : use4 ? f_kaTx("H4", "M15", t4T, t4D, t4P, t4N, c4T, c4D) : f_kaTx("H1", "M5", t1T, t1D, t1P, t1N, c1T, c1D)
     bool pl4 = kaSh4 and (not kaSh1 or nz(k4f) >= nz(k1f))
-    string plT = not kaOn ? "ปิด" : pl4 ? f_plTx("H4→M15", k4s, k4d, k4e, k4l, k4t, k4f) : f_plTx("H1→M5", k1s, k1d, k1e, k1l, k1t, k1f)
+    string plT = not kaOn ? "ปิด" : pl4 ? f_plTx("H4→M15", k4s, k4d, k4e, k4l, k4t, k4f, k4x) : f_plTx("H1→M5", k1s, k1d, k1e, k1l, k1t, k1f, k1x)
     int plS = pl4 ? k4s : k1s
     int plD = pl4 ? k4d : k1d
     // Single liQ (29) · M5 ย่อ+กวาด (35)
