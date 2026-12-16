@@ -1,7 +1,7 @@
 //@version=6
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
-// ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 9 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
+// ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
 indicator("QT CONTEXT V1.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
@@ -171,8 +171,8 @@ int dOff = chS >= 14400 ? chS * 500 : 0
 int dw = dayofweek(time + 21600000 + dOff, NY)
 int dId = dayofmonth(time + 21600000 + dOff, NY)
 bool dayChg = dId != dId[1]
-int wk = weekofyear(time + 21600000 + dOff, NY)
-bool wkChg = wk != wk[1]
+// สัปดาห์ใหม่ = วันเทรนถอยหลัง (จันทร์หลังศุกร์) · ไม่ใช้ weekofyear เพราะปีใหม่กลางสัปดาห์ทำให้รีเซ็ตผิด
+bool wkChg = dw < dw[1]
 int mo = month(time + 21600000 + dOff, NY)
 [chLen, chSt] = f_chain(qW, qD, qS, qU)
 bool inCh = chLen >= chainMin
@@ -235,7 +235,7 @@ if wkChg
     wto := na
 if dayChg
     tdo := na
-if uD != uD[1]
+if uD != uD[1] and not (ltOn and chS >= 14400)   // H4/D: แท่งเดียวคร่อมหลายรอบ 6 ชม. → เก็บ TSO ล่าสุดไว้
     sto := na
 if mo != mo[1]
     mto := na
@@ -275,7 +275,7 @@ if toW and na(wto) and (ltOn ? not na(lwO) : dw != dayofweek.monday)
 if toD and na(tdo) and (ltOn ? not na(ldO) : qD >= 1)
     tdo  := ltOn ? ldO : open
     tdoT := ltOn ? ldT : time
-if toS and na(sto) and (ltOn ? not na(lsO) : qS >= 1)
+if toS and (ltOn ? not na(lsO) and lsT != stoT : na(sto) and qS >= 1)
     sto  := ltOn ? lsO : open
     stoT := ltOn ? lsT : time
 if toM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000 + dOff, NY) - (dw - dayofweek.monday) >= 8
@@ -399,7 +399,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
             r.qdAt   := qD
             if not na(r.ln)
                 r.ln.set_xy2(bar_index, s * mh)
-    if not na(d.mP)
+    if not na(d.mP) and not na(d.pP)
         bool sv = (d.m > d.mP) != (d.p > d.pP)
         bool hv = false
         if (sv or hv) and (r.st == 0 or r.uid != uid)
@@ -569,7 +569,8 @@ f_pr1() => [open[1], close[1], time[1]]
 f_day() =>
     [ma, mv, mtp, mc1, mh1, ml1, mt1, mqs, mqb, mqst, mqbt, mph, mpl, mat, mo1, mtc] = f_msE(true)
     // สัปดาห์/เดือนก่อนใช้ได้เมื่อเห็นต้นสัปดาห์/เดือนนั้นครบ (ข้อมูลเริ่มกลางสัปดาห์ = ไม่แสดง แทนค่าผิด)
-    int wkD = weekofyear(time + 28800000, NY)
+    int dwD0 = dayofweek(time + 28800000, NY)
+    bool wkNew = bar_index > 0 and dwD0 < dwD0[1]
     int moD = month(time + 28800000, NY)
     var int wkN = 0
     var int moN = 0
@@ -581,7 +582,7 @@ f_day() =>
     var float cmL = na
     var float pmH = na
     var float pmL = na
-    if bar_index > 0 and wkD != wkD[1]
+    if wkNew
         wkN += 1
         pwH := wkN >= 2 ? cH : na
         pwL := wkN >= 2 ? cL : na
@@ -599,7 +600,7 @@ f_day() =>
     var float afH = na
     var float afL = na
     bool isMon = dayofweek(time + 28800000, NY) == dayofweek.monday
-    if bar_index > 0 and wkD != wkD[1]
+    if wkNew
         mnH := na
         mnL := na
         afH := na
@@ -640,7 +641,7 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc, dMnH, dMnL, dAfH, dAfL] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
-// ระยะรวมเส้น: ค่าที่ใหญ่สุดของ 1.8% ช่วง 150 แท่ง · 1.2% ADR · 8% ATR H1 · 1% ช่วงสัปดาห์นี้ (กัน M1 ป้ายชนกัน)
+// ระยะรวมเส้น/ป้าย: 1.2% ของ ADR (คงที่ทุก TF) · ยังไม่มี ADR ใช้ input lvTol
 float lvTolV = na(dAdr) ? lvTol : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
 bool h4New  = not na(h4T) and h4T != nz(h4T[1])
@@ -749,7 +750,7 @@ f_mlAdd(float p, int k, int t, int tf) =>
             mlU.push(int(na))
             mlC.push(bar_index)
             mlV.set(0, mlV.get(0) + 1)
-            // เกิน 80 เส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
+            // เกินเพดานเส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
             if mlP.size() > 110
                 int ev = 0
                 for i = 0 to mlP.size() - 1
@@ -920,10 +921,10 @@ if calcOK
         pdlX := f_xAt(dPL, time - 259200000, time, -1)
 string erlTxt = ""
 if calcOK
-    erlTxt += pdOn and sPDH and not sPDH[1] and not dayChg ? "PDH " + f_m(dPH) + " " : ""
-    erlTxt += pdOn and sPDL and not sPDL[1] and not dayChg ? "PDL " + f_m(dPL) + " " : ""
-    erlTxt += pwOn and sPWH and not sPWH[1] and not wkChg ? "PWH " + f_m(dPWH) + " " : ""
-    erlTxt += pwOn and sPWL and not sPWL[1] and not wkChg ? "PWL " + f_m(dPWL) + " " : ""
+    erlTxt += pdOn and sPDH and (not sPDH[1] or dayChg) ? "PDH " + f_m(dPH) + " " : ""
+    erlTxt += pdOn and sPDL and (not sPDL[1] or dayChg) ? "PDL " + f_m(dPL) + " " : ""
+    erlTxt += pwOn and sPWH and (not sPWH[1] or wkChg) ? "PWH " + f_m(dPWH) + " " : ""
+    erlTxt += pwOn and sPWL and (not sPWL[1] or wkChg) ? "PWL " + f_m(dPWL) + " " : ""
     erlTxt += monOn and sMonH and not sMonH[1] and not wkChg ? "H วันจันทร์ " : ""
     erlTxt += monOn and sMonL and not sMonL[1] and not wkChg ? "L วันจันทร์ " : ""
 
@@ -1060,12 +1061,15 @@ if gpOn and calcOK
         gpK.push(k)
         gpD.push(open > close[1] ? 1 : -1)
         gpX.push(time)
+        if open > close[1] ? low <= close[1] : high >= close[1]
+            f_gpRm(gpT.size() - 1)
         int n = 0
-        for i = gpT.size() - 1 to 0
-            if gpK.get(i) == k
-                n += 1
-                if n > gpN
-                    f_gpRm(i)
+        if gpT.size() > 0
+            for i = gpT.size() - 1 to 0
+                if gpK.get(i) == k
+                    n += 1
+                    if n > gpN
+                        f_gpRm(i)
 f_gpNm(int i) => gpK.get(i) == 1 ? "NWOG" : "NDOG"
 
 // ═══════════════════════════ ADR (15) · Daily Profile (26) ═══════════════════════════
@@ -1527,7 +1531,10 @@ if showDash and barstate.islast
     int pnD = pnH or pnL ? pnD0 : pdB
     pnT := pnH or pnL ? pnT : pdB > 0 ? "▲ ทะลุ PDH ฝั่งเดียว → มักไปต่อขึ้น" : pdB < 0 ? "▼ ทะลุ PDL ฝั่งเดียว → มักไปต่อลง" : sPDH and sPDL ? "ทะลุทั้ง 2 ฝั่ง · ไม่มีสัญญาณ" : "ยังไม่ทะลุ PDH/PDL"
     string adT = na(adr) ? "—" : f_d1(adr) + " · ใช้แล้ว " + str.tostring(adU, "#") + "% · ขอบ " + f_m(adTop) + " / " + f_m(adBot)
-    // Chain / ⚡ ถัดไป (มองล่วงหน้า 36 ชม.)
+    // Chain / ⚡ ถัดไป (มองล่วงหน้า 36 ชม.) · H1 ขึ้นไปใช้เวลาตอนนี้ (เวลาเปิดแท่งเก่าได้ถึง 1 วัน)
+    [qWn, qDn, qSn, qUn, dwn, nyMn] = f_q4(chS > 1800 ? timenow : time)
+    [chLenN, chStN] = f_chain(qWn, qDn, qSn, qUn)
+    bool inChN = chLenN >= chainMin
     [nM, nD, nW] = f_nt(timenow)
     int stp = 1350000
     int nx = timenow - (((nM % 90) * 60000 + second(timenow, NY) * 1000) % stp) + stp
@@ -1540,15 +1547,15 @@ if showDash and barstate.islast
         [a1, b1, c1, d1, w1, m1] = f_q4(tt)
         if w1 != dayofweek.saturday and w1 != dayofweek.sunday
             [ln1, st1] = f_chain(a1, b1, c1, d1)
-            if inCh and na(chEnd) and ln1 < chainMin
+            if inChN and na(chEnd) and ln1 < chainMin
                 chEnd := tt
-            if na(chNext) and ln1 >= chainMin and (not inCh or not na(chEnd))
+            if na(chNext) and ln1 >= chainMin and (not inChN or not na(chEnd))
                 chNext := tt
             if na(bNext) and b1 == c1 and c1 == d1
                 bNext := tt
                 bTxt := str.tostring(b1 + 1) + str.tostring(b1 + 1) + str.tostring(b1 + 1)
-    string seq = str.tostring(qD + 1) + str.tostring(qS + 1) + str.tostring(qU + 1) + (bolt ? " ⚡" : "")
-    string chT = "Chain " + str.tostring(chLen) + (chLen >= 2 ? " (" + f_ln(chSt, chLen) + ")" : "") + (inCh and not na(chEnd) ? " ถึง " + f_th(chEnd) : "")
+    string seq = str.tostring(qDn + 1) + str.tostring(qSn + 1) + str.tostring(qUn + 1) + (qDn == qSn and qSn == qUn ? " ⚡" : "")
+    string chT = "Chain " + str.tostring(chLenN) + (chLenN >= 2 ? " (" + f_ln(chStN, chLenN) + ")" : "") + (inChN and not na(chEnd) ? " ถึง " + f_th(chEnd) : "")
     string nxT = (na(chNext) ? "" : "Chain " + f_th(chNext)) + (na(bNext) ? "" : " · ⚡" + bTxt + " " + f_th(bNext))
     string toT = "เหนือ " + str.tostring(toUp) + " · ใต้ " + str.tostring(toDn) + " (จาก " + str.tostring(toN) + " เส้น)"
     string psT = ""
@@ -1559,7 +1566,7 @@ if showDash and barstate.islast
     color gc = color.new(chart.fg_color, 60)
     array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "PDH/PDL", "ADR " + str.tostring(adN) + "D", "", "ERL ▲", "ERL ▼", "กวาดแล้ววันนี้", "IRL ▲", "IRL ▼", "Gap ค้าง", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
     array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, "", euT, edT, swT0 == "" ? "—" : swT0, inT + iuT, inT + idT, gpT0 == "" ? "—" : gpT0, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
-    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านบน: PDH · PWH · H จันทร์ · Swing/EQH H1 H4", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านล่าง: PDL · PWL · L จันทร์ · Swing/EQL H1 H4", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านบน", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านล่าง", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "เส้น MSNR H1/H4 · QM M30/M15/M5 ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
+    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านบน: PDH · PWH · H จันทร์ · Swing/EQH H1 H4", "liquidity ที่ยังไม่ถูกกวาดใกล้สุดด้านล่าง: PDL · PWL · L จันทร์ · Swing/EQL H1 H4", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านบน", "FVG H1/H4 ที่ยังไม่ถูกเติม หรือ C.E. ของ gap ใกล้สุดด้านล่าง", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "MSNR A/V H1/H4 · RBS/SBR และ QM ทุก TF (M5–D) ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
     array<color>  vc = array.from(nc, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, gc, nc, nc, nc, nc, nc, nc, gc, nc, nc, nc, nc, psCol, nc)
     for i = 0 to 18
         if lb.get(i) == ""
