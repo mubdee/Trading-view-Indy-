@@ -211,6 +211,14 @@ f_m5(float dk, float zk, int pv) =>
                     en := close
                     sl := px - dir * 0.1 * a
                     tp := dir > 0 ? dH : dL
+                // ไม่มี MSS แต่ราคาไปต่อเกินจุดสุดเดิม = พลาดรอบนี้ → นับเป็นแรงพุ่งใหม่ แล้วรอย่อเข้าโซนอีกรอบ
+                else if time > tT and (dir > 0 ? high > ext : low < ext)
+                    ext := dir > 0 ? high : low
+                    xT := time
+                    pl := na
+                    px := na
+                    tT := na
+                    st := 2
         else if st == 4
             if dir > 0 ? low <= sl : high >= sl
                 st := 6

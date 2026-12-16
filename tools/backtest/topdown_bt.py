@@ -113,6 +113,8 @@ def run(F, dk=2.0, zk=1.0, pv=2, adrMin=0.25, rrMin=1.5, w=((20, 23), (14, 17)))
                     sig.append(dict(j=int(m1end[i]), d=dirn, en=en, sl=sl, tp=tp, rr=rr, s2=s2, s3=s3, s4=s4, s5=s5,
                                     nok=nok, go=go, de=int(dr.e), trend=bool(dr.trend), yr=int(dr.yr),
                                     cnt=(dr.er >= 0.3) and np.sign(dr.c - dr.o) * 0 == 0))
+                elif i > tT and ((h[i] > ext) if dirn > 0 else (l[i] < ext)):
+                    ext = h[i] if dirn > 0 else l[i]; xT = i; pl = np.nan; tT = None; st = 2
         elif st == 4:
             if (l[i] <= sl) if dirn > 0 else (h[i] >= sl):
                 st = 6
