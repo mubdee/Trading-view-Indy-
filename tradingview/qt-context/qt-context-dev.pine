@@ -241,22 +241,34 @@ if mo != mo[1]
     mto := na
 // H1 ขึ้นไป: แท่งกราฟไม่ตรงเวลาเปิด (H4 เริ่ม 17:00 NY · TSO xx:30) → ใช้แท่ง 15 นาทีข้างในหาเวลาที่ตรง
 bool ltOn = chS >= 3600 and (toW or toD or toS)
-[ltT, ltO] = request.security_lower_tf(syminfo.tickerid, ltOn ? "15" : timeframe.period, [time, open], ignore_invalid_symbol = true)
-// md: 0 TWO (จันทร์ 18:00 NY) · 1 TDO (00:00 NY) · 2 TSO (19:30 · 01:30 · 07:30 · 13:30 NY)
-f_ltAt(int md) =>
-    float o = na
-    int   t = na
-    if ltOn and ltT.size() > 0
-        for i = 0 to ltT.size() - 1
-            int ti = ltT.get(i)
-            int mm = hour(ti, NY) * 60 + minute(ti, NY)
-            if na(o) and (md == 0 ? mm == 1080 and dayofweek(ti, NY) == dayofweek.monday : md == 1 ? mm == 0 : mm % 360 == 90)
-                o := ltO.get(i)
-                t := ti
-    [o, t]
-[lwO, lwT] = f_ltAt(0)
-[ldO, ldT] = f_ltAt(1)
-[lsO, lsT] = f_ltAt(2)
+// md: 0 TWO (จันทร์ 18:00 NY) · 1 TDO (00:00 NY) · 2 TSO (19:30 · 01:30 · 07:30 · 13:30 NY) · จำค่าล่าสุดในชุดแท่ง 15 นาที
+f_toLT() =>
+    int mm = hour(time, NY) * 60 + minute(time, NY)
+    var float aO = na
+    var int   aT = na
+    var float bO = na
+    var int   bT = na
+    var float cO = na
+    var int   cT = na
+    if mm == 1080 and dayofweek(time, NY) == dayofweek.monday
+        aO := open
+        aT := time
+    if mm == 0
+        bO := open
+        bT := time
+    if mm % 360 == 90
+        cO := open
+        cT := time
+    [aO, aT, bO, bT, cO, cT]
+// กราฟต่ำกว่า H1 ไม่ใช้ค่านี้ → ขอ D (เบาสุด) แทน
+[lwO0, lwT0, ldO0, ldT0, lsO0, lsT0] = request.security(syminfo.tickerid, ltOn ? "15" : "D", f_toLT(), ignore_invalid_symbol = true)
+f_inBar(int t) => ltOn and not na(t) and t >= time and t < time_close
+float lwO = f_inBar(lwT0) ? lwO0 : na
+int   lwT = f_inBar(lwT0) ? lwT0 : na
+float ldO = f_inBar(ldT0) ? ldO0 : na
+int   ldT = f_inBar(ldT0) ? ldT0 : na
+float lsO = f_inBar(lsT0) ? lsO0 : na
+int   lsT = f_inBar(lsT0) ? lsT0 : na
 if toW and na(wto) and (ltOn ? not na(lwO) : dw != dayofweek.monday)
     wto  := ltOn ? lwO : open
     wtoT := ltOn ? lwT : time
