@@ -195,6 +195,7 @@ if dayChg
 else
     tdH := math.max(nz(tdH, high), high)
     tdL := math.min(nz(tdL, low), low)
+bool ltOn = chS >= 3600 and (toW or toD or toS)
 if wkChg
     cwH := high
     cwL := low
@@ -240,7 +241,6 @@ if uD != uD[1] and not (ltOn and chS >= 14400)   // H4/D: แท่งเดี�
 if mo != mo[1]
     mto := na
 // H1 ขึ้นไป: แท่งกราฟไม่ตรงเวลาเปิด (H4 เริ่ม 17:00 NY · TSO xx:30) → ใช้แท่ง 15 นาทีข้างในหาเวลาที่ตรง
-bool ltOn = chS >= 3600 and (toW or toD or toS)
 // md: 0 TWO (จันทร์ 18:00 NY) · 1 TDO (00:00 NY) · 2 TSO (19:30 · 01:30 · 07:30 · 13:30 NY) · จำค่าล่าสุดในชุดแท่ง 15 นาที
 f_toLT() =>
     int mm = hour(time, NY) * 60 + minute(time, NY)
