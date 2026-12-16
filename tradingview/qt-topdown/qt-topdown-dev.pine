@@ -15,7 +15,7 @@ w1E     = input.int(23, "ถึง", minval = 1, maxval = 24, inline = "w1", gro
 w2On    = input.bool(true, "ช่วงเวลา 2 ลอนดอน", inline = "w2", group = G1)
 w2S     = input.int(14, "", minval = 0, maxval = 23, inline = "w2", group = G1)
 w2E     = input.int(17, "ถึง", minval = 1, maxval = 24, inline = "w2", group = G1)
-dashPos = input.string("Bottom Right", "ตำแหน่งแดชบอร์ด", options = ["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group = G1)
+dashPos = input.string("Auto", "ตำแหน่งแดชบอร์ด", options = ["Auto", "Top Right", "Top Left", "Bottom Right", "Bottom Left"], group = G1, tooltip = "Auto = มุมขวาฝั่งที่ว่าง: ราคาอยู่ครึ่งล่างของ 150 แท่งล่าสุด → ขวาบน · ครึ่งบน → ขวาล่าง")
 dashSz  = input.string("Small", "ขนาดตัวอักษร", options = ["Tiny", "Small", "Normal"], group = G1)
 dispK   = input.float(2.0, "แรงพุ่งหลังหลุด (× ATR M5)", minval = 0.5, step = 0.5, group = G2)
 zoneK   = input.float(1.0, "โซนรีเทสต์ ± (× ATR M5)", minval = 0.25, step = 0.25, group = G2)
@@ -236,7 +236,7 @@ f_t(int t) => na(t) ? "—" : str.format_time(t, "HH:mm", TH)
 f_hh(int h) => (h < 10 ? "0" : "") + str.tostring(h) + ":00"
 f_in(int h, int s, int e) => s <= e ? h >= s and h < e : h >= s or h < e
 f_ck(bool b) => b ? "✓ " : "✗ "
-f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
+f_pos(bool lowHalf) => dashPos == "Auto" ? (lowHalf ? position.top_right : position.bottom_right) : dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
 f_sz() => dashSz == "Tiny" ? size.tiny : dashSz == "Normal" ? size.normal : size.small
 
 // ───── เช็กลิสต์ (คำนวณทุกแท่ง เพื่อ alert)
@@ -337,7 +337,17 @@ var label lbE = na
 var label lbS = na
 var label lbT1 = na
 var label lbT2 = na
-var table td = table.new(f_pos(), 2, 15, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+var table td = na
+var string tdPos = ""
+// ตำแหน่ง Auto: ดูว่าราคาอยู่ครึ่งไหนของ 150 แท่งล่าสุด (ราวช่วงที่เห็นบนจอ) แล้ววางแดชบอร์ดฝั่งที่ว่าง
+float vHi = ta.highest(high, 150)
+float vLo = ta.lowest(low, 150)
+var bool lowHalf = false
+// กันแดชบอร์ดกระโดดไปมาตอนราคาอยู่กลางช่วง: สลับเมื่อเลยกึ่งกลางไป 10% ของช่วง
+if close < (vHi + vLo) / 2 - 0.1 * (vHi - vLo)
+    lowHalf := true
+else if close > (vHi + vLo) / 2 + 0.1 * (vHi - vLo)
+    lowHalf := false
 
 f_near(float t, float b) => not na(t) and not na(b) and not na(adr) and math.min(math.abs(close - t), math.abs(close - b)) <= adr
 
@@ -404,6 +414,12 @@ if barstate.islast
     array<string> lb = array.from("QT TOP-DOWN", "สรุป", "1 Bias D", "2 H4", "3 H1", "4 เป้า", "5 เวลา", "6 จังหวะ M5", "จุดเข้า", "SL", "TP · RR", "ADR 14D", "", "เปิดวัน", "Fib 78.6")
     array<string> vl = array.from(f_t(timenow) + " ไทย · " + syminfo.ticker + " · " + tfS, goT, v1, v2, v3, v4, v5, v6, vE, vS, vT, vA, "", vO, vF)
     array<color>  vc = array.from(gC, goC, s1 ? chart.fg_color : gC, s2 ? chart.fg_color : gC, s3 ? chart.fg_color : gC, s4 ? chart.fg_color : gC, s5 ? chart.fg_color : gC, s6 ? dC : gC, chart.fg_color, cSell, cBuy, chart.fg_color, gC, chart.fg_color, trendD ? color.orange : gC)
+    string pk = dashPos + (lowHalf ? "L" : "H")
+    if na(td) or pk != tdPos
+        if not na(td)
+            table.delete(td)
+        td := table.new(f_pos(lowHalf), 2, 15, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
+        tdPos := pk
     for i = 0 to 14
         color lc = i == 0 ? chart.fg_color : color.new(chart.fg_color, 35)
         table.cell(td, 0, i, lb.get(i), text_color = lc, text_size = f_sz(), text_halign = text.align_left)
