@@ -698,7 +698,7 @@ f_mlAdd(float p, int k, int t, int tf) =>
             mlC.push(bar_index)
             mlV.set(0, mlV.get(0) + 1)
             // เกิน 80 เส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
-            if mlP.size() > 150
+            if mlP.size() > 110
                 int ev = 0
                 for i = 0 to mlP.size() - 1
                     if math.abs(mlK.get(i)) == 3 or not f_vis(mlK.get(i), mlF.get(i))
@@ -753,6 +753,7 @@ if calcOK
             if not na(mlU.get(i))
                 f_mlRm(i)
     bool mq = msOn or qmOn
+    bool lowOK = time >= last_bar_time - 3 * tfK * 86400000   // M5/M15: 3 วันล่าสุด (กัน timeout)
     // MSNR A/V แสดงเฉพาะ H1/H4 · TF อื่นเก็บ A/V แบบซ่อนไว้ให้เกิด RBS/SBR · QM และ RBS/SBR ทุก TF (M5 M15 M30 H1 H4 D)
     if mq and h1OK and h1New
         f_msUpd(60, h1A, h1V, h1Tc, h1C, h1qS, h1qB, h1qSt, h1qBt, msOn, qmOn)
@@ -762,9 +763,9 @@ if calcOK
         f_msUpd(1440, dA, dV, dTc, dC, dqS, dqB, dqSt, dqBt, msOn, qmOn)
     if mq and chS <= 1800 and m30New
         f_msUpd(30, m30A, m30V, m30Tc, m30C, m30qS, m30qB, m30qSt, m30qBt, msOn, qmOn)
-    if mq and chS <= 900 and m15New
+    if mq and lowOK and chS <= 900 and m15New
         f_msUpd(15, m15A, m15V, m15Tc, m15C, m15qS, m15qB, m15qSt, m15qBt, msOn, qmOn)
-    if mq and chS <= 300 and m5New
+    if mq and lowOK and chS <= 300 and m5New
         f_msUpd(5, m5A, m5V, m5Tc, m5C, m5qS, m5qB, m5qSt, m5qBt, msOn, qmOn)
     if mlV.get(0) != frV
         [r0, u0] = f_msFr()
