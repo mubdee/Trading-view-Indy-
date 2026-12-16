@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V1.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
+indicator("QT CONTEXT V1.9", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -30,7 +30,7 @@ lyU    = input.bool(false, "SSMT ชั้น 90 น. (เทียบ Q 22.5 �
 ssLife = input.int(2, "SSMT อายุหลัง Q ปิด (จำนวน Q ของชั้นนั้น)", minval = 1, maxval = 6, group = G3)
 ssLine = input.bool(true, "เส้น SSMT ไส้ชนไส้", group = G3)
 ssKeep = input.int(30, "เส้น SSMT ย้อนหลังที่เก็บไว้ (จบรอบแล้ว)", minval = 0, maxval = 100, group = G3)
-psOn   = input.bool(true, "PSP (ทอง/คู่เทียบ ปิดคนละสีที่จุดสุดใหม่)", inline = "p0", group = G3)
+psIn   = input.bool(true, "PSP (ทอง/คู่เทียบ ปิดคนละสีที่จุดสุดใหม่)", inline = "p0", group = G3)
 psCol  = input.color(#FF9800, "", inline = "p0", group = G3)
 psH1   = input.bool(true, "H1", inline = "pt", group = G3)
 psM15  = input.bool(true, "M15", inline = "pt", group = G3)
@@ -38,7 +38,7 @@ psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท�
 psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
 
 G4 = "④ OB · MSNR · QM"
-obOn   = input.bool(true, "OB TF กราฟ + M15 (สด ยังไม่ถูกแตะ · แบบ QT FRACTAL)", group = G4)
+obIn   = input.bool(true, "OB TF กราฟ + M15 (สด ยังไม่ถูกแตะ · แบบ QT FRACTAL)", group = G4)
 obN    = input.int(2, "แสดงโซน OB ใกล้ราคา เหนือ / ใต้ (ต่อ TF)", minval = 0, maxval = 10, group = G4)
 obMaxH = input.float(3.0, "ความสูงโซน OB ไม่เกิน (× ATR) · 0 = ปิด", minval = 0, step = 0.5, group = G4)
 msOn   = input.bool(true, "MSNR H1 + H4 (A · V · SBR · RBS · ราคาปิดแบบกราฟ Line)", group = G4)
@@ -92,6 +92,9 @@ alPs  = input.bool(true, "PSP ใหม่", inline = "a2", group = G7)
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY = "America/New_York"
 int chS = timeframe.in_seconds()
+bool liteM1 = chS <= 60   // V1.9: กราฟ M1 = โหมดเบา ปิด SSMT · PSP · OB กันชนเวลาคำนวณแพลนฟรี
+bool psOn = psIn and not liteM1
+bool obOn = obIn and not liteM1
 int  tfK = chS <= 1800 ? 1 : chS <= 3600 ? 2 : chS <= 14400 ? 6 : 30   // V1.6: TF ใหญ่ ย้อนหลังนานขึ้น (แท่งพอวาด)
 bool h1OK = chS <= 3600   // H4 ขึ้นไป: แหล่ง H1 = ซ้ำ TF กราฟ จึงปิด
 int  hiTf = chS <= 14400 ? 240 : 1440   // กราฟ D: แหล่ง H4 กลายเป็น D
@@ -293,7 +296,7 @@ string rt  = syminfo.root
 string pAu = str.contains(tkr, "XAU") ? pre + ":" + str.replace(tkr, "XAU", "XAG", 0) : str.contains(tkr, "XAG") ? pre + ":" + str.replace(tkr, "XAG", "XAU", 0) : str.contains(tkr, "NAS100") ? pre + ":" + str.replace(tkr, "NAS100", "SPX500", 0) : str.contains(tkr, "SPX500") ? pre + ":" + str.replace(tkr, "SPX500", "NAS100", 0) : str.contains(tkr, "US100") ? pre + ":" + str.replace(tkr, "US100", "US500", 0) : str.contains(tkr, "US500") ? pre + ":" + str.replace(tkr, "US500", "US100", 0) : rt == "NQ" ? "CME_MINI:ES1!" : rt == "MNQ" ? "CME_MINI:MES1!" : rt == "ES" ? "CME_MINI:NQ1!" : rt == "MES" ? "CME_MINI:MNQ1!" : rt == "GC" or rt == "MGC" ? "COMEX:SI1!" : rt == "SI" ? "COMEX:GC1!" : ""
 string pSym = pAuto and pAu != "" ? pAu : pIn
 bool   pFlip = not (pAuto and pAu != "") and pInv
-[pO0, pH0, pL0, pC0] = request.security(pSym, timeframe.period, [open, high, low, close], ignore_invalid_symbol = true)
+[pO0, pH0, pL0, pC0] = request.security(pSym, liteM1 ? "D" : timeframe.period, [open, high, low, close], ignore_invalid_symbol = true)
 float pO = pFlip ? -pO0 : pO0
 float pH = pFlip ? -pL0 : pH0
 float pL = pFlip ? -pH0 : pL0
@@ -450,7 +453,7 @@ var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), 
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
-if recOK and pairOK
+if recOK and pairOK and not liteM1
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : chS <= 1800)
@@ -1407,7 +1410,7 @@ f_ssTxt() =>
             string a = ly.be.st > 0 ? "▼" + (ly.be.st == 2 ? "✓" : "…") : ""
             string b = ly.bu.st > 0 ? "▲" + (ly.bu.st == 2 ? "✓" : "…") : ""
             t += (t == "" ? "" : " · ") + (i == 0 ? "W " : i == 1 ? "D " : i == 2 ? "6 " : "9 ") + (a + b == "" ? "—" : a + b)
-    t == "" ? "ใช้กราฟ M1–H1" : t   // H4/D: ชั้นที่เปิดไว้คำนวณบนกราฟเล็กกว่า → ไม่ปล่อยช่องว่าง
+    liteM1 ? "ปิดบน M1 (โหมดเบา)" : t == "" ? "ใช้กราฟ M5–H1" : t   // H4/D: ชั้นที่เปิดไว้คำนวณบนกราฟเล็กกว่า → ไม่ปล่อยช่องว่าง
 f_znTxt() =>
     float  uP = na
     string uT = ""
@@ -1572,6 +1575,8 @@ if showDash and barstate.islast
     string psT = ""
     for i = 0 to 1
         psT += (i == 0 ? "H1 " : " · M15 ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" : "—")
+    if liteM1
+        psT := "ปิดบน M1 (โหมดเบา)"
     color kc = color.new(chart.fg_color, 45)
     color nc = color.new(chart.fg_color, 20)
     color gc = color.new(chart.fg_color, 60)
