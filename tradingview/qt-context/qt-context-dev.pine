@@ -1661,9 +1661,9 @@ f_ssTxt() =>
         if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : chS <= 1800)
             Ly ly = LY.get(i)
             // V2.5: C = CISD ยืนยันแล้ว · T = SSMT ▼ เกิดเหนือ / ▲ เกิดใต้ True Open ของชั้น (W→TWO · D→TDO · 6ชม./90น.→TSO)
-            float to = i == 0 ? wto : i == 1 ? tdo : sto
-            string a = ly.be.st > 0 ? "▼" + (ly.be.st == 2 ? "✓" : "…") + (ly.be.cU ? "C" : "") + (not na(to) and ly.be.ext > to ? "T" : "") : ""
-            string b = ly.bu.st > 0 ? "▲" + (ly.bu.st == 2 ? "✓" : "…") + (ly.bu.cU ? "C" : "") + (not na(to) and -ly.bu.ext < to ? "T" : "") : ""
+            float lyTo = i == 0 ? wto : i == 1 ? tdo : sto
+            string a = ly.be.st > 0 ? "▼" + (ly.be.st == 2 ? "✓" : "…") + (ly.be.cU ? "C" : "") + (not na(lyTo) and ly.be.ext > lyTo ? "T" : "") : ""
+            string b = ly.bu.st > 0 ? "▲" + (ly.bu.st == 2 ? "✓" : "…") + (ly.bu.cU ? "C" : "") + (not na(lyTo) and -ly.bu.ext < lyTo ? "T" : "") : ""
             t += (t == "" ? "" : " · ") + (i == 0 ? "W " : i == 1 ? "D " : i == 2 ? "6 " : "9 ") + (a + b == "" ? "—" : a + b)
     liteM1 ? "ปิดบน M1 (โหมดเบา)" : t == "" ? "ใช้กราฟ M5–H1" : t   // H4/D: ชั้นที่เปิดไว้คำนวณบนกราฟเล็กกว่า → ไม่ปล่อยช่องว่าง
 f_znTxt() =>
