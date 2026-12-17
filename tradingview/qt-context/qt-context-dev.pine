@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V2.2", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
+indicator("QT CONTEXT V2.3", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -48,6 +48,7 @@ pctOn  = input.bool(true, "% เด้ง 1:1 ต่อท้ายชื่อ 
 msLen  = input.int(3, "Swing MSNR / QM / ERL (แท่งซ้าย/ขวา ของ TF นั้น)", minval = 1, maxval = 10, group = G4)
 avLen  = input.int(10, "Swing A/V ที่แสดงบน H1 (แท่งซ้าย/ขวา) · RBS/SBR H1 ยังเกิดจากค่าด้านบน", minval = 3, maxval = 25, group = G4, tooltip = "ทอง 2021–2025: A/V H1 pivot 10 เด้งเกินสุ่มทุกปี (60/53/53/51/51%) · pivot 3 ราวสุ่ม · RBS/SBR จาก pivot 10 ไม่คงที่ จึงยังใช้ pivot เดิม")
 msN    = input.int(3, "แสดงเส้น MSNR/QM ที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ (ใช้แล้ววันนี้ = เส้นประ)", minval = 1, maxval = 10, group = G4)
+lvAtr  = input.float(0.5, "รวมเส้นที่ทับกันบนจอเป็นเส้นเดียว ชื่อต่อกัน (ห่าง ≤ × ATR กราฟ)", minval = 0, maxval = 2, step = 0.1, group = G4, tooltip = "รวมทุกเส้น (MSNR · QM · Swing · PDH ฯลฯ) ที่ห่างกันไม่เกินค่านี้ × ATR14 ของ TF กราฟ หรือ 1.2% ADR (ใช้ค่าที่มากกว่า) · ป้ายต่อชื่อกัน เช่น SBR H1 · QM M15 · มีผลแค่การแสดงผล ไม่เปลี่ยนการคำนวณ")
 msRes  = input.color(color.black, "Resistance", inline = "mc", group = G4)
 msSup  = input.color(color.black, "Support", inline = "mc", group = G4)
 
@@ -705,6 +706,7 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dPMH, dPML, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc, dMnH, dMnL, dAfH, dAfL, dEr, dPO, dPC] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น/ป้าย: 1.2% ของ ADR (คงที่ทุก TF) · ยังไม่มี ADR ใช้ input lvTol
 float lvTolV = na(dAdr) ? lvTol : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
+float lvTolD = math.max(nz(lvTolV, lvTol), ta.atr(14) * lvAtr)   // V2.3: ระยะรวมเส้นบนจอ (แสดงผลเท่านั้น)
 bool h1New  = not na(h1T) and h1T != nz(h1T[1])
 bool h4New  = not na(h4T) and h4T != nz(h4T[1])
 bool dNew   = not na(dMt) and dMt != nz(dMt[1])
@@ -793,7 +795,8 @@ f_mlAdd(float p, int k, int t, int tf) =>
         int hit = -1
         if mlP.size() > 0
             for i = 0 to mlP.size() - 1
-                if (mlK.get(i) > 0) == (k > 0) and na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) == f_vis(k, tf) and math.abs(mlP.get(i) - p) <= lvTolV
+                // V2.3: ตัดเฉพาะเส้นซ้ำชนิดเดียวกัน TF เดียวกัน · ต่างชนิด/ต่าง TF เก็บไว้ แล้วไปรวมชื่อตอนวาด
+                if mlK.get(i) == k and mlF.get(i) == tf and na(mlU.get(i)) and math.abs(mlP.get(i) - p) <= lvTolV
                     hit := i
                     break
         if hit >= 0
@@ -1337,11 +1340,12 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
         int hit = -1
         if lvY.size() > 0
             for i = 0 to lvY.size() - 1
-                if math.abs(lvY.get(i) - y) < lvTolV
+                if math.abs(lvY.get(i) - y) <= lvTolD
                     hit := i
                     break
         if hit >= 0
-            lvN.set(hit, lvN.get(hit) + " · " + t)
+            if not str.contains(lvN.get(hit), t)   // ชื่อซ้ำ (เช่น QM H1 สองเส้น) ไม่ต่อซ้ำ
+                lvN.set(hit, lvN.get(hit) + " · " + t)
             lvB.get(hit).set_text(lvN.get(hit) + " " + str.tostring(lvY.get(hit), format.mintick))
             f_lvOff(l, b)
         else
@@ -1384,7 +1388,18 @@ f_msCut(bool qm, bool up) =>
         if na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) and (math.abs(mlK.get(i)) == 3) == qm and (v >= close) == up
             d.push(math.abs(v - close))
     d.sort()
-    d.size() > 0 ? d.get(math.min(msN, d.size()) - 1) : -1.0
+    // นับเป็นกลุ่ม: เส้นที่ทับกัน (≤ lvTolD) = 1 ระดับ · เอา msN ระดับใกล้สุด
+    float res = -1.0
+    int   cnt = 0
+    float lst = na
+    for x in d
+        if na(lst) or x - lst > lvTolD
+            cnt += 1
+        if cnt > msN
+            break
+        res := x
+        lst := x
+    res
 f_msPick() =>
     array<int> out = array.new<int>()
     if mlP.size() > 0
