@@ -34,7 +34,7 @@ psIn   = input.bool(true, "PSP (ทอง/คู่เทียบ ปิดค�
 psCol  = input.color(#FF9800, "", inline = "p0", group = G3)
 psH1   = input.bool(true, "H1", inline = "pt", group = G3)
 psM15  = input.bool(true, "M15", inline = "pt", group = G3)
-psH6   = input.bool(true, "6 ชม.", inline = "pt", group = G3, tooltip = "PSP แท่ง 6 ชม. (Q วัน: 05/06–11/12 · 11/12–17/18 · 17/18–23/24 · 23/24–05/06 ไทย) · คำนวณจากแท่งกราฟ ใช้กราฟ ≤ H1 · PSP แท่ง London (Q2 วัน) มักกำหนดทิศของ NY AM")
+psH6   = input.bool(true, "6 ชม.", inline = "pt", group = G3, tooltip = "PSP แท่ง 6 ชม. = จุดสุดใหม่ของ 4 แท่งก่อน (1 วัน) · (Q วัน: 05/06–11/12 · 11/12–17/18 · 17/18–23/24 · 23/24–05/06 ไทย) · คำนวณจากแท่งกราฟ ใช้กราฟ ≤ H1 · PSP แท่ง London (Q2 วัน) มักกำหนดทิศของ NY AM")
 psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", minval = 3, maxval = 50, group = G3)
 psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
 psCf   = input.bool(true, "PSP รอแท่งถัดไปยืนยัน (แท่งถัดไปไม่ทำจุดสุดใหม่)", group = G3, tooltip = "PSP = รูปแบบ 3 แท่ง แท่งกลางปิดสวนคู่ · เปิด = ขึ้น PSP เมื่อแท่งถัดไปปิดโดยไม่ทำจุดต่ำ/สูงใหม่ (ช้าลง 1 แท่ง H1/M15 · กัน PSP ซ้ำตอนราคาไปต่อ) · ปิด = ขึ้นทันทีที่แท่ง PSP ปิด")
@@ -996,7 +996,7 @@ int   c6lwT = na
 int   c6hiT = na
 if chS <= 3600 and not liteM1
     if u6 != u6[1] or na(s6o)
-        if not na(s6o) and s6H.size() >= psLen
+        if not na(s6o) and s6H.size() >= 4
             c6 := true
             c6o := s6o
             c6h := s6h
@@ -1016,7 +1016,7 @@ if chS <= 3600 and not liteM1
             s6H.push(s6h)
             s6L.push(s6l)
             s6T.push(s6t)
-            if s6H.size() > psLen
+            if s6H.size() > 4   // 6H: เทียบ 4 แท่งก่อน (= 1 วันเทรด)
                 s6H.shift()
                 s6L.shift()
                 s6T.shift()
