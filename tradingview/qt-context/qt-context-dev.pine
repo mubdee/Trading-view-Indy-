@@ -599,7 +599,6 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
 var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()))
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
-var array<int> DBG = array.new<int>(12, 0)
 string ssNew = ""
 array<float> ssEv = array.new<float>(8, na)   // V2.4: ราคา SSMT ที่เกิดแท่งนี้ [ชั้น*2] = ▼ (สูง) · [ชั้น*2+1] = ▲ (ต่ำ)
 if recOK and pairOK and not liteM1
@@ -608,9 +607,8 @@ if recOK and pairOK and not liteM1
         if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : chS <= 1800)
             int uid = i == 0 ? uW : i == 1 ? uD : i == 2 ? uS : uU
             bool roll = na(ly.id) or uid != ly.id
-            bool nb = f_side(ly.hi, ly.be, 1, roll, uid, i, pairBar ? (rb ? math.max(pO, pC) : pH) : na, pairBar ? math.max(pO, pC) : na)
-            bool nu = f_side(ly.lo, ly.bu, -1, roll, uid, i, pairBar ? (rb ? math.max(-pO, -pC) : -pL) : na, pairBar ? math.max(-pO, -pC) : na)
-            DBG.set(0, DBG.get(0) + (nb ? 1 : 0) + (nu ? 1 : 0))
+            f_side(ly.hi, ly.be, 1, roll, uid, i, pairBar ? (rb ? math.max(pO, pC) : pH) : na, pairBar ? math.max(pO, pC) : na)
+            f_side(ly.lo, ly.bu, -1, roll, uid, i, pairBar ? (rb ? math.max(-pO, -pC) : -pL) : na, pairBar ? math.max(-pO, -pC) : na)
             ly.id := uid
 
 // ═══════════════════════════ ข้อมูล TF ใหญ่ (แท่งที่ปิดแล้ว [1]) ═══════════════════════════
@@ -1123,12 +1121,7 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
         bool fOK = bOK and corOK and not (i < 2 and f_rollAt(t, f_psMs(i)))
         bool wU = not fWick or (rg > 0 and math.min(o, c) - l >= fWickK * rg)
         bool wD = not fWick or (rg > 0 and h - math.max(o, c) >= fWickK * rg)
-        bool dv0 = (c > o and kD) or (c < o and kU)
-        bool dv = fOK and dv0
-        if dv0 and (l < lw or h > hi)
-            DBG.set(6, DBG.get(6) + 1)
-            DBG.set(7, DBG.get(7) + (fOK ? 0 : 1))
-            DBG.set(8, DBG.get(8) + (fOK and not (l < lw ? wU : wD) ? 1 : 0))
+        bool dv = fOK and ((c > o and kD) or (c < o and kU))
         if dv and l < lw and wU
             f_psSet(i, 1, lw, nz(f_xAt(lw, lwT, lwT + f_psMs(i), -1), lwT), l, nz(f_xAt(l, t, t + f_psMs(i), -1), t))
             r := psCf ? "" : f_psNm(i) + " ▲ " + f_m(l) + " "
@@ -1680,7 +1673,7 @@ bool trDn = fTr and ((fbTr and dEr < 0) or (phK == 1 and phD < 0))
 f_ssChk(Smt r, int s) =>
     bool okNow = false
     if r.st > 0 and not r.ok
-        if fLoc and not r.lF and r.pX != r.ext
+        if fLoc and not r.lF and (na(r.pX) or r.pX != r.ext)
             r.pX := r.ext
             r.pF := f_pdAt(s * r.ext)
         float exM = r.mx - r.rM
@@ -1688,11 +1681,6 @@ f_ssChk(Smt r, int s) =>
         bool mg = not fMag or (exM > 0 and exM >= fMagK * nz(atC, 0)) or (not na(exP) and exP > 0 and not na(pAt) and exP >= fMagK * pAt)
         bool lc = not fLoc or r.lF or r.pF
         bool tr = s > 0 ? not trUp : not trDn
-        if r.qdAt != -9
-            DBG.set(2, DBG.get(2) + (mg ? 0 : 1))
-            DBG.set(3, DBG.get(3) + (corOK ? 0 : 1))
-            DBG.set(4, DBG.get(4) + (lc ? 0 : 1))
-            DBG.set(5, DBG.get(5) + (tr ? 0 : 1))
         if mg and corOK and lc and tr
             r.ok  := true
             okNow := true
@@ -1706,11 +1694,9 @@ if recOK and pairOK and not liteM1
         if f_lyOn(i)
             Ly lyV = LY.get(i)
             if f_ssChk(lyV.be, 1)
-                DBG.set(1, DBG.get(1) + 1)
                 ssNew += f_lyNm(i) + " ▼ "
                 ssEv.set(i * 2, lyV.be.mx)
             if f_ssChk(lyV.bu, -1)
-                DBG.set(1, DBG.get(1) + 1)
                 ssNew += f_lyNm(i) + " ▲ "
                 ssEv.set(i * 2 + 1, -lyV.bu.mx)
             ssBe := ssBe or (lyV.be.st > 0 and lyV.be.ok)
@@ -1733,8 +1719,6 @@ if psOn and recOK
                 bool ok = lc and not op
                 psOk.set(i, ok)
                 psChk.set(i, true)
-                DBG.set(9, DBG.get(9) + 1)
-                DBG.set(10, DBG.get(10) + (ok ? 1 : 0))
                 if not ok
                     psNew := str.replace(psNew, f_psNm(i) + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " ", "", 0)
             else if fPsInv and barstate.isconfirmed and (d > 0 ? close < p2 : close > p2)
@@ -2188,7 +2172,7 @@ if showDash and barstate.islast
     toT += stoK > 0 ? " · Premium สุดขั้ว (STO)" : stoK < 0 ? " · Discount สุดขั้ว (STO)" : ""
     string psT = ""
     for i = 0 to 2
-        psT += (i == 0 ? "DBG ss " + str.tostring(DBG.get(0)) + "/" + str.tostring(DBG.get(1)) + " mg" + str.tostring(DBG.get(2)) + " co" + str.tostring(DBG.get(3)) + " lc" + str.tostring(DBG.get(4)) + " tr" + str.tostring(DBG.get(5)) + " ps " + str.tostring(DBG.get(6)) + " f" + str.tostring(DBG.get(7)) + " w" + str.tostring(DBG.get(8)) + " act" + str.tostring(DBG.get(9)) + " ok" + str.tostring(DBG.get(10)) + " | " : "") + (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" + (f_psGp(i) ? " ✓Gap" : "") : "—")
+        psT += (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" + (f_psGp(i) ? " ✓Gap" : "") : "—")
     if liteM1
         psT := "ปิดบน M1 (โหมดเบา)"
     // V2.0 แถว ล่าสุด · กำลังไป
