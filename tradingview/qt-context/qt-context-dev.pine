@@ -1501,6 +1501,11 @@ float e7l = chS < 900 ? m15L : low
 float e7c = chS < 900 ? m15C : close
 float e7a = chS < 900 ? m15At : atC
 if e7On and calcOK
+    // วันใหม่: PWH/PWL/จันทร์ ที่กวาดแล้ว (✓/~) เริ่มนับใหม่ · ทะลุ (↑/↓) คงไว้
+    if dayChg
+        for i = 2 to 5
+            if e7Q.get(i) == 2 or e7Q.get(i) == 4
+                e7Q.set(i, 0)
     for i = 0 to 5
         float lv = f_e7Lv(i)
         float lo = e7L.get(i)
@@ -1559,7 +1564,7 @@ if fpOn and chS <= 900 and recOK
                     fpCE.set(k, false)
                     fpNew += (k == 0 ? "London " : "NY ") + (bu ? "▲ " : "▼ ") + f_m(bt) + "–" + f_m(tp) + " "
     for k = 0 to 1
-        if fpDy.get(k) == dId and not fpCE.get(k) and bar_index > fpBi.get(k)
+        if fpDy.get(k) == dId and not fpCE.get(k) and (chS <= 300 ? bar_index >= fpBi.get(k) : bar_index > fpBi.get(k))
             float ce = (fpTp.get(k) + fpBt.get(k)) / 2
             if high >= ce and low <= ce
                 fpCE.set(k, true)
