@@ -1688,19 +1688,28 @@ f_pdAt(float p) =>
                 f := true
                 break
     f
+// cache ต่อแท่ง: หลายชั้นใช้จุดสุดเดียวกัน
+var array<float> pdC = array.from(float(na), 0.0, -1.0)   // [ราคา, ผล 1/0, bar_index]
+f_pdC(float p) =>
+    if pdC.get(2) != bar_index or pdC.get(0) != p
+        pdC.set(0, p)
+        pdC.set(1, f_pdAt(p) ? 1.0 : 0.0)
+        pdC.set(2, bar_index)
+    pdC.get(1) > 0
 bool trUp = fTr and ((fbTr and dEr > 0) or (phK == 1 and phD > 0))
 bool trDn = fTr and ((fbTr and dEr < 0) or (phK == 1 and phD < 0))
 f_ssChk(Smt r, int s) =>
     bool okNow = false
     if r.st > 0 and not r.ok
-        if fLoc and not r.lF and (na(r.pX) or r.pX != r.ext)
-            r.pX := r.ext
-            r.pF := f_pdAt(s * r.ext)
         float exM = r.mx - r.rM
         float exP = r.px - r.rP
         bool mg = not fMag or (exM > 0 and exM >= fMagK * nz(atC, 0)) or (not na(exP) and exP > 0 and not na(pAt) and exP >= fMagK * pAt)
-        bool lc = not fLoc or r.lF or r.pF
         bool tr = s > 0 ? not trUp : not trDn
+        // เช็กโซน (หนัก) เฉพาะเมื่อข้ออื่นผ่านแล้ว · จุดสุดเดิม = ใช้ผลเดิม
+        if mg and tr and corOK and fLoc and not r.lF and (na(r.pX) or r.pX != r.ext)
+            r.pX := r.ext
+            r.pF := f_pdC(s * r.ext)
+        bool lc = not fLoc or r.lF or r.pF
         if mg and corOK and lc and tr
             r.ok  := true
             okNow := true
