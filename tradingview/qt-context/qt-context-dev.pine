@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V2.1", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
+indicator("QT CONTEXT V2.2", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -36,6 +36,7 @@ psH1   = input.bool(true, "H1", inline = "pt", group = G3)
 psM15  = input.bool(true, "M15", inline = "pt", group = G3)
 psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", minval = 3, maxval = 50, group = G3)
 psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
+psCf   = input.bool(true, "PSP รอแท่งถัดไปยืนยัน (แท่งถัดไปไม่ทำจุดสุดใหม่)", group = G3, tooltip = "PSP = รูปแบบ 3 แท่ง แท่งกลางปิดสวนคู่ · เปิด = ขึ้น PSP เมื่อแท่งถัดไปปิดโดยไม่ทำจุดต่ำ/สูงใหม่ (ช้าลง 1 แท่ง H1/M15 · กัน PSP ซ้ำตอนราคาไปต่อ) · ปิด = ขึ้นทันทีที่แท่ง PSP ปิด")
 
 G4 = "④ OB · MSNR · QM"
 obIn   = input.bool(true, "OB TF กราฟ + M15 (สด ยังไม่ถูกแตะ · แบบ QT FRACTAL)", group = G4)
@@ -69,6 +70,9 @@ fvDisp = input.bool(true, "FVG ต้องมีแรงพุ่ง (แท�
 fvMin = input.float(0.0, "FVG ขั้นต่ำ (× ATR)", step = 0.05, group = G5)
 kzOn  = input.bool(true, "แถวช่วงเฉลี่ย killzone (กราฟ ≤ M30)", inline = "kz", group = G5)
 kzN   = input.int(10, "วัน", minval = 3, maxval = 30, inline = "kz", group = G5)
+kzNy  = input.string("07:00–10:00", "Killzone NY AM (เวลา NY)", options = ["07:00–10:00", "08:30–11:00", "09:30–11:00"], group = G5, tooltip = "07:00–10:00 = ICT มาตรฐาน FX/ทอง · 08:30–11:00 = แบบดัชนี/ฟิวเจอร์ส · 09:30–11:00 = แบบเดิม V2.1")
+int kzYs = kzNy == "08:30–11:00" ? 870 : kzNy == "09:30–11:00" ? 930 : 780   // นาทีนับจาก 18:00 NY
+int kzYe = kzNy == "07:00–10:00" ? 960 : 1020
 gpOn  = input.bool(true, "NDOG / NWOG + เส้น C.E.", group = G5)
 gpN   = input.int(3, "เก็บ gap ที่ยังไม่ปิด (ต่อชนิด)", minval = 1, maxval = 5, group = G5)
 lvFar = input.float(1.5, "ซ่อนเส้น ERL ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G5)
@@ -183,20 +187,26 @@ f_kz(int s, int e) =>
     var array<float> buf = array.new<float>()
     var float h = na
     var float l = na
+    var bool  out  = false   // เคยเห็นแท่งนอกช่วงแล้ว = ช่วงถัดไปเริ่มครบ
+    var bool  full = false   // ช่วงนี้เริ่มตั้งแต่ต้น (ไม่ใช่ข้อมูลกราฟเริ่มกลางช่วง)
     if chS <= 1800
         if nyM >= s and nyM < e
+            if na(h)
+                full := out
             h := math.max(nz(h, high), high)
             l := math.min(nz(l, low), low)
-        else if not na(h)
-            buf.push(h - l)
-            if buf.size() > kzN
-                buf.shift()
+        else
+            if not na(h) and full
+                buf.push(h - l)
+                if buf.size() > kzN
+                    buf.shift()
             h := na
             l := na
+            out := true
     [buf.size() > 0 ? buf.avg() : na, buf.size(), h - l]
 [kzA, kzAn, kzA0] = f_kz(120, 360)     // Asia 20:00–00:00 NY
 [kzL, kzLn, kzL0] = f_kz(480, 660)     // London 02:00–05:00 NY
-[kzY, kzYn, kzY0] = f_kz(930, 1020)    // NY AM 09:30–11:00 NY
+[kzY, kzYn, kzY0] = f_kz(kzYs, kzYe)   // NY AM ตาม input
 // แท่ง H4/D เปิด 17:00 NY ก่อนวันเทรดเริ่ม → ใช้กลางแท่งหาวันเทรด (ไม่งั้น D แท่งอังคารถูกนับเป็นจันทร์)
 int dOff = chS >= 14400 ? chS * 500 : 0
 int dw = dayofweek(time + 21600000 + dOff, NY)
@@ -902,6 +912,39 @@ var array<float> psP1 = array.new<float>(2, na)
 var array<int>   psX1 = array.new<int>(2, na)
 var array<float> psP2 = array.new<float>(2, na)
 var array<int>   psX2 = array.new<int>(2, na)
+// PSP รอยืนยัน (psCf): เก็บไว้ก่อน แท่งถัดไปของ TF นั้นปิดโดยไม่ทำจุดสุดใหม่ = ขึ้นจริง
+var array<int>   pnD  = array.new<int>(2, 0)
+var array<float> pnP1 = array.new<float>(2, na)
+var array<int>   pnX1 = array.new<int>(2, na)
+var array<float> pnP2 = array.new<float>(2, na)
+var array<int>   pnX2 = array.new<int>(2, na)
+f_psSet(int i, int d, float p1, int x1, float p2, int x2) =>
+    if psCf
+        pnD.set(i, d)
+        pnP1.set(i, p1)
+        pnX1.set(i, x1)
+        pnP2.set(i, p2)
+        pnX2.set(i, x2)
+    else
+        psD.set(i, d)
+        psP1.set(i, p1)
+        psX1.set(i, x1)
+        psP2.set(i, p2)
+        psX2.set(i, x2)
+f_psCf(int i, float h, float l) =>
+    string r = ""
+    int d = pnD.get(i)
+    if d != 0 and not na(h) and not na(l)
+        float p2 = pnP2.get(i)
+        if d > 0 and l >= p2 or d < 0 and h <= p2
+            psD.set(i, d)
+            psP1.set(i, pnP1.get(i))
+            psX1.set(i, pnX1.get(i))
+            psP2.set(i, p2)
+            psX2.set(i, pnX2.get(i))
+            r := (i == 0 ? "H1" : "M15") + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " "
+        pnD.set(i, 0)
+    r
 f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int lwT, int hiT, float po, float pc, int pt) =>
     string r = ""
     if not na(t) and not na(pt) and t == pt and not na(lw) and not na(hi) and not na(po) and not na(pc)
@@ -909,25 +952,21 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
         bool kD = pFlip ? pc > po : pc < po
         bool dv = (c > o and kD) or (c < o and kU)
         if dv and l < lw
-            psD.set(i, 1)
-            psP1.set(i, lw)
-            psX1.set(i, nz(f_xAt(lw, lwT, lwT + (i == 0 ? 3600000 : 900000), -1), lwT))
-            psP2.set(i, l)
-            psX2.set(i, nz(f_xAt(l, t, t + (i == 0 ? 3600000 : 900000), -1), t))
-            r := (i == 0 ? "H1" : "M15") + " ▲ " + f_m(l) + " "
+            f_psSet(i, 1, lw, nz(f_xAt(lw, lwT, lwT + (i == 0 ? 3600000 : 900000), -1), lwT), l, nz(f_xAt(l, t, t + (i == 0 ? 3600000 : 900000), -1), t))
+            r := psCf ? "" : (i == 0 ? "H1" : "M15") + " ▲ " + f_m(l) + " "
         else if dv and h > hi
-            psD.set(i, -1)
-            psP1.set(i, hi)
-            psX1.set(i, nz(f_xAt(hi, hiT, hiT + (i == 0 ? 3600000 : 900000), 1), hiT))
-            psP2.set(i, h)
-            psX2.set(i, nz(f_xAt(h, t, t + (i == 0 ? 3600000 : 900000), 1), t))
-            r := (i == 0 ? "H1" : "M15") + " ▼ " + f_m(h) + " "
+            f_psSet(i, -1, hi, nz(f_xAt(hi, hiT, hiT + (i == 0 ? 3600000 : 900000), 1), hiT), h, nz(f_xAt(h, t, t + (i == 0 ? 3600000 : 900000), 1), t))
+            r := psCf ? "" : (i == 0 ? "H1" : "M15") + " ▼ " + f_m(h) + " "
     r
 string psNew = ""
 if psOn and recOK
     if psH1 and h1OK and h1New
+        if psCf
+            psNew += f_psCf(0, h1H, h1L)
         psNew += f_psEv(0, h1O, h1C, h1H, h1L, h1T, h1Lw, h1Hi, h1LwT, h1HiT, pH1o, pH1c, pH1t)
     if psM15 and chS <= 900 and m15New
+        if psCf
+            psNew += f_psCf(1, m15H, m15L)
         psNew += f_psEv(1, m15O, m15C, m15H, m15L, m15T, m15Lw, m15Hi, m15LwT, m15HiT, pM15o, pM15c, pM15t)
 f_pa(int i) =>
     int ms = i == 0 ? 3600000 : 900000
@@ -1701,7 +1740,7 @@ if showDash and barstate.islast
     string hlT = not hlOn ? "ปิด" : chS >= 86400 ? hlP : hlP + " · สูง " + f_th(tdHT) + " ต่ำ " + f_th(tdLT)
     int kzD = math.min(kzAn, math.min(kzLn, kzYn))
     string kzV = not kzOn ? "ปิด" : chS > 1800 ? "เปิด M30 หรือต่ำกว่า" : kzD == 0 ? "—" : "AS " + f_d1(kzA) + " · LO " + f_d1(kzL) + " · NY " + f_d1(kzY) + (kzD < kzN ? " (" + str.tostring(kzD) + "D)" : "")
-    string kzTt = "ช่วงสูง−ต่ำเฉลี่ย " + str.tostring(kzN) + " วันที่จบแล้ว (เวลาไทย) · Asia " + f_ny(20, 0) + "–" + f_ny(0, 0) + " · London " + f_ny(2, 0) + "–" + f_ny(5, 0) + " · NY AM " + f_ny(9, 30) + "–" + f_ny(11, 0) + "\nวันนี้ AS " + f_d1(kzA0) + " · LO " + f_d1(kzL0) + " · NY " + f_d1(kzY0) + "\nกราฟ M1 แพลนฟรีมีข้อมูลราว 2–3 วัน วงเล็บ = จำนวนวันที่ใช้จริง"
+    string kzTt = "ช่วงสูง−ต่ำเฉลี่ย " + str.tostring(kzN) + " วันที่จบแล้ว (เวลาไทย) · Asia " + f_ny(20, 0) + "–" + f_ny(0, 0) + " · London " + f_ny(2, 0) + "–" + f_ny(5, 0) + " · NY AM " + f_ny((math.floor(kzYs / 60) + 18) % 24, kzYs % 60) + "–" + f_ny((math.floor(kzYe / 60) + 18) % 24, kzYe % 60) + "\nวันนี้ AS " + f_d1(kzA0) + " · LO " + f_d1(kzL0) + " · NY " + f_d1(kzY0) + "\nกราฟ M1 แพลนฟรีมีข้อมูลราว 2–3 วัน วงเล็บ = จำนวนวันที่ใช้จริง"
     array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "PDH/PDL", "ADR " + str.tostring(adN) + "D", "เวลาสูง/ต่ำ", "Killzone " + str.tostring(kzN) + "D", "", "กวาดแล้ววันนี้", "Gap ค้าง", "ล่าสุด", "กำลังไป", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
     array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, hlT, kzV, "", swT0 == "" ? "—" : swT0, gpT0 == "" ? "—" : gpT0, lsV, goV, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
     array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "ทอง 2021–2025 (เวลาไทย): สูง/ต่ำของวันเกิดช่วง 20:00–23:00 ราว 27–32% · 06:00 (เปิดวัน) 8% · 08:00–09:00 11%\nสัปดาห์: สูงมักวันศุกร์ 35% จันทร์ 23% · ต่ำมักวันจันทร์ 37% ศุกร์ 20%\nเวลาสูง/ต่ำวันนี้นับจากแท่งกราฟ (TF ใหญ่ เวลาหยาบตามแท่ง)", kzTt, "", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "ERL ที่ถูกกวาดล่าสุดวันนี้ และหลังจากนั้นราคาเติม FVG H1/H4 ฝั่งตรงข้ามแล้วหรือยัง (เวลาไทย)", "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น\nวันนี้ยังไม่กวาด = รอกวาด ERL · ยังไม่ได้ทดสอบสถิติ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม)", "MSNR A/V H1/H4 · RBS/SBR และ QM ทุก TF (M5–D) ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
