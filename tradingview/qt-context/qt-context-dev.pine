@@ -413,8 +413,11 @@ float corP = ta.correlation(ta.change(close), ta.change(pCl), fCorN)   // แท
 bool  corOK = not fCor or na(corP) or corP >= fCorK
 f_nyMin(int t) => hour(t, NY) * 60 + minute(t, NY)
 f_rollAt(int t, int ms) =>
-    int a = f_nyMin(t)
-    fRoll and ms <= 3600000 and a < 1095 and a + ms / 60000 > 1005
+    bool r = false
+    if fRoll and ms <= 3600000
+        int a = f_nyMin(t)
+        r := a < 1095 and a + ms / 60000 > 1005
+    r
 bool rb = f_rollAt(time, chS * 1000)
 f_dispC(int s) => not fDisp or (s * (open - close) >= fDispK * nz(atC, 0) and s * (open - close) > 0) or (s > 0 ? high < low[2] : low > high[2])   // แท่งคู่ต้องเวลาเดียวกัน (แท่งเงินขาด = ค่าเก่าซ้ำ → SSMT หลอก) ไม่งั้นข้ามแท่งนี้
 
@@ -1079,6 +1082,21 @@ var array<float> pnP2 = array.new<float>(3, na)
 var array<int>   pnX2 = array.new<int>(3, na)
 var array<bool>  psOk  = array.new<bool>(3, false)   // V2.9 ผ่านตัวกรองตำแหน่ง/ทิศ
 var array<bool>  psChk = array.new<bool>(3, true)    // V2.9 false = เพิ่งขึ้น รอเช็ก
+// V2.9 เก็บ PSP เดิมไว้ ถ้าตัวใหม่ไม่ผ่านตัวกรอง → คืนตัวเดิม
+var array<int>   pvD  = array.new<int>(3, 0)
+var array<float> pvP1 = array.new<float>(3, na)
+var array<int>   pvX1 = array.new<int>(3, na)
+var array<float> pvP2 = array.new<float>(3, na)
+var array<int>   pvX2 = array.new<int>(3, na)
+var array<bool>  pvOk = array.new<bool>(3, false)
+f_psSave(int i) =>
+    if psChk.get(i)
+        pvD.set(i, psD.get(i))
+        pvP1.set(i, psP1.get(i))
+        pvX1.set(i, psX1.get(i))
+        pvP2.set(i, psP2.get(i))
+        pvX2.set(i, psX2.get(i))
+        pvOk.set(i, psOk.get(i))
 f_psSet(int i, int d, float p1, int x1, float p2, int x2) =>
     if psCf
         pnD.set(i, d)
@@ -1087,6 +1105,7 @@ f_psSet(int i, int d, float p1, int x1, float p2, int x2) =>
         pnP2.set(i, p2)
         pnX2.set(i, x2)
     else
+        f_psSave(i)
         psD.set(i, d)
         psP1.set(i, p1)
         psX1.set(i, x1)
@@ -1100,6 +1119,7 @@ f_psCf(int i, float h, float l) =>
     if d != 0 and not na(h) and not na(l)
         float p2 = pnP2.get(i)
         if d > 0 and l >= p2 or d < 0 and h <= p2
+            f_psSave(i)
             psD.set(i, d)
             psP1.set(i, pnP1.get(i))
             psX1.set(i, pnX1.get(i))
@@ -1721,6 +1741,12 @@ if psOn and recOK
                 psChk.set(i, true)
                 if not ok
                     psNew := str.replace(psNew, f_psNm(i) + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " ", "", 0)
+                    psD.set(i, pvD.get(i))
+                    psP1.set(i, pvP1.get(i))
+                    psX1.set(i, pvX1.get(i))
+                    psP2.set(i, pvP2.get(i))
+                    psX2.set(i, pvX2.get(i))
+                    psOk.set(i, pvOk.get(i))
             else if fPsInv and barstate.isconfirmed and (d > 0 ? close < p2 : close > p2)
                 psD.set(i, 0)
                 psX2.set(i, na)
