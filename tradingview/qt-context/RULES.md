@@ -62,6 +62,9 @@ QT CONTEXT · Daily Profile · TDO·เทรนด์ · ก่อน NY · ADR
 - ทดสอบ 17 ธ.ค.: ทอง M1–D, NAS M5/H1 ไม่ error ไม่ timeout · แถว SB ตรง (11:57 → SB 15:00–16:00 อีก 3 ชม. 3 น.) · PSP 6H เจอ ▼ 3726.695 (แท่ง 00:00 ไทย) · ✓SSMT ยังไม่เห็นบนกราฟช่วงทดสอบ (ยังไม่มีเคสในช่อง FVG ที่เหลืออยู่)
 - ยังไม่ทำ (ผู้ใช้ยังไม่เลือก): PSP Dealing Range · 4H Profiling/PO3 (คล้าย CRT ที่ทดสอบแล้วราวสุ่ม) · CBDR/Asia SD · First Presented FVG · IFVG
 
+- V2.5 (Dec 17 2026, ผู้ใช้สั่ง · จาก QT Gem @buckotradesbackup + SMART ICT 02): แถว SSMT ต่อท้าย C = CISD ยืนยัน (แท่งปิดทะลุ body แท่งที่ทำจุดสุด · จุดสุดใหม่ = รอใหม่) และ T = SSMT ▼ เกิดเหนือ / ▲ เกิดใต้ True Open ของชั้น (W→TWO · D→TDO · 6 ชม./90 น.→TSO) · PSP ที่จุดอยู่ใน NDOG/NWOG ค้าง = "✓Gap" (ป้ายบนกราฟ + แดชบอร์ด) · แถว True Open แสดง "Premium/Discount สุดขั้ว (STO)" เมื่อราคาเหนือ/ใต้ TO 2 ชั้นที่เรียงตามกฎ (≤H1: TSO+TDO · H4+: TDO+TWO) · V2.4 เก็บใน old/
+- ยังไม่ทำ: Weekly Profile · TDT นับแท่ง (กฎ: n²−(n−1) = 1-3-7-13-21-31 นับจาก H/L ชัด เริ่มที่แท่งปิดสวนที่ทำจุดสุด ไม่นับช่วงพัก) · Phase of Price · H4 Profiling (คล้าย CRT)
+
 ## 6 ลองแล้วไม่เอา
 - สัญญาณเข้าบนชาร์ตและการให้คะแนน · Hidden LQ / Hidden SSMT · TS + X plan + pending entry · re-entry หลังโดนล่า SL · ตัวกรองข่าว
 - กฎ bias แบบ ICT ส่วนใหญ่ (CRT, Asia close, P/D สัปดาห์ก่อน, IPDA20, SMT รายวันกับเงิน, ADR หมด) ได้ 45–55% ไม่ต่างจากสุ่ม
