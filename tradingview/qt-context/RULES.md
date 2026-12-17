@@ -131,3 +131,5 @@ QT CONTEXT · Daily Profile · TDO·เทรนด์ · ก่อน NY · ADR
 - ราวสุ่ม: EMA 20/50 cross, ย่อแตะ EMA20, ทะลุเมฆ, Triangle, Double top/bottom, Head & shoulders, Harmonic XABCD 0.786, Elliott ABC (C=A)
 - 08:30 NY 5 นาทีแรก (แทนเวลาข่าว ไม่มีปฏิทินข่าว) −2.3 · ศุกร์แรก (NFP) n=39 น้อยเกิน
 - ไม่ทดสอบ: VWAP/Volume Profile (ไม่มีวอลุ่ม)
+
+- V2.8 (2026-12-17): ปุ่มปิดการแสดงบนกราฟ แยก OB TF กราฟ / OB M15 · MSNR A/V · SBR · RBS · QM · TF เส้น MSNR/QM (M5 M15 M30 H1 H4 D) · FVG H1 / H4 · Swing H1 / H4 · เส้น PSP — ปิดแค่การแสดง ไม่แตะการคำนวณ · Dashboard/Alert ยังนับทุกอย่าง
