@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V2.5", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
+indicator("QT CONTEXT V2.6", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 3000, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -333,6 +333,14 @@ if toS and (ltOn ? not na(lsO) and (na(stoT) or lsT != stoT) : na(sto) and qS >=
 if toM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000 + dOff, NY) - (dw - dayofweek.monday) >= 8
     mto  := open
     mtoT := time
+// V2.6 ราคาเปิดของชุดแท่งขึ้น / ลงล่าสุด (นิยาม CISD ของ ICT: ปิดทะลุราคาเปิดของขาที่ส่งราคา)
+var float upRunO = na
+var float dnRunO = na
+if close > open
+    upRunO := close[1] > open[1] ? nz(upRunO, open) : open
+if close < open
+    dnRunO := close[1] < open[1] ? nz(dnRunO, open) : open
+f_mx(float a, float b) => na(b) ? a : na(a) ? b : math.max(a, b)
 f_sto(float a, float b) => na(a) or na(b) ? 0 : close > a and close > b and b < a ? 1 : close < a and close < b and b > a ? -1 : 0
 f_side1(float v) => na(v) ? 0 : close > v ? 1 : close < v ? -1 : 0
 int toUp = (f_side1(wto) > 0 ? 1 : 0) + (f_side1(tdo) > 0 ? 1 : 0) + (f_side1(sto) > 0 ? 1 : 0) + (f_side1(mto) > 0 ? 1 : 0)
@@ -367,6 +375,7 @@ type Sd
     int   xB  = na
     int   xBP = na
     float xL  = na
+    float xC  = na   // V2.6 ระดับ CISD ของแท่งจุดสุด (ราคาเปิดของชุดแท่งสีเดียวกันที่พาไปถึงจุดสุด · s-scaled)
 // SSMT หนึ่งรายการ · st: 0 ไม่มี · 1 กำลังเกิด (Q ยังไม่ปิด) · 2 ยืนยัน (Q ปิดแล้ว ยังไม่เสีย)
 type Smt
     int   st     = 0
@@ -410,6 +419,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
     float mh  = s > 0 ? high : -low
     float mbh = math.max(s * open, s * close)
     float mbl = math.min(s * open, s * close)
+    float cR  = s > 0 ? nz(upRunO, open) : -nz(dnRunO, open)
     if roll
         d.mP  := d.m
         d.mbP := d.mb
@@ -422,6 +432,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
         d.pb  := pBo
         d.xB  := bar_index
         d.xL  := mbl
+        d.xC  := cR
         if r.st == 1
             r.st   := 2
             r.left := ssLife
@@ -436,19 +447,20 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
             d.m  := mh
             d.xB := bar_index
             d.xL := mbl
+            d.xC := cR
         d.mb := math.max(d.mb, mbh)
-        d.p  := math.max(d.p, pHo)
-        d.pb := math.max(d.pb, pBo)
+        d.p  := f_mx(d.p, pHo)    // V2.6: แท่งคู่ขาด (na) = ฝั่งคู่ไม่ขยับ · ฝั่งหลักยังอัปเดต
+        d.pb := f_mx(d.pb, pBo)
     bool nw = false
     if r.st > 0
         r.mx  := math.max(r.mx, mh)
-        r.px  := math.max(r.px, pHo)
+        r.px  := f_mx(r.px, pHo)
         r.mbx := math.max(r.mbx, mbh)
-        r.pbx := math.max(r.pbx, pBo)
+        r.pbx := f_mx(r.pbx, pBo)
         if mh > r.ext
             r.ext    := mh
             r.extBar := bar_index
-            r.cisd   := mbl
+            r.cisd   := cR
             r.cU     := false   // จุดสุดใหม่ = เริ่มรอ CISD ใหม่
             r.chAt   := chLen
             r.qdAt   := qD
@@ -457,7 +469,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
         // V2.5 CISD ยืนยัน SSMT: แท่งปิดทะลุ body ของแท่งที่ทำจุดสุด (▼ ปิดต่ำกว่าล่าง body · ▲ ปิดเหนือบน body)
         if not r.cU and not na(r.cisd) and s * close < r.cisd and barstate.isconfirmed
             r.cU := true
-    if not na(d.mP) and not na(d.pP)
+    if not na(d.mP) and not na(d.pP) and not na(d.p) and not na(pHo)   // V2.6: เกิด SSMT ใหม่ได้เฉพาะแท่งที่คู่มีข้อมูลเวลาเดียวกัน
         bool sv = (d.m > d.mP) != (d.p > d.pP)
         bool hv = false
         if (sv or hv) and (r.st == 0 or r.uid != uid)
@@ -477,7 +489,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, float pBo) =>
             r.pbx    := d.pb
             r.ext    := d.m
             r.extBar := d.xB
-            r.cisd   := d.xL
+            r.cisd   := nz(d.xC, d.xL)
             r.chAt   := chLen
             r.qdAt   := qD
             r.bornT  := time
@@ -509,14 +521,14 @@ f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
 array<float> ssEv = array.new<float>(8, na)   // V2.4: ราคา SSMT ที่เกิดแท่งนี้ [ชั้น*2] = ▼ (สูง) · [ชั้น*2+1] = ▲ (ต่ำ)
-if recOK and pairBar and not liteM1
+if recOK and pairOK and not liteM1
     for i = 0 to 3
         Ly ly = LY.get(i)
         if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : chS <= 1800)
             int uid = i == 0 ? uW : i == 1 ? uD : i == 2 ? uS : uU
             bool roll = na(ly.id) or uid != ly.id
-            bool nb = f_side(ly.hi, ly.be, 1, roll, uid, i, pH, math.max(pO, pC))
-            bool nu = f_side(ly.lo, ly.bu, -1, roll, uid, i, -pL, math.max(-pO, -pC))
+            bool nb = f_side(ly.hi, ly.be, 1, roll, uid, i, pairBar ? pH : na, pairBar ? math.max(pO, pC) : na)
+            bool nu = f_side(ly.lo, ly.bu, -1, roll, uid, i, pairBar ? -pL : na, pairBar ? math.max(-pO, -pC) : na)
             ssNew += (nb ? f_lyNm(i) + " ▼ " : "") + (nu ? f_lyNm(i) + " ▲ " : "")
             if nb
                 ssEv.set(i * 2, ly.be.mx)
@@ -829,12 +841,18 @@ f_mlAdd(float p, int k, int t, int tf) =>
             mlV.set(0, mlV.get(0) + 1)
             // เกินเพดานเส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
             if mlP.size() > 110
-                int ev = 0
+                // V2.6 ลบ QM / A-V ซ่อนของ TF ต่ำกว่า H1 ที่เก่าสุดก่อน · ไม่มีค่อยลบ QM ใด ๆ · A/V ซ่อน H1+ เก็บไว้ให้เกิด RBS/SBR
+                int ev = -1
                 for i = 0 to mlP.size() - 1
-                    if math.abs(mlK.get(i)) == 3 or not f_vis(mlK.get(i), mlF.get(i))
+                    if mlF.get(i) < 60 and (math.abs(mlK.get(i)) == 3 or not f_vis(mlK.get(i), mlF.get(i)))
                         ev := i
                         break
-                f_mlRm(ev)
+                if ev < 0
+                    for i = 0 to mlP.size() - 1
+                        if math.abs(mlK.get(i)) == 3
+                            ev := i
+                            break
+                f_mlRm(ev < 0 ? 0 : ev)
 // ปิด (ราคาปิดของ TF นั้น) ทะลุ: A → RBS · V → SBR · RBS/SBR/QM ทะลุ = ลบ · จุดเริ่มเส้น = แท่งสุดท้ายของแท่ง TF นั้น (จุดราคาปิดบนกราฟ Line)
 f_msUpd(int tf, float a, float v, int t, float c, float qs, float qb, int qst, int qbt, bool addA, bool addQ) =>
     if mlP.size() > 0
@@ -978,6 +996,7 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
 // V2.4 แท่ง 6 ชม. (Q วัน) สร้างจากแท่งกราฟ ทั้งตัวหลักและคู่ (ไม่ใช้ request เพิ่ม · กราฟ ≤ H1)
 int u6 = dId * 10 + qD
 var float s6o = na
+var bool  s6ok = false   // V2.6 แท่ง 6 ชม. แรกบนกราฟอาจไม่ครบ → ไม่นับ
 var float s6h = na
 var float s6l = na
 var float s6c = na
@@ -1001,7 +1020,7 @@ int   c6lwT = na
 int   c6hiT = na
 if chS <= 3600 and not liteM1
     if u6 != u6[1] or na(s6o)
-        if not na(s6o) and s6H.size() >= 4
+        if not na(s6o) and s6ok and s6H.size() >= 4
             c6 := true
             c6o := s6o
             c6h := s6h
@@ -1017,7 +1036,7 @@ if chS <= 3600 and not liteM1
                 if na(c6lw) or s6L.get(k) < c6lw
                     c6lw := s6L.get(k)
                     c6lwT := s6T.get(k)
-        if not na(s6o)
+        if not na(s6o) and s6ok
             s6H.push(s6h)
             s6L.push(s6l)
             s6T.push(s6t)
@@ -1025,6 +1044,7 @@ if chS <= 3600 and not liteM1
                 s6H.shift()
                 s6L.shift()
                 s6T.shift()
+        s6ok := not na(s6o)
         s6o := open
         s6h := high
         s6l := low
@@ -1419,7 +1439,7 @@ f_psGp(int i) =>
     float p = psP2.get(i)
     if gpT.size() > 0 and not na(p)
         for k = 0 to gpT.size() - 1
-            if p >= gpB.get(k) and p <= gpT.get(k)
+            if p >= gpB.get(k) and p <= gpT.get(k) and gpX.get(k) <= psX2.get(i)   // V2.6 gap ต้องมีอยู่ก่อน PSP เกิด
                 g := true
     g
 // ═══════════════════════════ วาดเส้น · กล่อง (แท่งล่าสุดเท่านั้น · แบบ QT FRACTAL) ═══════════════════════════
@@ -1447,8 +1467,13 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
                     hit := i
                     break
         if hit >= 0
-            if not str.contains(lvN.get(hit), t)   // ชื่อซ้ำ (เช่น QM H1 สองเส้น) ไม่ต่อซ้ำ
-                lvN.set(hit, lvN.get(hit) + " · " + t)
+            // V2.6 ชื่อซ้ำ (ตัด ✓ ก่อนเทียบ) ไม่ต่อซ้ำ · ถ้าตัวใหม่ยังสดแต่ที่วาดไว้เป็น ✓ ให้เปลี่ยนเป็นสด
+            string tb = str.replace_all(t, " ✓", "")
+            string nw0 = lvN.get(hit)
+            if not str.contains(str.replace_all(nw0, " ✓", ""), tb)
+                lvN.set(hit, nw0 + " · " + t)
+            else if tb == t and str.contains(nw0, tb + " ✓")
+                lvN.set(hit, str.replace(nw0, tb + " ✓", tb))
             lvB.get(hit).set_text(lvN.get(hit) + " " + str.tostring(lvY.get(hit), format.mintick))
             f_lvOff(l, b)
         else
@@ -1510,12 +1535,20 @@ f_msPick() =>
         float mD = f_msCut(false, false)
         float qU = f_msCut(true, true)
         float qD0 = f_msCut(true, false)
+        array<float> cd = array.new<float>()
+        array<int>   ci = array.new<int>()
         for i = 0 to mlP.size() - 1
             float v = mlP.get(i)
             bool  q = math.abs(mlK.get(i)) == 3
             float cut = v >= close ? (q ? qU : mU) : (q ? qD0 : mD)
-            if na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) and math.abs(v - close) <= cut and out.size() < 16
-                out.push(i)
+            if na(mlU.get(i)) and f_vis(mlK.get(i), mlF.get(i)) and math.abs(v - close) <= cut
+                cd.push(math.abs(v - close))
+                ci.push(i)
+        // V2.6 เรียงจากใกล้ราคาก่อน แล้วค่อยตัดที่ 16 (เดิมตัดตามลำดับใน array → เส้นใกล้สุดอาจหาย)
+        if cd.size() > 0
+            array<int> ord = cd.sort_indices()
+            for k = 0 to math.min(16, ord.size()) - 1
+                out.push(ci.get(ord.get(k)))
         int nU = 0
         for i = mlP.size() - 1 to 0
             if not na(mlU.get(i)) and nU < 4
@@ -1657,14 +1690,24 @@ f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ?
 var table td = table.new(f_pos(), 2, 20, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 85), frame_width = 1, border_width = 0)
 f_ssTxt() =>
     string t = ""
+    int nBe = 0
+    int nBu = 0
     for i = 0 to 3
         if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : chS <= 1800)
             Ly ly = LY.get(i)
             // V2.5: C = CISD ยืนยันแล้ว · T = SSMT ▼ เกิดเหนือ / ▲ เกิดใต้ True Open ของชั้น (W→TWO · D→TDO · 6ชม./90น.→TSO)
             float lyTo = i == 0 ? wto : i == 1 ? tdo : sto
-            string a = ly.be.st > 0 ? "▼" + (ly.be.st == 2 ? "✓" : "…") + (ly.be.cU ? "C" : "") + (not na(lyTo) and ly.be.ext > lyTo ? "T" : "") : ""
-            string b = ly.bu.st > 0 ? "▲" + (ly.bu.st == 2 ? "✓" : "…") + (ly.bu.cU ? "C" : "") + (not na(lyTo) and -ly.bu.ext < lyTo ? "T" : "") : ""
+            float eH = ly.be.ext
+            float eL = -ly.bu.ext
+            // V2.6 L = จุด SSMT กวาด ERL สำคัญ (PDH/PDL · PWH/PWL · Asia H/L · H/L จันทร์)
+            bool lH = not na(eH) and ((not na(dPH) and eH > dPH) or (not na(dPWH) and eH > dPWH) or (not na(asH) and eH > asH) or (not na(monH) and eH > monH))
+            bool lL = not na(eL) and ((not na(dPL) and eL < dPL) or (not na(dPWL) and eL < dPWL) or (not na(asL) and eL < asL) or (not na(monL) and eL < monL))
+            string a = ly.be.st > 0 ? "▼" + (ly.be.st == 2 ? "✓" : "…") + (ly.be.cU ? "C" : "") + (not na(lyTo) and eH > lyTo ? "T" : "") + (lH ? "L" : "") : ""
+            string b = ly.bu.st > 0 ? "▲" + (ly.bu.st == 2 ? "✓" : "…") + (ly.bu.cU ? "C" : "") + (not na(lyTo) and eL < lyTo ? "T" : "") + (lL ? "L" : "") : ""
+            nBe += ly.be.st > 0 ? 1 : 0
+            nBu += ly.bu.st > 0 ? 1 : 0
             t += (t == "" ? "" : " · ") + (i == 0 ? "W " : i == 1 ? "D " : i == 2 ? "6 " : "9 ") + (a + b == "" ? "—" : a + b)
+    t := t + (nBe >= 2 and nBu == 0 ? " · ★▼ " + str.tostring(nBe) + " ชั้น" : nBu >= 2 and nBe == 0 ? " · ★▲ " + str.tostring(nBu) + " ชั้น" : "")   // V2.6 ★ = SSMT ≥2 ชั้นทางเดียวกัน ไม่มีฝั่งตรงข้าม
     liteM1 ? "ปิดบน M1 (โหมดเบา)" : t == "" ? "ใช้กราฟ M5–H1" : t   // H4/D: ชั้นที่เปิดไว้คำนวณบนกราฟเล็กกว่า → ไม่ปล่อยช่องว่าง
 f_znTxt() =>
     float  uP = na
@@ -1857,13 +1900,15 @@ if showDash and barstate.islast
     int  hlH  = hour(timenow, "Asia/Bangkok")
     int  hlM  = minute(timenow, "Asia/Bangkok")
     bool hlIn = hlOn and (hlS <= hlE ? hlH >= hlS and hlH < hlE : hlH >= hlS or hlH < hlE)
-    int  hlLf = ((hlS - hlH + 24) % 24) * 60 - hlM   // นาทีถึงต้นช่วง · เกิน 15 ชม. = ช่วงของวันเทรดนี้ผ่านไปแล้ว (หลัง 23:00 ถึงเปิดวันใหม่)
+    int  hlLf0 = ((hlS - hlH + 24) % 24) * 60 - hlM   // นาทีถึงต้นช่วง · เกิน 15 ชม. = ช่วงของวันเทรดนี้ผ่านไปแล้ว (หลัง 23:00 ถึงเปิดวันใหม่)
+    int  hlLf = hlLf0 < 0 ? hlLf0 + 1440 : hlLf0
     string hlW = (hlS < 10 ? "0" : "") + str.tostring(hlS) + ":00–" + (hlE < 10 ? "0" : "") + str.tostring(hlE) + ":00"
     string hlP = hlIn ? "⏳ อยู่ในช่วง " + hlW : hlLf <= 900 ? hlW + " อีก " + (hlLf >= 60 ? str.tostring(math.floor(hlLf / 60)) + " ชม. " : "") + str.tostring(hlLf % 60) + " น." : "ผ่านช่วง " + hlW + " แล้ว"
     string hlT = not hlOn ? "ปิด" : chS >= 86400 ? hlP : hlP + " · สูง " + f_th(tdHT) + " ต่ำ " + f_th(tdLT)
     int kzD = math.min(kzAn, math.min(kzLn, kzYn))
-    string kzV = not kzOn ? "ปิด" : chS > 1800 ? "เปิด M30 หรือต่ำกว่า" : kzD == 0 ? "—" : "AS " + f_d1(kzA) + " · LO " + f_d1(kzL) + " · NY " + f_d1(kzY) + (kzD < kzN ? " (" + str.tostring(kzD) + "D)" : "")
-    string kzTt = "ช่วงสูง−ต่ำเฉลี่ย " + str.tostring(kzN) + " วันที่จบแล้ว (เวลาไทย) · Asia " + f_ny(20, 0) + "–" + f_ny(0, 0) + " · London " + f_ny(2, 0) + "–" + f_ny(5, 0) + " · NY AM " + f_ny((math.floor(kzYs / 60) + 18) % 24, kzYs % 60) + "–" + f_ny((math.floor(kzYe / 60) + 18) % 24, kzYe % 60) + "\nวันนี้ AS " + f_d1(kzA0) + " · LO " + f_d1(kzL0) + " · NY " + f_d1(kzY0) + "\nกราฟ M1 แพลนฟรีมีข้อมูลราว 2–3 วัน วงเล็บ = จำนวนวันที่ใช้จริง"
+    int kzX = math.max(kzAn, math.max(kzLn, kzYn))
+    string kzV = not kzOn ? "ปิด" : chS > 1800 ? "เปิด M30 หรือต่ำกว่า" : kzX == 0 ? "—" : "AS " + (na(kzA) ? "—" : f_d1(kzA)) + " · LO " + (na(kzL) ? "—" : f_d1(kzL)) + " · NY " + (na(kzY) ? "—" : f_d1(kzY)) + (kzD < kzN ? " (" + str.tostring(kzD) + "D)" : "")
+    string kzTt = "ช่วงสูง−ต่ำเฉลี่ย " + str.tostring(kzN) + " วันที่จบแล้ว (เวลาไทย) · Asia " + f_ny(20, 0) + "–" + f_ny(0, 0) + " · London " + f_ny(2, 0) + "–" + f_ny(5, 0) + " · NY AM " + f_ny((math.floor(kzYs / 60) + 18) % 24, kzYs % 60) + "–" + f_ny((math.floor(kzYe / 60) + 18) % 24, kzYe % 60) + "\nวันนี้ AS " + (na(kzA0) ? "—" : f_d1(kzA0)) + " · LO " + (na(kzL0) ? "—" : f_d1(kzL0)) + " · NY " + (na(kzY0) ? "—" : f_d1(kzY0)) + "\nกราฟ M1 แพลนฟรีมีข้อมูลราว 2–3 วัน วงเล็บ = จำนวนวันที่ใช้จริง"
     // V2.4 Silver Bullet / Macro (นาทีของนาฬิกา NY → แสดงเวลาไทย)
     int  nyNow = hour(timenow, NY) * 60 + minute(timenow, NY)
     array<int> sbS = array.from(180, 600, 840)
@@ -1887,10 +1932,10 @@ if showDash and barstate.islast
             mcI := k
     bool sbIn = sbOn and (sbI >= 0 or mcI >= 0)
     string sbV = not sbOn ? "ปิด" : (sbI >= 0 ? "⏳ SB ถึง " + f_ny(math.floor(sbE.get(sbI) / 60), sbE.get(sbI) % 60) : "SB " + f_ny(math.floor(sbS.get(sbN) / 60), sbS.get(sbN) % 60) + "–" + f_ny(math.floor(sbE.get(sbN) / 60), sbE.get(sbN) % 60) + " อีก " + (sbL >= 60 ? str.tostring(math.floor(sbL / 60)) + " ชม. " : "") + str.tostring(sbL % 60) + " น.") + (mcI >= 0 ? " · ⏳ Macro ถึง " + f_ny(math.floor(mcE.get(mcI) / 60), mcE.get(mcI) % 60) : "")
-    string sbTt = "Silver Bullet (ไทย): " + f_ny(3, 0) + "–" + f_ny(4, 0) + " · " + f_ny(10, 0) + "–" + f_ny(11, 0) + " · " + f_ny(14, 0) + "–" + f_ny(15, 0) + "\nMacro ICT (ไทย): " + f_ny(8, 50) + "–" + f_ny(9, 10) + " · " + f_ny(9, 50) + "–" + f_ny(10, 10) + " · " + f_ny(10, 50) + "–" + f_ny(11, 10) + " · " + f_ny(11, 50) + "–" + f_ny(12, 10) + " · " + f_ny(13, 10) + "–" + f_ny(13, 40) + " · " + f_ny(15, 15) + "–" + f_ny(15, 45) + "\nช่วงที่ราคามักทำ sweep → FVG ในกรอบเวลาสั้น (บริบท ไม่ใช่สัญญาณ)"
+    string sbTt = "Silver Bullet (ไทย): " + f_ny(3, 0) + "–" + f_ny(4, 0) + " · " + f_ny(10, 0) + "–" + f_ny(11, 0) + " · " + f_ny(14, 0) + "–" + f_ny(15, 0) + "\nMacro ICT (ไทย): " + f_ny(2, 33) + "–" + f_ny(3, 0) + " · " + f_ny(4, 3) + "–" + f_ny(4, 30) + " · " + f_ny(8, 50) + "–" + f_ny(9, 10) + " · " + f_ny(9, 50) + "–" + f_ny(10, 10) + " · " + f_ny(10, 50) + "–" + f_ny(11, 10) + " · " + f_ny(11, 50) + "–" + f_ny(12, 10) + " · " + f_ny(13, 10) + "–" + f_ny(13, 40) + " · " + f_ny(15, 15) + "–" + f_ny(15, 45) + "\nช่วงที่ราคามักทำ sweep → FVG ในกรอบเวลาสั้น (บริบท ไม่ใช่สัญญาณ)"
     array<string> lb = array.from("QT CONTEXT", "Daily Profile", "TDO · เทรนด์", "PDH/PDL", "ADR " + str.tostring(adN) + "D", "เวลาสูง/ต่ำ", "Killzone " + str.tostring(kzN) + "D", "SB · Macro", "", "กวาดแล้ววันนี้", "Gap ค้าง", "ล่าสุด", "กำลังไป", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
     array<string> vl = array.from(f_th(timenow) + " ไทย · คู่ " + pSym, dpV, tdT, pnT, adT, hlT, kzV, sbV, "", swT0 == "" ? "—" : swT0, gpT0 == "" ? "—" : gpT0, lsV, goV, "", seq + " · " + chT, nxT == "" ? "—" : nxT, toT, pairOK ? f_ssTxt() : "ไม่มีข้อมูลคู่ " + pSym, psT, f_znTxt())
-    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "ทอง 2021–2025 (เวลาไทย): สูง/ต่ำของวันเกิดช่วง 20:00–23:00 ราว 27–32% · 06:00 (เปิดวัน) 8% · 08:00–09:00 11%\nสัปดาห์: สูงมักวันศุกร์ 35% จันทร์ 23% · ต่ำมักวันจันทร์ 37% ศุกร์ 20%\nเวลาสูง/ต่ำวันนี้นับจากแท่งกราฟ (TF ใหญ่ เวลาหยาบตามแท่ง)", kzTt, sbTt, "", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "ERL ที่ถูกกวาดล่าสุดวันนี้ และหลังจากนั้นราคาเติม FVG H1/H4 ฝั่งตรงข้ามแล้วหรือยัง (เวลาไทย)", "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น\nวันนี้ยังไม่กวาด = รอกวาด ERL · ยังไม่ได้ทดสอบสถิติ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO · STO = ราคาเหนือ/ใต้ TO 2 ชั้นที่เรียงกัน (≤H1: TSO+TDO · H4+: TDO+TWO) = premium/discount สุดขั้ว (Bucko QT Gem)", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · C = CISD ยืนยัน (แท่งปิดทะลุ body แท่งจุดสุด) · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open ของชั้น (W→TWO · D→TDO · 6/9→TSO)", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม) · ✓Gap = จุด PSP อยู่ใน NDOG/NWOG ที่ยังค้าง", "MSNR A/V H1/H4 · RBS/SBR และ QM ทุก TF (M5–D) ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
+    array<string> tt = array.from("ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", "Asia (" + f_ny(20, 0) + "–" + f_ny(0, 0) + ") · London (" + f_ny(0, 0) + "–" + (dpNyM == 930 ? f_ny(9, 30) : f_ny(6, 0)) + ") · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · S&D: กวาดสองฝั่ง → งด\nทดสอบ 2024–2025: ทายทิศ NY ได้ 29–55% (ไม่คงที่) · ใช้เล่าเรื่องวัน ไม่ใช่ทายทิศ", "ใช้เป็นตัวกรอง ไม่ใช่ตัวทายทิศ · ทดสอบทอง 2024–2025 ทายทิศหลัง 20:00 ได้ 47–57% (เท่าฐาน)\nแต่ setup FVG H1/H4 ที่ตรงฝั่ง TDO ผ่านทั้ง 2 ปี (RULES QT CORE §9)", "ก่อน NY 08:00 (" + f_ny(8, 0) + " ไทย) ราคากวาด PDH หรือ PDL ฝั่งเดียว → ที่เหลือของวันไปต่อทางนั้น 53% / 57% (ทอง 2025 / 2024) · อ่อน ใช้ประกอบ\nหลังจากนั้น: ทะลุ PDH/PDL ฝั่งเดียว → ไปต่อ 1 ATR(M15) ก่อนกลับ 56–60% (ทอง 2024–2025 · NAS 2025)", "≥ 90% = วันนี้วิ่งเกือบครบแล้ว เป้าไกลมักไม่ถึง", "ทอง 2021–2025 (เวลาไทย): สูง/ต่ำของวันเกิดช่วง 20:00–23:00 ราว 27–32% · 06:00 (เปิดวัน) 8% · 08:00–09:00 11%\nสัปดาห์: สูงมักวันศุกร์ 35% จันทร์ 23% · ต่ำมักวันจันทร์ 37% ศุกร์ 20%\nเวลาสูง/ต่ำวันนี้นับจากแท่งกราฟ (TF ใหญ่ เวลาหยาบตามแท่ง)", kzTt, sbTt, "", "ERL ที่ถูกกวาดวันนี้ · ทอง 2024–2025: หลัง 20:00 ไปแตะ PDH 49–51% ของวัน PDL 28–33%", "NDOG ถูกปิดในวันเดียวกัน 79% / 95% (ทอง 2025 / 2024) · NWOG ยังไม่ได้ทดสอบ", "ERL ที่ถูกกวาดล่าสุดวันนี้ และหลังจากนั้นราคาเติม FVG H1/H4 ฝั่งตรงข้ามแล้วหรือยัง (เวลาไทย)", "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น\nวันนี้ยังไม่กวาด = รอกวาด ERL · ยังไม่ได้ทดสอบสถิติ", "", "Q วัน · 6 ชม. · 90 น. ตอนนี้", "Chain / ⚡ ถัดไป (เวลาไทย)", "ราคาเทียบ TWO · TDO · TSO · TMO · STO = ราคาเหนือ/ใต้ TO 2 ชั้นที่เรียงกัน (≤H1: TSO+TDO · H4+: TDO+TWO) = premium/discount สุดขั้ว (Bucko QT Gem)", "W สัปดาห์ · D วัน · 6 ชม. · 9 90 น. · ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · C = CISD ยืนยัน (แท่งปิดทะลุราคาเปิดของชุดแท่งที่พาไปถึงจุดสุด) · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open ของชั้น (W→TWO · D→TDO · 6/9→TSO · ต้องเปิดเส้น TO นั้นไว้) · L = จุด SSMT กวาด PDH/PDL · PWH/PWL · Asia · H/L จันทร์ · ★ = SSMT ≥2 ชั้นทางเดียวกัน", "PSP ล่าสุดที่ยังไม่หมดอายุ (เส้นสีส้ม) · ✓Gap = จุด PSP อยู่ใน NDOG/NWOG ที่ยังค้าง", "MSNR A/V H1/H4 · RBS/SBR และ QM ทุก TF (M5–D) ที่ยังไม่ถูกใช้ และ OB TF กราฟ/M15 สด ใกล้ราคาที่สุด")
     array<color>  vc = array.from(nc, dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, hlIn ? color.orange : nc, nc, sbIn ? color.orange : nc, gc, nc, nc, nc, lsOK ? f_dc(-lsD) : gc, gc, nc, nc, nc, nc, psCol, nc)
     for i = 0 to 19
         if lb.get(i) == ""
