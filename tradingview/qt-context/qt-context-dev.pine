@@ -301,14 +301,24 @@ var int wtoT = na
 var int tdoT = na
 var int stoT = na
 var int mtoT = na
+// V3.1 กราฟ < H1: ตั้ง True Open ได้เฉพาะเมื่อเห็นจุดเริ่มรอบจริง (ข้อมูลเริ่มกลางสัปดาห์/วัน = ไม่ใช้แท่งแรกแทน)
+var bool sW = false
+var bool sD = false
+var bool sS = false
+var bool sM = false
 if wkChg
     wto := na
+    sW  := bar_index > 0
 if dayChg
     tdo := na
+    sD  := bar_index > 0
+if uD != uD[1] and bar_index > 0
+    sS  := true
 if uD != uD[1] and not (ltOn and chS >= 14400)   // H4/D: แท่งเดียวคร่อมหลายรอบ 6 ชม. → เก็บ TSO ล่าสุดไว้
     sto := na
 if mo != mo[1]
     mto := na
+    sM  := bar_index > 0
 // H1 ขึ้นไป: แท่งกราฟไม่ตรงเวลาเปิด (H4 เริ่ม 17:00 NY · TSO xx:30) → ใช้แท่ง 15 นาทีข้างในหาเวลาที่ตรง
 // md: 0 TWO (จันทร์ 18:00 NY) · 1 TDO (00:00 NY) · 2 TSO (19:30 · 01:30 · 07:30 · 13:30 NY) · จำค่าล่าสุดในชุดแท่ง 15 นาที
 f_toLT() =>
@@ -338,16 +348,16 @@ float ldO = f_inBar(ldT0) ? ldO0 : na
 int   ldT = f_inBar(ldT0) ? ldT0 : na
 float lsO = f_inBar(lsT0) ? lsO0 : na
 int   lsT = f_inBar(lsT0) ? lsT0 : na
-if toW and na(wto) and (ltOn ? not na(lwO) : dw != dayofweek.monday)
+if toW and na(wto) and (ltOn ? not na(lwO) : sW and dw != dayofweek.monday)
     wto  := ltOn ? lwO : open
     wtoT := ltOn ? lwT : time
-if toD and na(tdo) and (ltOn ? not na(ldO) : qD >= 1)
+if toD and na(tdo) and (ltOn ? not na(ldO) : sD and qD >= 1)
     tdo  := ltOn ? ldO : open
     tdoT := ltOn ? ldT : time
-if toS and (ltOn ? not na(lsO) and (na(stoT) or lsT != stoT) : na(sto) and qS >= 1)
+if toS and (ltOn ? not na(lsO) and (na(stoT) or lsT != stoT) : sS and na(sto) and qS >= 1)
     sto  := ltOn ? lsO : open
     stoT := ltOn ? lsT : time
-if toM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000 + dOff, NY) - (dw - dayofweek.monday) >= 8
+if toM and sM and na(mto) and dw >= dayofweek.monday and dw <= dayofweek.friday and dayofmonth(time + 21600000 + dOff, NY) - (dw - dayofweek.monday) >= 8
     mto  := open
     mtoT := time
 // V2.6 ราคาเปิดของชุดแท่งขึ้น / ลงล่าสุด (นิยาม CISD ของ ICT: ปิดทะลุราคาเปิดของขาที่ส่งราคา)
@@ -1918,7 +1928,7 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
             string tb = str.replace_all(t, " ✓", "")
             string nw0 = lvN.get(hit)
             if not str.contains(str.replace_all(nw0, " ✓", ""), tb)
-                lvN.set(hit, nw0 + " · " + t)
+                lvN.set(hit, nw0 + " · " + t + (math.abs(lvY.get(hit) - y) > lvTolV ? " " + str.tostring(y, format.mintick) : ""))   // V3.1 รวมบนจอแต่ราคาห่างจริง → ใส่ราคาตัวเอง (กราฟ H4/D)
             else if tb == t and str.contains(nw0, tb + " ✓")
                 lvN.set(hit, str.replace(nw0, tb + " ✓", tb))
             lvB.get(hit).set_text(lvN.get(hit) + " " + str.tostring(lvY.get(hit), format.mintick))
@@ -2348,7 +2358,7 @@ if (showDash or focus) and barstate.islast
     pnT := pnH or pnL ? pnT : pdB > 0 ? "▲ ทะลุ PDH ฝั่งเดียว → มักไปต่อขึ้น" : pdB < 0 ? "▼ ทะลุ PDL ฝั่งเดียว → มักไปต่อลง" : sPDH and sPDL ? "ทะลุทั้ง 2 ฝั่ง · ไม่มีสัญญาณ" : "ยังไม่ทะลุ PDH/PDL"
     string adT = na(adr) ? "—" : f_d1(adr) + " · ใช้แล้ว " + str.tostring(adU, "#") + "% · ขอบ " + f_m(adTop) + " / " + f_m(adBot)
     // Chain / ⚡ ถัดไป (มองล่วงหน้า 36 ชม.) · H1 ขึ้นไปใช้เวลาตอนนี้ (เวลาเปิดแท่งเก่าได้ถึง 1 วัน)
-    [qWn, qDn, qSn, qUn, dwn, nyMn] = f_q4(chS > 1800 ? timenow : time)
+    [qWn, qDn, qSn, qUn, dwn, nyMn] = f_q4(math.min(timenow, nz(time_close, timenow + 1) - 1))   // V3.1 เวลาจริงภายในแท่งสุดท้าย ทุก TF (เดิม ≤ M30 ใช้เวลาเปิดแท่ง → Sequence ช้า 1 แท่ง) · ตลาดปิด = ท้ายแท่ง
     [chLenN, chStN] = f_chain(qWn, qDn, qSn, qUn)
     bool inChN = chLenN >= chainMin
     [nM, nD, nW] = f_nt(timenow)
@@ -2383,10 +2393,12 @@ if (showDash or focus) and barstate.islast
         psT += (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" + (f_psGp(i) ? " ✓Gap" : "") : "—")
     if liteM1
         psT := "ปิดบน M1 (โหมดเบา)"
+    else if chS > 3600
+        psT := "ใช้กราฟ M5–H1"   // V3.1 H4/D ไม่คำนวณ PSP (เดิมขึ้น — ชวนเข้าใจผิด)
     // V2.0 แถว ล่าสุด · กำลังไป
     bool lsOK = lsD != 0 and not na(erT) and not na(dayT) and erT >= dayT
     string tgA = lsD > 0 ? "▼" : "▲"
-    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + " ✓ " + f_th(erT) + " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT))
+    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + " " + f_th(erT) + " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT))
     string goV = "รอกวาด ERL"
     if lsOK
         float ip = lsD > 0 ? idP : iuP
