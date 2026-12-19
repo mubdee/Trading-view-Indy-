@@ -1088,8 +1088,15 @@ f_psCf(int i, float h, float l) =>
             r := f_psNm(i) + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " "
         pnD.set(i, 0)
     r
+// V3.2 TPD: ปิดแท่ง 2 เทียบปิดแท่ง 1 ของทองกับคู่ไปคนละทาง (ใช้ปิดแท่ง 2 แทนเปิดแท่ง 3 · ตลาดต่อเนื่องเท่ากัน) → psD = ±2
+var array<float> psC1 = array.new<float>(3, na)
+var array<float> psQ1 = array.new<float>(3, na)
 f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int lwT, int hiT, float po, float pc, int pt, float ph, float pl) =>
     string r = ""
+    float c1 = psC1.get(i)
+    float q1 = psQ1.get(i)
+    psC1.set(i, c)
+    psQ1.set(i, pc)
     if not na(t) and not na(pt) and t == pt and not na(lw) and not na(hi) and not na(po) and not na(pc)
         bool kU = pFlip ? pc < po : pc > po
         bool kD = pFlip ? pc > po : pc < po
@@ -1101,6 +1108,8 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
         bool wD = not fWick or (rg > 0 and h - math.max(o, c) >= fWickK * rg)
         bool dv = fOK and ((c > o and kD) or (c < o and kU))
         int d = dv and l < lw and wU ? 1 : dv and h > hi and wD ? -1 : 0
+        if d != 0 and not na(c1) and not na(q1) and (c - c1) * (pc - q1) * (pFlip ? -1 : 1) < 0
+            d *= 2
         if d != 0
             float p1 = d > 0 ? lw : hi
             int   t1 = d > 0 ? lwT : hiT
@@ -1782,7 +1791,7 @@ if fvOn and calcOK
 // PSP: ตำแหน่ง (กวาด ERL หรือ PD array) · ไม่สวน SSMT · ปิดเลยไส้ = จบ
 if psOn and recOK
     for i = 0 to 2
-        int d = psD.get(i)
+        int d = int(math.sign(psD.get(i)))
         if d != 0 and not na(psX2.get(i))
             float p2 = psP2.get(i)
             if not psChk.get(i)
@@ -1812,6 +1821,56 @@ f_psGp(int i) =>
             if p >= gpB.get(k) and p <= gpT.get(k) and gpX.get(k) <= psX2.get(i)   // V2.6 gap ต้องมีอยู่ก่อน PSP เกิด
                 g := true
     g
+// V3.2 แตะไส้ PSP: หลัง PSP ราคาออกห่าง ≥ 10% ADR แล้วกลับมาใกล้ไส้ ≤ 3% ADR (0 รอ · 1 ออกห่างแล้ว · 2 แตะแล้ว)
+var array<int> psRt = array.new<int>(3, 0)
+var array<int> psRx = array.new<int>(3, na)
+if psOn and recOK and not na(dAdr)
+    for i = 0 to 2
+        if f_pa(i)
+            if na(psRx.get(i)) or psRx.get(i) != psX2.get(i)
+                psRx.set(i, psX2.get(i))
+                psRt.set(i, 0)
+            float p2 = psP2.get(i)
+            int   d  = int(math.sign(psD.get(i)))
+            if time >= psX2.get(i) + f_psMs(i)
+                if psRt.get(i) == 0 and (d > 0 ? high - p2 : p2 - low) >= 0.1 * dAdr
+                    psRt.set(i, 1)
+                else if psRt.get(i) == 1 and (d > 0 ? low <= p2 + 0.03 * dAdr : high >= p2 - 0.03 * dAdr)
+                    psRt.set(i, 2)
+// V3.2 ป้าย PSP: TPD · ซ้อน TF (PSP TF เล็กทิศเดียวกันอยู่ในแท่ง PSP TF ใหญ่: H1←M15 · 6H←H1) · +SSMT ทิศเดียวกัน · แตะไส้
+f_psTag(int i) =>
+    int d = psD.get(i)
+    int j = i == 0 ? 1 : i == 2 ? 0 : -1
+    bool ly = j >= 0 and f_pa(j) and math.sign(psD.get(j)) == math.sign(d) and psX2.get(j) >= psX2.get(i) and psX2.get(j) < psX2.get(i) + f_psMs(i)
+    (math.abs(d) == 2 ? " TPD" : "") + (ly ? " ซ้อน" + f_psNm(j) : "") + ((d > 0 and ssBu) or (d < 0 and ssBe) ? " +SSMT" : "") + (psRt.get(i) == 2 ? " ↩แตะ" : "")
+// V3.2 PSP กำลังเกิด (แท่ง H1 / M15 ที่ยังไม่ปิด · ทำจุดสุดใหม่และตอนนี้ปิดคนละสีกับคู่ · ยังไม่กรอง · Dashboard เท่านั้น ไม่แจ้งเตือน)
+f_pnd(int ms, float lw, float hi, bool on) =>
+    var int   k  = na
+    var float o  = na
+    var float h  = na
+    var float l  = na
+    var float po = na
+    int r = 0
+    if on
+        int kk = time - time % ms
+        if kk != k
+            k  := kk
+            o  := open
+            h  := high
+            l  := low
+            po := pairBar ? pO0 : na
+        else
+            h  := math.max(h, high)
+            l  := math.min(l, low)
+            po := na(po) and pairBar ? pO0 : po
+        float pc = pairBar ? pC0 : na
+        if not na(lw) and not na(hi) and not na(po) and not na(pc)
+            bool kU = pFlip ? pc < po : pc > po
+            bool kD = pFlip ? pc > po : pc < po
+            r := l < lw and close < o and kU ? 1 : h > hi and close > o and kD ? -1 : 0
+    r
+int psPn0 = f_pnd(3600000, math.min(h1Lw, h1L), math.max(h1Hi, h1H), psOn and psH1 and recOK and chS <= 3600 and not liteM1)
+int psPn1 = f_pnd(900000, math.min(m15Lw, m15L), math.max(m15Hi, m15H), psOn and psM15 and recOK and chS <= 900 and not liteM1)
 // ═══════════════════════════ V3.1 AMD ราย Q (K) · Dealing Range (J) · บริบทครบ (I) ═══════════════════════════
 // AMD: กรอบ Q1 ของรอบ → Q2 กวาดฝั่งไหน (1 บน · −1 ล่าง · 2 สองฝั่ง) · rt = ปิดกลับเข้ากรอบ Q1 หลังกวาด · ok = เห็น Q1 ตั้งแต่ต้น
 f_amd(int cyc, int q, bool on) =>
@@ -2196,7 +2255,7 @@ if barstate.islast
         for i = 0 to 2
             if psLn and f_pa(i)
                 tmpLn.push(line.new(psX1.get(i), psP1.get(i), psX2.get(i), psP2.get(i), xloc = xloc.bar_time, color = psCol, width = 1))
-                tmpLb.push(label.new(psX2.get(i), psP2.get(i), "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : ""), xloc = xloc.bar_time, style = psD.get(i) > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
+                tmpLb.push(label.new(psX2.get(i), psP2.get(i), "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), xloc = xloc.bar_time, style = psD.get(i) > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
 string sym = syminfo.ticker
@@ -2421,7 +2480,7 @@ if (showDash or focus) and barstate.islast
                     bNext := tt
                     bTxt := str.tostring(b1 + 1) + str.tostring(b1 + 1) + str.tostring(b1 + 1)
     string seq = str.tostring(qDn + 1) + str.tostring(qSn + 1) + str.tostring(qUn + 1) + (qDn == qSn and qSn == qUn ? " ⚡" : "")
-    string chT = "Chain " + str.tostring(chLenN) + (chLenN >= 2 ? " (" + f_ln(chStN, chLenN) + ")" : "") + (inChN and not na(chEnd) ? " ถึง " + f_th(chEnd) : "")
+    string chT = "Chain " + str.tostring(chLenN) + (chLenN >= 2 ? " (" + f_ln(chStN, chLenN) + ")" : "") + (inChN and not na(chEnd) ? " ถึง " + f_th(chEnd) : "") + ((qWn == 3 and qDn == 2) or (qDn == 3 and qSn == 2) or (qSn == 3 and qUn == 2) ? " · Q4/Q3⭐" : "")
     string nxT = (na(chNext) ? "" : "Chain " + f_th(chNext)) + (na(bNext) ? "" : " · ⚡" + bTxt + " " + f_th(bNext))
     string toT = "เหนือ " + str.tostring(toUp) + " · ใต้ " + str.tostring(toDn) + " (จาก " + str.tostring(toN) + " เส้น)"
     // V2.5 Stacked True Opens: ราคาเหนือ TO 2 ชั้นที่เรียง (TO ชั้นบนอยู่ใต้ TO ชั้นล่าง) = premium สุดขั้ว · กลับกัน = discount สุดขั้ว
@@ -2429,7 +2488,7 @@ if (showDash or focus) and barstate.islast
     toT += stoK > 0 ? " · Premium สุดขั้ว (STO)" : stoK < 0 ? " · Discount สุดขั้ว (STO)" : ""
     string psT = ""
     for i = 0 to 2
-        psT += (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" + (f_psGp(i) ? " ✓Gap" : "") : "—")
+        psT += (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (psD.get(i) > 0 ? "▲ " : "▼ ") + f_m(psP2.get(i)) + " (" + f_th(psX2.get(i)) + ")" + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i) : "—") + (i < 2 and (i == 0 ? psPn0 : psPn1) != 0 ? " ⏳" + ((i == 0 ? psPn0 : psPn1) > 0 ? "▲" : "▼") : "")
     if liteM1
         psT := "ปิดบน M1 (โหมดเบา)"
     else if chS > 3600
