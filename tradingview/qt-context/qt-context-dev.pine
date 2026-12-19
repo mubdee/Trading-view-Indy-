@@ -2058,7 +2058,7 @@ f_obDraw(string tf) =>
             if obN > 0 and ar.size() > 0 and dd <= ar.get(math.min(obN, ar.size()) - 1)
                 bool sp = ozS.get(i)
                 color c = sp ? color.red : color.green
-                tmpBx.push(box.new(ozX.get(i), ozT.get(i), time + int(chS * 1000 * 15), ozB.get(i), xloc = xloc.bar_time, bgcolor = color.new(c, 88), border_color = color.new(c, tf == "15M" ? 40 : 65), text = tf + (sp ? " Supply OB" : " Demand OB"), text_size = size.tiny, text_color = color.new(c, 30), text_halign = text.align_right, text_valign = text.align_center))
+                tmpBx.push(box.new(ozX.get(i), ozT.get(i), time + int(chS * 1000 * 12), ozB.get(i), xloc = xloc.bar_time, bgcolor = color.new(c, 88), border_color = color.new(c, tf == "15M" ? 40 : 65), text = tf + (sp ? " Supply OB" : " Demand OB"), text_size = size.tiny, text_color = color.new(c, 30), text_halign = text.align_right, text_valign = text.align_center))
 // FVG ใกล้ราคา fvN โซนเหนือ / ใต้ ต่อ TF (ราคาอยู่ในโซน = แสดงเสมอ)
 f_fvDraw(string tf) =>
     array<float> dU = array.new<float>()
@@ -2082,7 +2082,7 @@ f_fvDraw(string tf) =>
             bool show = (not up and not dn) or (ar.size() > 0 and dd <= ar.get(math.min(fvN, ar.size()) - 1))
             if show
                 color c = fvD.get(i) > 0 ? cBu : cBe
-                tmpBx.push(box.new(fvX.get(i), t, time + int(chS * 1000 * 15), b, xloc = xloc.bar_time, bgcolor = color.new(c, tf != "H1" ? 84 : 90), border_color = color(na), text = "FVG " + tf + (fvS.get(i) ? " ✓SSMT" : ""), text_size = size.tiny, text_color = color.new(c, 35), text_halign = text.align_right, text_valign = text.align_bottom))
+                tmpBx.push(box.new(fvX.get(i), t, time + int(chS * 1000 * 12), b, xloc = xloc.bar_time, bgcolor = color.new(c, tf != "H1" ? 84 : 90), border_color = color(na), text = "FVG " + tf + (fvS.get(i) ? " ✓SSMT" : ""), text_size = size.tiny, text_color = color.new(c, 35), text_halign = text.align_right, text_valign = text.align_bottom))
 f_v31Draw(int xR) =>
     // V3.1 Dealing Range H4: กล่อง OTE 62–79% ของขาล่าสุด (V3.3 ชื่อ OTE อยู่ในป้ายเส้น EQ · ไม่ทับข้อความกล่องอื่น)
     if drOK
@@ -2140,7 +2140,7 @@ if barstate.islast
         tmpLn.pop().delete()
     while tmpLb.size() > 0
         tmpLb.pop().delete()
-    int xR = time + int(chS * 1000 * 15)
+    int xR = time + int(chS * 1000 * 12)
     if not focus
         f_v31Draw(xR)
         if obOn and ozT.size() > 0
