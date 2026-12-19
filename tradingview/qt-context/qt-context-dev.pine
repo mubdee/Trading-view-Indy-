@@ -133,7 +133,7 @@ hlOn  = input.bool(true, "แถวเวลาสูง/ต่ำวัน · �
 hlS   = input.int(20, "", minval = 0, maxval = 23, inline = "hl", group = G6)
 hlE   = input.int(23, "ถึง", minval = 1, maxval = 24, inline = "hl", group = G6)
 amOn  = input.bool(true, "AMD ราย Q: Q2 กวาดกรอบ Q1 ฝั่งไหน (วัน ≤ H1 · 6 ชม. ≤ M30)", group = G6, tooltip = "V3.1 QT: Q1 สะสม → Q2 หลอก (กวาดกรอบ Q1) → Q3 กระจายฝั่งตรงข้าม → Q4 กลับตัว/ไปต่อ · ✓ = ปิดกลับเข้ากรอบ Q1 แล้ว\nคล้าย CRT ของ Q 6 ชม. ที่ทดสอบทอง 2024/2025 ได้ 48.9/53.3% (ราวสุ่ม) → ใช้เล่าเรื่อง ไม่ใช่ทายทิศ")
-amLn  = input.bool(true, "เส้นกรอบ Q1 วันนี้ (Asia 18:00–00:00 NY)", group = G6)
+amLn  = input.bool(true, "เส้นกรอบ Q1 วันนี้ (Asia 18:00–00:00 NY) + SD 2/2.5/4 หลังกวาด (V3.2)", group = G6)
 toRdOn = input.bool(true, "กวาด TDO แล้วปิดกลับ = ขาหลอกจบ (สตอรี่ + แจ้งเตือน · ครั้งแรกของวัน · ≤ H1) · V3.2", group = G6)
 drOn  = input.bool(true, "Dealing Range H4 + OTE 62–79% (กราฟ D = D)", group = G6, tooltip = "V3.1: กรอบจาก swing high / low H4 ล่าสุดที่ยืนยันแล้ว (ไส้ · msLen) · EQ 50% · ขาล่าสุดขึ้น = OTE ฝั่งซื้อ (ย่อ 62–79%) · ขาลง = OTE ฝั่งขาย\nP/D แบบ IPDA20 เคยทดสอบแล้วราวสุ่ม → ใช้ดูตำแหน่ง ไม่ใช่ทายทิศ")
 
@@ -2160,6 +2160,13 @@ f_v31Draw(int xR) =>
         tmpLn.push(line.new(amDt, amDl, xR, amDl, xloc = xloc.bar_time, color = ac, style = line.style_dotted))
         tmpLb.push(label.new(xR, amDh, "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = ac, size = size.tiny))
         tmpLb.push(label.new(xR, amDl, "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = ac, size = size.tiny))
+        // V3.2 SD จากกรอบ Q1: Q2/Q3 กวาดฝั่งเดียว → เป้า 2 · 2.5 · 4 เท่าของกรอบ (วัดจากขอบ Q1) ฝั่งที่คาด (ข้ามเมื่อ Q1 กว้าง ≥ 45% ADR)
+        float r1 = amDh - amDl
+        if amDir != 0 and r1 > 0 and (na(dAdr) or r1 < 0.45 * dAdr)
+            for k in array.from(2.0, 2.5, 4.0)
+                float y = amDir > 0 ? amDh + k * r1 : amDl - k * r1
+                tmpLn.push(line.new(amDt, y, xR, y, xloc = xloc.bar_time, color = ac, style = line.style_dashed))
+                tmpLb.push(label.new(xR, y, "SD " + str.tostring(k), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = ac, size = size.tiny))
 if barstate.islast
     lvY.clear()
     lvB.clear()
