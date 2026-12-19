@@ -1730,7 +1730,7 @@ f_pdC(float p) =>
     pdC.get(1) > 0
 bool trUp = fTr and fbTr and dEr > 0   // V3.1 ตัด Phase ออก (token เกินขีด)
 bool trDn = fTr and fbTr and dEr < 0
-f_ssChk(Smt r, int s, float to) =>
+f_ssChk(Smt r, int s, float tO) =>
     bool okNow = false
     if r.st > 0 and not r.ok and not r.dn
         float exM = r.mx - r.rM
@@ -1742,7 +1742,7 @@ f_ssChk(Smt r, int s, float to) =>
             r.pX := r.ext
             r.pF := f_pdC(s * r.ext)
         bool lc = not fLoc or r.lF or r.pF
-        bool pass = mg and corOK and lc and tr and (not fCv or r.cv) and (not fTo or na(to) or r.ext > s * to)
+        bool pass = mg and corOK and lc and tr and (not fCv or r.cv) and (not fTo or na(tO) or r.ext > s * tO)
         if pass and r.st == 2
             r.dn  := true
             r.ok  := true
