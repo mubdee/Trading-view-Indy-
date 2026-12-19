@@ -2103,16 +2103,30 @@ if barstate.islast
     aT = array.from("TWO", "TDO", "TSO", "TMO", "PDH" + (sPDH ? f_e7M(e7Q.get(0), 1) : ""), "PDL" + (sPDL ? f_e7M(e7Q.get(1), -1) : ""), "PWH" + (sPWH ? f_e7M(e7Q.get(2), 1) : ""), "PWL" + (sPWL ? f_e7M(e7Q.get(3), -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7Q.get(4), 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7Q.get(5), -1) : ""), "50% W ก่อน", "50% M ก่อน", "Fib 78.6 วันก่อน" + (f_tch(fb786) ? " ✓" : ""), "Fib 127↑" + (f_tch(fbXU) ? " ✓" : ""), "Fib 127↓" + (f_tch(fbXD) ? " ✓" : ""), "EQ DR " + hiN + (drLg > 0 ? " · OTE▲" : " · OTE▼"), "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), color.new(cTO, 50), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 30), color.new(color.gray, 30), color.orange, color.new(color.orange, 30), color.new(color.orange, 30), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
     aX = array.from(wtoT, tdoT, stoT, mtoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, int(na), int(na), dayT, dayT, dayT, math.min(drHT, drLT), amDt, amDt, asT, asT)
+    array<int> sp = swOn and not focus ? f_swPick() : array.new<int>()
+    array<int> pk = (msOn or qmOn) and not focus ? f_msPick() : array.new<int>()
+    // V3.3 ระยะรวมป้าย ≥ 1.6% ของช่วงราคาที่วาดจริง (≈ ความสูงตัวอักษรเมื่อกราฟย่อพอดีเส้น) → ป้ายไม่ซ้อนกัน
+    float yHi = close
+    float yLo = close
+    for i = 0 to 21
+        if aO.get(i) and not na(aY.get(i))
+            yHi := math.max(yHi, aY.get(i))
+            yLo := math.min(yLo, aY.get(i))
+    for ix in sp
+        yHi := math.max(yHi, swP.get(ix))
+        yLo := math.min(yLo, swP.get(ix))
+    for ix in pk
+        yHi := math.max(yHi, mlP.get(ix))
+        yLo := math.min(yLo, mlP.get(ix))
+    lvTolD := math.max(lvTolD, (yHi - yLo) * 0.016)
     for i = 0 to 21
         f_lv(lvL.get(i), lvLb.get(i), aO.get(i), aY.get(i), aT.get(i), aC.get(i), aX.get(i))
     // Swing / EQH / EQL (ERL)
-    array<int> sp = swOn and not focus ? f_swPick() : array.new<int>()
     for j = 0 to 11
         bool on = j < sp.size()
         int  ix = on ? sp.get(j) : 0
         f_lv(swL.get(j), swB.get(j), on, on ? swP.get(ix) : na, on ? f_swNm(ix) + (na(swS.get(ix)) ? "" : f_e7M(swQ.get(ix), swK.get(ix) > 0 ? 1 : -1)) : "", on ? color.new(cEr, na(swS.get(ix)) ? 0 : 50) : color.gray, on ? swT.get(ix) : na, on ? (na(swS.get(ix)) ? line.style_solid : line.style_dashed) : "")
     // MSNR / QM ที่ยังไม่ถูกใช้
-    array<int> pk = (msOn or qmOn) and not focus ? f_msPick() : array.new<int>()
     for j = 0 to 19
         bool on = j < pk.size()
         int  ix = on ? pk.get(j) : 0
@@ -2144,7 +2158,7 @@ if barstate.islast
                 if fpDy.get(k) == dId and not na(fpX.get(k))
                     color fc = fpDr.get(k) > 0 ? cBu : cBe
                     float ce = (fpTp.get(k) + fpBt.get(k)) / 2
-                    tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN" : "NY") + (fpCE.get(k) ? " ✓CE" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_left, text_valign = text.align_top))
+                    tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN" : "NY") + (fpCE.get(k) ? " ✓CE" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_right, text_valign = text.align_top))
                     tmpLn.push(line.new(fpX.get(k), ce, xR, ce, xloc = xloc.bar_time, color = color.new(fc, 30), style = line.style_dotted))
         if gpOn and gpT.size() > 0
             for i = 0 to gpT.size() - 1
