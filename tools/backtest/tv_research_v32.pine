@@ -1,6 +1,6 @@
 //@version=6
 // QT CONTEXT V3.2 research (run on H1 chart, XAUUSD/NAS100) · outcome = 1×ATR14(H1) in expected direction before 1×ATR against · ≤ 48 bars · same-bar both = 0.5
-indicator("QT V3.2 RESEARCH", overlay = false, max_bars_back = 500)
+indicator("QT V3.2 RESEARCH", overlay = true, max_bars_back = 500)
 string NY = "America/New_York"
 pairIn = input.symbol("", "Pair (empty = auto)")
 string tk = syminfo.ticker
