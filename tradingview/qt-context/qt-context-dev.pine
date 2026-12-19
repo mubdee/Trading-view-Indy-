@@ -1771,14 +1771,16 @@ if psOn and recOK
                 bool lc = not fLoc or lq or f_pdAt(p2)
                 bool op = fPsOpp and (d > 0 ? (ssBe and not ssBu) : (ssBu and not ssBe))
                 bool ok = lc and not op
-                PS.get(i).ok := ok
+                Pp q = PS.get(i)
+                q.ok := ok
                 psChk.set(i, true)
                 if not ok
                     psNew := str.replace(psNew, f_psNm(i) + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " ", "", 0)
                     PS.set(i, PV.get(i).copy())
             else if fPsInv and barstate.isconfirmed and (d > 0 ? close < p2 : close > p2)
-                PS.get(i).d := 0
-                PS.get(i).x2 := na
+                Pp q = PS.get(i)
+                q.d := 0
+                q.x2 := na
 // V2.5 PSP ที่เกิดใน NDOG / NWOG ที่ยังค้าง = โอกาสสูง (Bucko QT Gem: NWOG + PSP)
 f_psGp(int i) =>
     bool g = false
