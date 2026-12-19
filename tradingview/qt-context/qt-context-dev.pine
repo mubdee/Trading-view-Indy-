@@ -2084,10 +2084,10 @@ f_fvDraw(string tf) =>
                 color c = fvD.get(i) > 0 ? cBu : cBe
                 tmpBx.push(box.new(fvX.get(i), t, time + int(chS * 1000 * 15), b, xloc = xloc.bar_time, bgcolor = color.new(c, tf != "H1" ? 84 : 90), border_color = color(na), text = "FVG " + tf + (fvS.get(i) ? " ✓SSMT" : ""), text_size = size.tiny, text_color = color.new(c, 35), text_halign = text.align_right, text_valign = text.align_bottom))
 f_v31Draw(int xR) =>
-    // V3.1 Dealing Range H4: เส้น EQ 50% + กล่อง OTE 62–79% ของขาล่าสุด
+    // V3.1 Dealing Range H4: กล่อง OTE 62–79% ของขาล่าสุด (V3.3 ชื่อ OTE อยู่ในป้ายเส้น EQ · ไม่ทับข้อความกล่องอื่น)
     if drOK
         color dc = drLg > 0 ? cBu : cBe
-        tmpBx.push(box.new(math.max(drHT, drLT), drOt, xR, drOb, xloc = xloc.bar_time, bgcolor = color.new(dc, 90), border_color = color.new(dc, 60), border_style = line.style_dotted, text = "OTE " + (drLg > 0 ? "▲" : "▼") + " DR " + hiN, text_size = size.tiny, text_color = color.new(dc, 30), text_halign = text.align_left, text_valign = text.align_top))
+        tmpBx.push(box.new(math.max(drHT, drLT), drOt, xR, drOb, xloc = xloc.bar_time, bgcolor = color.new(dc, 90), border_color = color.new(dc, 60), border_style = line.style_dotted))
 if barstate.islast
     lvY.clear()
     lvB.clear()
@@ -2100,7 +2100,7 @@ if barstate.islast
     bool  aAs = dOK and sesOn and chS <= 3600
     aO = array.from(toOn, toOn and chS < 86400, toOn and chS <= 3600, toOn, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and midOn and f_near(pwMid), dOK and midOn and f_near(pmMid), dOK and fbOn and fbTr and f_near(fb786), dOK and fbOn and fbTr and f_near(fbXU), dOK and fbOn and fbTr and f_near(fbXD), dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
     aY = array.from(wto, tdo, sto, mto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, pwMid, pmMid, fb786, fbXU, fbXD, (drH + drL) / 2, amDh, amDl, asH, asL)
-    aT = array.from("TWO", "TDO", "TSO", "TMO", "PDH" + (sPDH ? f_e7M(e7Q.get(0), 1) : ""), "PDL" + (sPDL ? f_e7M(e7Q.get(1), -1) : ""), "PWH" + (sPWH ? f_e7M(e7Q.get(2), 1) : ""), "PWL" + (sPWL ? f_e7M(e7Q.get(3), -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7Q.get(4), 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7Q.get(5), -1) : ""), "50% W ก่อน", "50% M ก่อน", "Fib 78.6 วันก่อน" + (f_tch(fb786) ? " ✓" : ""), "Fib 127↑" + (f_tch(fbXU) ? " ✓" : ""), "Fib 127↓" + (f_tch(fbXD) ? " ✓" : ""), "EQ DR " + hiN, "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
+    aT = array.from("TWO", "TDO", "TSO", "TMO", "PDH" + (sPDH ? f_e7M(e7Q.get(0), 1) : ""), "PDL" + (sPDL ? f_e7M(e7Q.get(1), -1) : ""), "PWH" + (sPWH ? f_e7M(e7Q.get(2), 1) : ""), "PWL" + (sPWL ? f_e7M(e7Q.get(3), -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7Q.get(4), 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7Q.get(5), -1) : ""), "50% W ก่อน", "50% M ก่อน", "Fib 78.6 วันก่อน" + (f_tch(fb786) ? " ✓" : ""), "Fib 127↑" + (f_tch(fbXU) ? " ✓" : ""), "Fib 127↓" + (f_tch(fbXD) ? " ✓" : ""), "EQ DR " + hiN + (drLg > 0 ? " · OTE▲" : " · OTE▼"), "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), color.new(cTO, 50), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 30), color.new(color.gray, 30), color.orange, color.new(color.orange, 30), color.new(color.orange, 30), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
     aX = array.from(wtoT, tdoT, stoT, mtoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, int(na), int(na), dayT, dayT, dayT, math.min(drHT, drLT), amDt, amDt, asT, asT)
     for i = 0 to 21
@@ -2144,7 +2144,7 @@ if barstate.islast
                 if fpDy.get(k) == dId and not na(fpX.get(k))
                     color fc = fpDr.get(k) > 0 ? cBu : cBe
                     float ce = (fpTp.get(k) + fpBt.get(k)) / 2
-                    tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN" : "NY") + (fpCE.get(k) ? " ✓CE" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_right, text_valign = text.align_top))
+                    tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN" : "NY") + (fpCE.get(k) ? " ✓CE" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_left, text_valign = text.align_top))
                     tmpLn.push(line.new(fpX.get(k), ce, xR, ce, xloc = xloc.bar_time, color = color.new(fc, 30), style = line.style_dotted))
         if gpOn and gpT.size() > 0
             for i = 0 to gpT.size() - 1
