@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V3.2", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
+indicator("QT CONTEXT V3.3", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -449,6 +449,7 @@ type Smt
     float pX     = na      // V2.9 จุดสุดที่เช็ก PD array ล่าสุด
     bool  cv     = false   // V3.2 แท่งจุดสุดปิดสีกลับตัว
     int   qn     = na      // V3.2 Q ที่เกิด (0–3) ของชั้นนั้น
+    float tO     = na      // V3.3 True Open ตอนตัดสิน (ป้าย T)
     line  ln     = na
 type Ly
     Sd  hi
@@ -1619,23 +1620,6 @@ if nyM >= 120 and nyM < 360 and na(asT)
 if nyM >= 360
     asHs := asHs or (not na(asH) and high > asH)
     asLs := asLs or (not na(asL) and low < asL)
-var array<line>  sesLn = array.new<line>()
-var array<label> sesLb = array.new<label>()
-f_sesDraw(float p, int t0, bool sw, color c, string nm) =>
-    if not na(p) and not na(t0)
-        int x2 = time + int(chS * 1000 * 8)
-        sesLn.push(line.new(t0, p, x2, p, xloc = xloc.bar_time, color = color.new(c, 35), style = sw ? line.style_dotted : line.style_dashed))
-        sesLb.push(label.new(x2, p, nm + (sw ? " ✓" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(c, 100), textcolor = color.new(c, 15), size = size.tiny))
-if barstate.islast
-    for l in sesLn
-        l.delete()
-    for b in sesLb
-        b.delete()
-    sesLn.clear()
-    sesLb.clear()
-    if sesOn and chS <= 3600 and not focus
-        f_sesDraw(asH, asT, asHs, color.gray, "Asia H")
-        f_sesDraw(asL, asT, asLs, color.gray, "Asia L")
 [dpK0, dpD0] = f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, dAdr, dpAx, dpLx)
 int   dpK  = dpOn and chS <= 3600 ? dpK0 : 0
 int   dpDr = dpOn and chS <= 3600 ? dpD0 : 0
@@ -1704,6 +1688,7 @@ bool trDn = fTr and fbTr and dEr < 0
 f_ssChk(Smt r, int s, float tO) =>
     bool okNow = false
     if r.st > 0 and not r.ok and not r.dn
+        r.tO := tO
         float exM = r.mx - r.rM
         float exP = r.px - r.rP
         bool mg = not fMag or (exM > 0 and exM >= fMagK * nz(atC, 0)) or (not na(exP) and exP > 0 and not na(pAt) and exP >= fMagK * pAt)
@@ -1968,8 +1953,8 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
             b.set_textcolor(c)
     else
         f_lvOff(l, b)
-var array<line>  lvL  = array.from(f_nl(line.style_solid), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted))
-var array<label> lvLb = array.from(f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb())
+var array<line>  lvL  = array.from(f_nl(line.style_solid), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dashed))
+var array<label> lvLb = array.from(f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb())
 var array<line>  msL = array.new<line>()
 var array<label> msB = array.new<label>()
 var array<line>  swL = array.new<line>()
@@ -2101,19 +2086,8 @@ f_fvDraw(string tf) =>
 f_v31Draw(int xR) =>
     // V3.1 Dealing Range H4: เส้น EQ 50% + กล่อง OTE 62–79% ของขาล่าสุด
     if drOK
-        int dx = math.min(drHT, drLT)
         color dc = drLg > 0 ? cBu : cBe
-        float eq = (drH + drL) / 2
-        tmpLn.push(line.new(dx, eq, xR, eq, xloc = xloc.bar_time, color = color.new(color.gray, 25), style = line.style_dashed))
-        tmpLb.push(label.new(xR, eq, "EQ DR " + hiN + " " + f_m(eq), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = color.gray, size = size.tiny))
-        tmpBx.push(box.new(math.max(drHT, drLT), drOt, xR, drOb, xloc = xloc.bar_time, bgcolor = color.new(dc, 90), border_color = color.new(dc, 60), border_style = line.style_dotted, text = "OTE " + (drLg > 0 ? "▲" : "▼") + " DR " + hiN, text_size = size.tiny, text_color = color.new(dc, 30), text_halign = text.align_right, text_valign = text.align_center))
-    // V3.1 AMD: กรอบ Q1 (Asia) ของวันนี้
-    if amOn and amLn and chS <= 3600 and amDok and not na(amDh)
-        color ac = color.new(chart.fg_color, 50)
-        tmpLn.push(line.new(amDt, amDh, xR, amDh, xloc = xloc.bar_time, color = ac, style = line.style_dotted))
-        tmpLn.push(line.new(amDt, amDl, xR, amDl, xloc = xloc.bar_time, color = ac, style = line.style_dotted))
-        tmpLb.push(label.new(xR, amDh, "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = ac, size = size.tiny))
-        tmpLb.push(label.new(xR, amDl, "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, textcolor = ac, size = size.tiny))
+        tmpBx.push(box.new(math.max(drHT, drLT), drOt, xR, drOb, xloc = xloc.bar_time, bgcolor = color.new(dc, 90), border_color = color.new(dc, 60), border_style = line.style_dotted, text = "OTE " + (drLg > 0 ? "▲" : "▼") + " DR " + hiN, text_size = size.tiny, text_color = color.new(dc, 30), text_halign = text.align_left, text_valign = text.align_top))
 if barstate.islast
     lvY.clear()
     lvB.clear()
@@ -2122,12 +2096,14 @@ if barstate.islast
     float pwMid = (dPWH + dPWL) / 2
     float pmMid = (dPMH + dPML) / 2
     bool  dOK = not focus   // V3.1 โหมดโฟกัส: เหลือแค่ True Open
-    aO = array.from(toOn, toOn and chS < 86400, toOn and chS <= 3600, toOn, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and midOn and f_near(pwMid), dOK and midOn and f_near(pmMid), dOK and fbOn and fbTr and f_near(fb786), dOK and fbOn and fbTr and f_near(fbXU), dOK and fbOn and fbTr and f_near(fbXD))
-    aY = array.from(wto, tdo, sto, mto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, pwMid, pmMid, fb786, fbXU, fbXD)
-    aT = array.from("TWO", "TDO", "TSO", "TMO", "PDH" + (sPDH ? f_e7M(e7Q.get(0), 1) : ""), "PDL" + (sPDL ? f_e7M(e7Q.get(1), -1) : ""), "PWH" + (sPWH ? f_e7M(e7Q.get(2), 1) : ""), "PWL" + (sPWL ? f_e7M(e7Q.get(3), -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7Q.get(4), 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7Q.get(5), -1) : ""), "50% W ก่อน", "50% M ก่อน", "Fib 78.6 วันก่อน" + (f_tch(fb786) ? " ✓" : ""), "Fib 127↑" + (f_tch(fbXU) ? " ✓" : ""), "Fib 127↓" + (f_tch(fbXD) ? " ✓" : ""))
-    aC = array.from(cTO, cTO, color.new(cTO, 30), color.new(cTO, 50), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 30), color.new(color.gray, 30), color.orange, color.new(color.orange, 30), color.new(color.orange, 30))
-    aX = array.from(wtoT, tdoT, stoT, mtoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, int(na), int(na), dayT, dayT, dayT)
-    for i = 0 to 16
+    bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and amDok   // V3.3 กรอบ Q1 · EQ DR · Asia เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
+    bool  aAs = dOK and sesOn and chS <= 3600
+    aO = array.from(toOn, toOn and chS < 86400, toOn and chS <= 3600, toOn, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and midOn and f_near(pwMid), dOK and midOn and f_near(pmMid), dOK and fbOn and fbTr and f_near(fb786), dOK and fbOn and fbTr and f_near(fbXU), dOK and fbOn and fbTr and f_near(fbXD), dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
+    aY = array.from(wto, tdo, sto, mto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, pwMid, pmMid, fb786, fbXU, fbXD, (drH + drL) / 2, amDh, amDl, asH, asL)
+    aT = array.from("TWO", "TDO", "TSO", "TMO", "PDH" + (sPDH ? f_e7M(e7Q.get(0), 1) : ""), "PDL" + (sPDL ? f_e7M(e7Q.get(1), -1) : ""), "PWH" + (sPWH ? f_e7M(e7Q.get(2), 1) : ""), "PWL" + (sPWL ? f_e7M(e7Q.get(3), -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7Q.get(4), 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7Q.get(5), -1) : ""), "50% W ก่อน", "50% M ก่อน", "Fib 78.6 วันก่อน" + (f_tch(fb786) ? " ✓" : ""), "Fib 127↑" + (f_tch(fbXU) ? " ✓" : ""), "Fib 127↓" + (f_tch(fbXD) ? " ✓" : ""), "EQ DR " + hiN, "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
+    aC = array.from(cTO, cTO, color.new(cTO, 30), color.new(cTO, 50), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 30), color.new(color.gray, 30), color.orange, color.new(color.orange, 30), color.new(color.orange, 30), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
+    aX = array.from(wtoT, tdoT, stoT, mtoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, int(na), int(na), dayT, dayT, dayT, math.min(drHT, drLT), amDt, amDt, asT, asT)
+    for i = 0 to 21
         f_lv(lvL.get(i), lvLb.get(i), aO.get(i), aY.get(i), aT.get(i), aC.get(i), aX.get(i))
     // Swing / EQH / EQL (ERL)
     array<int> sp = swOn and not focus ? f_swPick() : array.new<int>()
@@ -2168,7 +2144,7 @@ if barstate.islast
                 if fpDy.get(k) == dId and not na(fpX.get(k))
                     color fc = fpDr.get(k) > 0 ? cBu : cBe
                     float ce = (fpTp.get(k) + fpBt.get(k)) / 2
-                    tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN" : "NY") + (fpCE.get(k) ? " ✓CE" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_right, text_valign = text.align_center))
+                    tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN" : "NY") + (fpCE.get(k) ? " ✓CE" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_right, text_valign = text.align_top))
                     tmpLn.push(line.new(fpX.get(k), ce, xR, ce, xloc = xloc.bar_time, color = color.new(fc, 30), style = line.style_dotted))
         if gpOn and gpT.size() > 0
             for i = 0 to gpT.size() - 1
@@ -2210,8 +2186,8 @@ f_ssTxt() =>
             float lyTo = i == 0 ? wto : i == 1 ? tdo : sto
             float eH = ly.be.ext
             float eL = -ly.bu.ext
-            string a = ly.be.st > 0 and (ly.be.ok or (ly.be.st == 1 and ly.be.pv)) ? "▼" + (ly.be.ok ? "✓" : "…") + (ly.be.cU ? "C" : "") + (not na(lyTo) and eH > lyTo ? "T" : "") + (ly.be.lF ? "L" : "") : ""
-            string b = ly.bu.st > 0 and (ly.bu.ok or (ly.bu.st == 1 and ly.bu.pv)) ? "▲" + (ly.bu.ok ? "✓" : "…") + (ly.bu.cU ? "C" : "") + (not na(lyTo) and eL < lyTo ? "T" : "") + (ly.bu.lF ? "L" : "") : ""
+            string a = ly.be.st > 0 and (ly.be.ok or (ly.be.st == 1 and ly.be.pv)) ? "▼" + (ly.be.ok ? "✓" : "…") + (ly.be.cU ? "C" : "") + (eH > nz(ly.be.tO, lyTo) ? "T" : "") + (ly.be.lF ? "L" : "") : ""
+            string b = ly.bu.st > 0 and (ly.bu.ok or (ly.bu.st == 1 and ly.bu.pv)) ? "▲" + (ly.bu.ok ? "✓" : "…") + (ly.bu.cU ? "C" : "") + (eL < nz(ly.bu.tO, lyTo) ? "T" : "") + (ly.bu.lF ? "L" : "") : ""
             nBe += ly.be.st > 0 and ly.be.ok ? 1 : 0
             nBu += ly.bu.st > 0 and ly.bu.ok ? 1 : 0
             t += (t == "" ? "" : " · ") + (i == 0 ? "W " : i == 1 ? "D " : i == 2 ? "6 " : "9 ") + (a + b == "" ? "—" : a + b)
