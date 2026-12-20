@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V3.7", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
+indicator("QT CONTEXT V3.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -107,7 +107,7 @@ fvMin = input.float(0.0, "FVG ขั้นต่ำ (× ATR)", step = 0.05, grou
 kzNy  = input.string("07:00–10:00", "Killzone NY AM (เวลา NY)", options = ["07:00–10:00", "08:30–11:00", "09:30–11:00"], group = G5, tooltip = "07:00–10:00 = ICT มาตรฐาน FX/ทอง · 08:30–11:00 = แบบดัชนี/ฟิวเจอร์ส · 09:30–11:00 = แบบเดิม V2.1")
 int kzYs = kzNy == "08:30–11:00" ? 870 : kzNy == "09:30–11:00" ? 930 : 780   // นาทีนับจาก 18:00 NY
 int kzYe = kzNy == "07:00–10:00" ? 960 : 1020
-fpOn  = input.bool(true, "First Presented FVG: London 02:00–05:00 · NY AM ตาม Killzone (NY)", group = G5, tooltip = "FVG ตัวแรกที่ผ่านเงื่อนไขของแต่ละ session วันนี้ · ✓CE = ราคาแตะกึ่งกลางแล้ว · → IFVG = แท่งต้นทางปิดทะลุอีกฝั่ง (กลับขั้ว) · แสดงบนกราฟ ≤ M15")
+fpOn  = input.bool(true, "First Presented FVG: London 02:00–05:00 · NY AM ตาม Killzone (NY)", group = G5, tooltip = "FVG ตัวแรกที่ผ่านเงื่อนไขของแต่ละ session วันนี้ · ✓CE = ราคาแตะกึ่งกลางแล้ว · → IFVG = แท่งต้นทางปิดทะลุอีกฝั่ง (กลับขั้ว) ใช้ได้ครั้งเดียว: แท่งต้นทางแตะโซนอีกครั้ง = ใช้แล้ว ลบกล่อง · แสดงบนกราฟ ≤ M15")
 fpSrc = input.string("TF กราฟ (M1–M5 ใช้ M5)", "1st FVG จากแท่ง", options = ["TF กราฟ (M1–M5 ใช้ M5)", "M15 (ทุกกราฟเห็นกล่องเดียวกัน)"], group = G5)
 fpDsp = input.bool(true, "1st FVG ต้องมีแรงพุ่ง: แท่งกลาง ≥ ช่วงเฉลี่ย · body ≥ 50% · gap ≥ (× ช่วงเฉลี่ย)", inline = "fp", group = G5)
 fpMin = input.float(0.1, "", minval = 0, step = 0.05, inline = "fp", group = G5)
@@ -1370,6 +1370,7 @@ var array<int>   fpDy = array.new<int>(2, -1)
 var array<int>   fpBi = array.new<int>(2, na)
 var array<bool>  fpCE = array.new<bool>(2, false)
 var array<bool>  fpIv = array.new<bool>(2, false)   // V3.4 แท่งต้นทางปิดทะลุอีกฝั่ง = IFVG
+var array<bool>  fpUs = array.new<bool>(2, false)   // V3.8 IFVG ถูกแตะแล้ว = ใช้แล้ว → ลบกล่อง
 var float fpAr = na   // V3.4 ช่วงเฉลี่ย (RMA 14) ของแท่งต้นทาง
 var float fpMo = na   // V3.4 open / close แท่งก่อน (= แท่งกลางตอนเช็ก)
 var float fpMc = na
@@ -1395,6 +1396,9 @@ if fpOn and chS <= 900 and recOK
             fpT3.shift()
         // V3.4 IFVG: แท่งต้นทางปิดทะลุอีกฝั่งของ 1st FVG วันนี้ = กลับขั้ว
         for k = 0 to 1
+            // V3.8 IFVG ใช้ได้ครั้งเดียว: แท่งต้นทางแตะโซนหลังกลับขั้ว = ใช้แล้ว (เช็กก่อนกลับขั้ว แท่งที่กลับขั้วจึงไม่นับ)
+            if fpDy.get(k) == dId and fpIv.get(k) and not fpUs.get(k) and (fpDr.get(k) > 0 ? fph >= fpBt.get(k) : fpl <= fpTp.get(k))
+                fpUs.set(k, true)
             if fpDy.get(k) == dId and not fpIv.get(k) and bar_index > fpBi.get(k) and (fpDr.get(k) > 0 ? fpc < fpBt.get(k) : fpc > fpTp.get(k))
                 fpIv.set(k, true)
                 fpNew += (k == 0 ? "London " : "NY ") + "IFVG " + (fpDr.get(k) > 0 ? "▼ " : "▲ ")
@@ -1417,6 +1421,7 @@ if fpOn and chS <= 900 and recOK
                 fpBi.set(k, bar_index)
                 fpCE.set(k, false)
                 fpIv.set(k, false)
+                fpUs.set(k, false)
                 fpNew += (k == 0 ? "London " : "NY ") + fpTf + (bu ? " ▲ " : " ▼ ") + f_m(bt) + "–" + f_m(tp) + " "
         fpAr := na(fpAr) ? fph - fpl : (fpAr * 13 + fph - fpl) / 14
         fpMo := fpo
@@ -1903,7 +1908,7 @@ f_ap(int d) =>
     bool a3 = (nyM >= 480 and nyM < 720) or (nyM >= kzYs and nyM < kzYe + 60)
     bool a4 = d > 0 ? ssBu : ssBe
     for k = 0 to 2
-        a4 := a4 or (f_pa(k) and PS.get(k).d == d) or (k < 2 and fpDy.get(k) == dId and fpDr.get(k) * (fpIv.get(k) ? -1 : 1) == d)
+        a4 := a4 or (f_pa(k) and PS.get(k).d == d) or (k < 2 and fpDy.get(k) == dId and not fpUs.get(k) and fpDr.get(k) * (fpIv.get(k) ? -1 : 1) == d)
     int n = (a1 ? 1 : 0) + (a2 ? 1 : 0) + (a3 ? 1 : 0) + (a4 ? 1 : 0)
     [n, (d > 0 ? "▲ " : "▼ ") + str.tostring(n) + "/4" + (n == 4 ? " A+" : " ขาด" + (a1 ? "" : "①") + (a2 ? "" : "②") + (a3 ? "" : "③") + (a4 ? "" : "④"))]
 string apV = "ใช้กราฟ M5–H1"
@@ -2170,7 +2175,7 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
                 f_fvDraw(hiN)
         if fpOn and chS <= 900
             for k = 0 to 1
-                if fpDy.get(k) == dId and not na(fpX.get(k))
+                if fpDy.get(k) == dId and not na(fpX.get(k)) and not fpUs.get(k)
                     color fc = fpDr.get(k) * (fpIv.get(k) ? -1 : 1) > 0 ? cBu : cBe
                     float ce = (fpTp.get(k) + fpBt.get(k)) / 2
                     tmpBx.push(box.new(fpX.get(k), fpTp.get(k), xR, fpBt.get(k), xloc = xloc.bar_time, bgcolor = color.new(fc, 82), border_color = color.new(fc, 40), text = "1st FVG " + (k == 0 ? "LDN " : "NY ") + fpTf + (fpCE.get(k) ? " ✓CE" : "") + (fpIv.get(k) ? " → IFVG" : ""), text_size = size.tiny, text_color = color.new(fc, 20), text_halign = text.align_right, text_valign = text.align_top))
@@ -2466,7 +2471,7 @@ if (showDash or focus) and barstate.islast
     array<color>  vc = array.from(nc, f_dc(stDr), dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, hlIn ? color.orange : nc, amOn and chS <= 3600 ? f_dc(amDir) : nc, drIn ? f_dc(drLg) : nc, gc, nc, nc, nc, lsOK ? f_dc(-lsD) : gc, gc, nc, nc, nc, nc, psCol, nc)
     lb.set(9, "A+ ①②③④")   // V3.6 แทนเส้นคั่นเดิม
     vl.set(9, apV)
-    tt.set(9, "คัดโซน 4 ด้าน (บริบท ไม่ใช่สัญญาณ) · ▲ ซื้อ / ▼ ขาย\n① ราคาอยู่ที่ FVG H1/H4 · OB · แนวรับ/ต้าน MSNR/QM ทิศเดียวกัน (≤ ตัวกรองตำแหน่ง × ATR) และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย) ของ Dealing Range (ไม่มี DR ใช้ TDO)\n② วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)\n③ London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.\n④ SSMT ✓ · PSP · 1st FVG ทิศเดียวกัน (IFVG = กลับทิศ)")
+    tt.set(9, "คัดโซน 4 ด้าน (บริบท ไม่ใช่สัญญาณ) · ▲ ซื้อ / ▼ ขาย\n① ราคาอยู่ที่ FVG H1/H4 · OB · แนวรับ/ต้าน MSNR/QM ทิศเดียวกัน (≤ ตัวกรองตำแหน่ง × ATR) และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย) ของ Dealing Range (ไม่มี DR ใช้ TDO)\n② วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)\n③ London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.\n④ SSMT ✓ · PSP · 1st FVG ทิศเดียวกัน (IFVG = กลับทิศ · ใช้แล้วไม่นับ)")
     vc.set(9, apC)
     // V3.1 (G) แบบย่อ 10 แถว: หัว · สตอรี่ · ADR · AMD · Dealing Range · ล่าสุด · กำลังไป · True Open · SSMT · PSP
     array<int> rw = dashMd == "เต็ม" ? array.new<int>() : array.from(0, 1, 5, 7, 8, 9, 12, 13, 17, 18, 19)
