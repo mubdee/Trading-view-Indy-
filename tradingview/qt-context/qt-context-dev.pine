@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V3.4", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
+indicator("QT CONTEXT V3.5", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -52,6 +52,7 @@ fPsInv = input.bool(true, "PSP จบเมื่อแท่งกราฟป�
 fPsOpp = input.bool(true, "PSP สวนทาง SSMT ที่ยังอยู่ (ไม่มีทางเดียวกัน) = ไม่นับ", group = G3F)
 psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", minval = 3, maxval = 50, group = G3)
 psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
+psFar  = input.float(0.5, "ซ่อน PSP ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G3)
 psCf   = input.bool(true, "PSP รอแท่งถัดไปยืนยัน (แท่งถัดไปไม่ทำจุดสุดใหม่)", group = G3, tooltip = "PSP = รูปแบบ 3 แท่ง แท่งกลางปิดสวนคู่ · เปิด = ขึ้น PSP เมื่อแท่งถัดไปปิดโดยไม่ทำจุดต่ำ/สูงใหม่ (ช้าลง 1 แท่ง H1/M15 · กัน PSP ซ้ำตอนราคาไปต่อ) · ปิด = ขึ้นทันทีที่แท่ง PSP ปิด")
 
 G4 = "④ OB · MSNR · QM"
@@ -1157,7 +1158,7 @@ if psOn and recOK
 f_pa(int i) =>
     int ms = f_psMs(i)
     int x  = PS.get(i).x2
-    psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(x) and PS.get(i).ok and (psAge == 0 or time - x < (psAge + 1) * ms)
+    psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(x) and PS.get(i).ok and (psAge == 0 or time - x < (psAge + 1) * ms) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr)   // V3.5 ห่างเกิน = ซ่อน
 
 // ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
 var float monH = na
@@ -1210,6 +1211,10 @@ bool eMoL = monOn and sMonL and not sMonL[1] and not wkChg
 string erlTxt = ""
 string eHiN = ""   // V2.0: ชื่อ ERL บน / ล่าง ที่ถูกกวาดแท่งนี้ (แถว ล่าสุด · กำลังไป)
 string eLoN = ""
+int    eHiI = -1   // V3.5 ดัชนี e7 (0 PDH · 1 PDL · 2 PWH · 3 PWL · 4/5 จันทร์ · 9 swing)
+int    eLoI = -1
+float  eHiP = na
+float  eLoP = na
 if calcOK
     erlTxt += ePDH ? "PDH " + f_m(dPH) + " " : ""
     erlTxt += ePDL ? "PDL " + f_m(dPL) + " " : ""
@@ -1219,6 +1224,8 @@ if calcOK
     erlTxt += eMoL ? "L วันจันทร์ " : ""
     eHiN := ePWH ? "PWH" : ePDH ? "PDH" : eMoH ? "H จันทร์" : ""
     eLoN := ePWL ? "PWL" : ePDL ? "PDL" : eMoL ? "L จันทร์" : ""
+    eHiI := ePWH ? 2 : ePDH ? 0 : eMoH ? 4 : -1
+    eLoI := ePWL ? 3 : ePDL ? 1 : eMoL ? 5 : -1
 
 // Swing ที่ยังไม่ถูกกวาด · ใกล้กัน ≤ eqTol × ATR = EQH/EQL (เป้า liquidity ซ้อน) · ถูกกวาด = ✓ ถึงสิ้นวัน
 var array<float> swP = array.new<float>()
@@ -1292,8 +1299,12 @@ if swOn and calcOK
                     erlTxt += f_swNm(i) + " " + f_m(p) + " "
                     if swK.get(i) > 0 and eHiN == ""
                         eHiN := f_swNm(i)
+                        eHiI := 9
+                        eHiP := p
                     else if swK.get(i) < 0 and eLoN == ""
                         eLoN := f_swNm(i)
+                        eLoI := 9
+                        eLoP := p
 
 // ═══════════════════════════ V3.0 กวาดจริง / ทะลุ (ERL) ═══════════════════════════
 // 0 ยังไม่แตะ · 1 รอ · 2 กวาดจริง · 3 ทะลุ (ปิดนอก 2 แท่งติด) · 4 กลับเข้าแบบอ่อน · ใช้แท่ง M15 เมื่อกราฟ < M15
@@ -1484,6 +1495,8 @@ f_fvSs(float p, int d, string tf) =>
 // V2.0 ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เป้า IRL ฝั่งตรงข้ามใกล้สุด → เติมแล้ว → ERL ฝั่งนั้น
 var int    lsD = 0    // +1 = กวาด ERL บน (เป้าลง) · −1 = กวาด ERL ล่าง (เป้าขึ้น)
 var string lsN = ""
+var int    lsI = -1   // V3.5 ERL ที่กวาดล่าสุด (ดัชนี e7 · 9 = swing)
+var float  lsP = na
 var int    erT = na
 var int    liT = na   // เวลาเติม IRL ฝั่งเป้าครั้งแรกหลังกวาด
 var string liN = ""
@@ -1522,12 +1535,22 @@ if calcOK
     if esD != 0
         lsD := esD
         lsN := esD > 0 ? eHiN : eLoN
+        lsI := esD > 0 ? eHiI : eLoI
+        lsP := esD > 0 ? eHiP : eLoP
         erT := time
         liT := na
         liN := ""
     else if lsD != 0 and na(liT) and ilN != ""
         liT := time
         liN := ilN
+// V3.5 ผล e7 ของ ERL ที่กวาดล่าสุด: 0/1 รอ · 2 กวาดจริง · 3 ทะลุ · 4 กลับเข้าแบบอ่อน (ปิด e7 = ถือว่ากวาด)
+int lsQ = not e7On or lsI < 0 ? 2 : lsI < 6 ? e7Q.get(lsI) : 0
+if e7On and lsI == 9 and swP.size() > 0
+    for i = 0 to swP.size() - 1
+        if swP.get(i) == lsP and not na(swS.get(i))
+            lsQ := swQ.get(i)
+            break
+string lsM = lsQ == 3 ? " ทะลุ" : lsQ <= 1 ? " …รอยืนยัน" : lsQ == 4 ? " ~อ่อน" : " ✓"
 
 // ═══════════════════════════ NDOG / NWOG (43 44) ═══════════════════════════
 var array<float> gpT = array.new<float>()
@@ -2255,7 +2278,7 @@ f_v31Rows(bool lsOK, string goV) =>
     // V3.1 สตอรี่ (F) · AMD (K) · Dealing Range (J)
     string qNm = qD == 0 ? "Q1 Asia" : qD == 1 ? "Q2 London" : qD == 2 ? "Q3 NY AM" : "Q4 NY PM"
     string stQ = chS > 3600 ? "" : qNm + (amOn and amDir != 0 and qD >= 1 ? " · หลอก " + (amDir < 0 ? "▲" : "▼") + "→" + (amDir > 0 ? "▲" : "▼") : "") + (lyD and chS <= 3600 ? f_ssQ(LY.get(1).be, "▼") + f_ssQ(LY.get(1).bu, "▲") : "")
-    string stE = lsOK ? "กวาด " + lsN + (lsD > 0 ? "▲" : "▼") : "ยังไม่กวาด ERL"
+    string stE = lsOK ? (lsQ == 3 ? "ทะลุ " : "กวาด ") + lsN + (lsD > 0 ? "▲" : "▼") + (lsQ <= 1 ? " …" : lsQ == 4 ? " ~" : "") : "ยังไม่กวาด ERL"
     string stS = ssBe and not ssBu ? "SSMT▼" : ssBu and not ssBe ? "SSMT▲" : ssBe and ssBu ? "SSMT สองทาง" : ""
     bool   stCx = not na(ctxT) and not na(dayT) and ctxT >= dayT
     string stC = stCx ? "⚑ บริบทครบ " + (ctxD > 0 ? "▲ " : "▼ ") + f_th(ctxT) : ""
@@ -2419,7 +2442,7 @@ if (showDash or focus) and barstate.islast
     toT += stoK > 0 ? " · Premium สุดขั้ว (STO)" : stoK < 0 ? " · Discount สุดขั้ว (STO)" : ""
     string psT = ""
     for i = 0 to 2
-        psT += (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (PS.get(i).d > 0 ? "▲ " : "▼ ") + f_m(PS.get(i).p2) + " (" + f_th(PS.get(i).x2) + ")" + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i) : "—") + (i < 2 and (i == 0 ? psPn0 : psPn1) != 0 ? " ⏳" + ((i == 0 ? psPn0 : psPn1) > 0 ? "▲" : "▼") : "")
+        psT += (i == 0 ? "H1 " : i == 1 ? " · M15 " : " · 6H ") + (f_pa(i) ? (PS.get(i).d > 0 ? "▲ " : "▼ ") + f_m(PS.get(i).p2) + " (" + f_th(PS.get(i).x2) + ")" + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i) : "—") + (PN.get(i).d != 0 ? " ⏳" + (PN.get(i).d > 0 ? "▲ " : "▼ ") + f_m(PN.get(i).p2) + " รอยืนยัน" : i < 2 and (i == 0 ? psPn0 : psPn1) != 0 ? " ⏳" + ((i == 0 ? psPn0 : psPn1) > 0 ? "▲" : "▼") : "")
     if liteM1
         psT := "ปิดบน M1 (โหมดเบา)"
     else if chS > 3600
@@ -2427,9 +2450,16 @@ if (showDash or focus) and barstate.islast
     // V2.0 แถว ล่าสุด · กำลังไป
     bool lsOK = lsD != 0 and not na(erT) and not na(dayT) and erT >= dayT
     string tgA = lsD > 0 ? "▼" : "▲"
-    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + " " + f_th(erT) + " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT))
+    string lsV = not lsOK ? "ยังไม่กวาด ERL วันนี้" : "กวาด ERL " + (lsD > 0 ? "▲ " : "▼ ") + lsN + lsM + " " + f_th(erT) + (lsQ == 3 and na(liT) ? "" : " · " + (na(liT) ? "ยังไม่เติม IRL " + tgA : "เติม IRL " + tgA + " ✓ " + liN + " " + f_th(liT)))
     string goV = "รอกวาด ERL"
-    if lsOK
+    if lsOK and lsQ == 3 and na(liT)   // V3.5 ทะลุ = ยอมรับนอกเส้น → ERL ถัดไปทางเดิม (จนกว่าราคากลับมาเติม IRL ฝั่งตรงข้าม → ใช้ลำดับปกติ)
+        string e3 = lsD > 0 ? euT : edT
+        float  p3 = lsD > 0 ? euP : edP
+        goV := e3 == "—" ? "→ " + (lsD > 0 ? "▲" : "▼") + " ไม่มี ERL ในระยะ" : "→ ERL " + (lsD > 0 ? "▲ " : "▼ ") + e3
+        goV += not na(p3) and not f_adOk(p3, lsD > 0) ? " · เกิน ADR วันนี้" : ""
+    else if lsOK and lsQ <= 1   // V3.5 ยังไม่รู้ว่ากวาดจริงหรือทะลุ
+        goV := "รอยืนยัน: กวาดจริง → IRL " + tgA + " · ทะลุ → ERL " + (lsD > 0 ? "▲" : "▼")
+    else if lsOK
         float ip = lsD > 0 ? idP : iuP
         string inm = lsD > 0 ? idN : iuN
         string et = lsD > 0 ? edT : euT
@@ -2448,7 +2478,7 @@ if (showDash or focus) and barstate.islast
     int  hlLf0 = ((hlS - hlH + 24) % 24) * 60 - hlM   // นาทีถึงต้นช่วง · เกิน 15 ชม. = ช่วงของวันเทรดนี้ผ่านไปแล้ว (หลัง 23:00 ถึงเปิดวันใหม่)
     int  hlLf = hlLf0 < 0 ? hlLf0 + 1440 : hlLf0
     string hlW = (hlS < 10 ? "0" : "") + str.tostring(hlS) + ":00–" + (hlE < 10 ? "0" : "") + str.tostring(hlE) + ":00"
-    string hlP = hlIn ? "⏳ อยู่ในช่วง " + hlW : hlLf <= 900 ? hlW + " อีก " + (hlLf >= 60 ? str.tostring(math.floor(hlLf / 60)) + " ชม. " : "") + str.tostring(hlLf % 60) + " น." : "ผ่านช่วง " + hlW + " แล้ว"
+    string hlP = timenow - time_close > 5400000 ? "ตลาดปิด" : hlIn ? "⏳ อยู่ในช่วง " + hlW : hlLf <= 900 ? hlW + " อีก " + (hlLf >= 60 ? str.tostring(math.floor(hlLf / 60)) + " ชม. " : "") + str.tostring(hlLf % 60) + " น." : "ผ่านช่วง " + hlW + " แล้ว"
     string hlT = not hlOn ? "ปิด" : chS >= 86400 ? hlP : hlP + " · สูง " + f_th(tdHT) + " ต่ำ " + f_th(tdLT)
     [stV, stTt, stDr, amV, amTt, drIn, drV, drTt] = f_v31Rows(lsOK, goV)
     array<string> lb = array.from("QT CONTEXT", "สตอรี่", "Daily Profile", "TDO · เทรนด์", "PDH/PDL", "ADR " + str.tostring(adN) + "D", "เวลาสูง/ต่ำ", "AMD", "Dealing Range", "", "กวาดแล้ววันนี้", "Gap ค้าง", "ล่าสุด", "กำลังไป", "", "Sequence", "ถัดไป", "True Open", "SSMT", "PSP", "MSNR · QM · OB")
