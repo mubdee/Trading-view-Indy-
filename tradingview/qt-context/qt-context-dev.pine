@@ -231,7 +231,6 @@ int dId = dayofmonth(time + 21600000 + dOff, NY)
 bool dayChg = dId != dId[1]
 // สัปดาห์ใหม่ = วันเทรนถอยหลัง (จันทร์หลังศุกร์) · ไม่ใช้ weekofyear เพราะปีใหม่กลางสัปดาห์ทำให้รีเซ็ตผิด
 bool wkChg = dw < dw[1]
-int uW = dId
 int uD = dId * 10 + qD
 int uS = dId * 100 + qD * 10 + qS
 int uU = dId * 1000 + qD * 100 + qS * 10 + qU
@@ -533,14 +532,15 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, int qi) =>
 
 var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()))
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
+f_lyOk(int i) => f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : i == 2 ? chS <= 1800 : chS <= 300)
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
 array<float> ssEv = array.new<float>(8, na)   // V2.4: ราคา SSMT ที่เกิดแท่งนี้ [ชั้น*2] = ▼ (สูง) · [ชั้น*2+1] = ▲ (ต่ำ)
 if recOK and pairOK and not liteM1
     for i = 0 to 3
         Ly ly = LY.get(i)
-        if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : i == 2 ? chS <= 1800 : chS <= 300)
-            int uid = i == 0 ? uW : i == 1 ? uD : i == 2 ? uS : uU
+        if f_lyOk(i)
+            int uid = i == 0 ? dId : i == 1 ? uD : i == 2 ? uS : uU
             bool roll = na(ly.id) or uid != ly.id
             int qi = i == 0 ? qW : i == 1 ? qD : i == 2 ? qS : qU
             f_side(ly.hi, ly.be, 1, roll, uid, i, pairBar ? (rb ? math.max(pO, pC) : pH) : na, qi)
@@ -1041,7 +1041,6 @@ f_psEv(int i, float o, float c, float h, float l, int t, float lw, float hi, int
             r := psCf ? "" : f_psNm(i) + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " "
     r
 // V2.4 แท่ง 6 ชม. (Q วัน) สร้างจากแท่งกราฟ ทั้งตัวหลักและคู่ (ไม่ใช้ request เพิ่ม · กราฟ ≤ H1)
-int u6 = dId * 10 + qD
 var float s6o = na
 var bool  s6ok = false   // V2.6 แท่ง 6 ชม. แรกบนกราฟอาจไม่ครบ → ไม่นับ
 var float s6h = na
@@ -1066,7 +1065,7 @@ float c6hi = na
 int   c6lwT = na
 int   c6hiT = na
 if chS <= 3600 and not liteM1
-    if u6 != u6[1] or na(s6o)
+    if uD != uD[1] or na(s6o)
         if not na(s6o) and s6ok and s6H.size() >= 4
             c6 := true
             c6o := s6o
@@ -1124,8 +1123,7 @@ if psOn and recOK
             psNew += f_psCf(2, c6h, c6l)
         psNew += f_psEv(2, c6o, c6c, c6h, c6l, c6t, c6lw, c6hi, c6lwT, c6hiT, c6po, c6pc, c6t)
 f_pa(int i) =>
-    int x  = PS.get(i).x2
-    psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(x) and PS.get(i).ok and (psAge == 0 or PS.get(i).n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr)   // V3.5 ห่างเกิน = ซ่อน
+    psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(PS.get(i).x2) and PS.get(i).ok and (psAge == 0 or PS.get(i).n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr)   // V3.5 ห่างเกิน = ซ่อน
 
 // ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
 var float monH = na
@@ -1518,12 +1516,11 @@ f_gpRm(int i) =>
     gpX.remove(i)
     _nv.set(0, 0)
 f_gpNm(int i) => gpK.get(i) == 1 ? "NWOG" : "NDOG"
-float cPv = close[1]
 if gpOn and calcOK
     if gpT.size() > 0
         for i = gpT.size() - 1 to 0
             float ce = (gpT.get(i) + gpB.get(i)) / 2   // V3.9 แตะ C.E. gap ฝั่งเป้าหลังกวาด ERL = เติม IRL
-            if lsD > 0 ? cPv > ce and low <= ce : lsD < 0 and cPv < ce and high >= ce
+            if lsD > 0 ? close[1] > ce and low <= ce : lsD < 0 and close[1] < ce and high >= ce
                 ilN := f_gpNm(i) + " C.E."
             if gpD.get(i) > 0 ? low <= gpB.get(i) : high >= gpT.get(i)
                 f_gpRm(i)
@@ -1646,7 +1643,7 @@ if recOK and not liteM1
 // ═══════════════════════════ V2.9 ตัวกรอง SSMT · PSP (ไม่ผ่าน = ไม่แสดง) ═══════════════════════════
 // PD array: FVG H1/H4 ที่ยังไม่เติม · OB สด · MSNR/QM ที่ยังไม่ใช้ ห่างจากราคา p ไม่เกิน fLocK × ATR
 f_pdAt(float p, int d = 0) =>   // V3.6 d ≠ 0: เฉพาะ PD array ทิศ d (แนวรับ/ต้านที่เพิ่งแตะวันนี้ยังนับ)
-    float tl = fLocK * (na(dAdr) ? nz(atC, 0) : dAdr * 0.06)   // V3.9 × ATR M15 ≈ 6% ADR (ทุก TF เท่ากัน)
+    float tl = fLocK * nz(e7a, 0)   // V3.9 × ATR M15 ≈ 6% ADR (ทุก TF เท่ากัน)
     bool  f  = false
     if fvT.size() > 0
         for i = 0 to fvT.size() - 1
@@ -2114,11 +2111,10 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
     lvY.clear()
     lvB.clear()
     lvN.clear()
-    bool toOn = toLine
     bool  dOK = not focus   // V3.1 โหมดโฟกัส: เหลือแค่ True Open
     bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and amDok   // V3.3 กรอบ Q1 · EQ DR · Asia เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
     bool  aAs = dOK and sesOn and chS <= 3600
-    aO = array.from(toOn, toOn and chS < 86400, toOn and chS <= 3600, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
+    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
     aY = array.from(wto, tdo, sto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, (drH + drL) / 2, amDh, amDl, asH, asL)
     aT = array.from("TWO", "TDO", "TSO", "PDH" + (sPDH ? f_e7M(e7Q.get(0), 1) : ""), "PDL" + (sPDL ? f_e7M(e7Q.get(1), -1) : ""), "PWH" + (sPWH ? f_e7M(e7Q.get(2), 1) : ""), "PWL" + (sPWL ? f_e7M(e7Q.get(3), -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7Q.get(4), 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7Q.get(5), -1) : ""), "EQ DR " + hiN + (drLg > 0 ? " · OTE▲" : " · OTE▼"), "Q1 H" + (amDsd == 1 or amDsd == 2 ? " ✓" : ""), "Q1 L" + (amDsd == -1 or amDsd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
@@ -2191,19 +2187,11 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
                 tmpLb.push(label.new(PS.get(i).x2, PS.get(i).p2, "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), xloc = xloc.bar_time, style = PS.get(i).d > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
-string sym = syminfo.ticker
+f_al(bool on, string t, string nm) => on and t != "" ? nm + ": " + t + "\n" : ""
 if barstate.isconfirmed and recOK
-    string am = ""
-    am += alErl and e7On and e7Txt != "" ? "QT CONTEXT " + sym + " ERL: " + e7Txt + "\n" : ""
-    am += alErl and not e7On and erlTxt != "" ? "QT CONTEXT " + sym + " กวาด ERL: " + erlTxt + "\n" : ""
-    am += alFp and fpNew != "" ? "QT CONTEXT " + sym + " 1st FVG: " + fpNew + "\n" : ""
-    am += alIrl and irlTxt != "" ? "QT CONTEXT " + sym + " เข้า IRL: " + irlTxt + "\n" : ""
-    am += alSs and ssNew != "" ? "QT CONTEXT " + sym + " SSMT ใหม่: " + ssNew + "\n" : ""
-    am += alPs and psNew != "" ? "QT CONTEXT " + sym + " PSP ใหม่: " + psNew + "\n" : ""
-    am += alCtx and apNew != "" ? "QT CONTEXT " + sym + " A+ ครบ 4 ด้าน: " + apNew + "\n" : ""
-    am += alCtx and ctxTx != "" ? "QT CONTEXT " + sym + " ⚑ บริบทครบ: " + ctxTx + "\n" : ""
+    string am = f_al(alErl and e7On, e7Txt, "ERL") + f_al(alErl and not e7On, erlTxt, "กวาด ERL") + f_al(alFp, fpNew, "1st FVG") + f_al(alIrl, irlTxt, "เข้า IRL") + f_al(alSs, ssNew, "SSMT ใหม่") + f_al(alPs, psNew, "PSP ใหม่") + f_al(alCtx, apNew, "A+ ครบ 4 ด้าน") + f_al(alCtx, ctxTx, "⚑ บริบทครบ")
     if am != ""
-        alert(am + f_th(time) + " ไทย", alert.freq_once_per_bar_close)
+        alert("QT CONTEXT " + tkr + "\n" + am + f_th(time) + " ไทย", alert.freq_once_per_bar_close)
 
 // ═══════════════════════════ DASHBOARD (24 25 26 33 41 · แบบ QT FRACTAL) ═══════════════════════════
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
@@ -2215,7 +2203,7 @@ f_ssTxt() =>
     int nBe = 0
     int nBu = 0
     for i = 0 to 3
-        if f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : i == 2 ? chS <= 1800 : chS <= 300)
+        if f_lyOk(i)
             Ly ly = LY.get(i)
             // V2.5: C = CISD ยืนยันแล้ว · T = SSMT ▼ เกิดเหนือ / ▲ เกิดใต้ True Open ของชั้น (W→TWO · D→TDO · 6ชม./90น.→TSO)
             float lyTo = i == 0 ? wto : i == 1 ? tdo : sto
