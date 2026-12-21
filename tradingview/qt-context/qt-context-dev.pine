@@ -1829,13 +1829,13 @@ f_leg() =>
     var bool  lx = false
     if h1OK and h1New
         if not na(h1Ph)
-            if h1Ph != h
+            if na(h) or h1Ph != h
                 ph := h
                 h  := h1Ph
                 ht := h1Tp
             hx := false
         if not na(h1Pl)
-            if h1Pl != l
+            if na(l) or h1Pl != l
                 pl := l
                 l  := h1Pl
                 lt := h1Tp
