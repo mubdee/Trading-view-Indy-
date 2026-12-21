@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V4.0", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
+indicator("QT CONTEXT V4.1", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -110,7 +110,7 @@ fpOn  = input.bool(true, "First Presented FVG: London 02:00–05:00 · NY AM ต
 fpSrc = input.string("TF กราฟ (M1–M5 ใช้ M5)", "1st FVG จากแท่ง", options = ["TF กราฟ (M1–M5 ใช้ M5)", "M15 (ทุกกราฟเห็นกล่องเดียวกัน)"], group = G5)
 fpDsp = input.bool(true, "1st FVG ต้องมีแรงพุ่ง: แท่งกลาง ≥ ช่วงเฉลี่ย · body ≥ 50% · gap ≥ (× ช่วงเฉลี่ย)", inline = "fp", group = G5)
 fpMin = input.float(0.1, "", minval = 0, step = 0.05, inline = "fp", group = G5)
-e7On  = input.bool(true, "แยกกวาดจริง / ทะลุ (ERL)", group = G5, tooltip = "✓ กวาดจริง = ไส้เกิน ≥ 0.1 ATR M15 (≈ 0.6% ADR) · ไส้ฝั่งนั้น ≥ 35% ของแท่ง · ปิดกลับในเส้นแล้วยืนอีก 2 แท่ง\n↑/↓ ทะลุ = ปิดนอกเส้น 2 แท่งติด · ~ = กลับเข้าแต่ไส้สั้น/เกินน้อย · … = รอ\nใช้แท่ง M15 (กราฟ M1–M15 ผลเท่ากัน) · TF ใหญ่ใช้แท่งกราฟ · ป้าย L ของ SSMT/PSP ต้องปิดกลับในเส้นแล้ว")
+e7On  = input.bool(true, "แยกกวาดจริง / ทะลุ (ERL)", group = G5, tooltip = "✓ กวาดจริง = ไส้เกิน ≥ 0.1 ATR M15 (≈ 0.6% ADR) · ไส้ฝั่งนั้น ≥ 35% ของแท่ง · ปิดกลับในเส้นแล้วยืนอีก 2 แท่ง\n↑/↓ ทะลุ = ปิดนอกเส้น 2 แท่งติด · ~ = กลับเข้าแต่ไส้สั้น/เกินน้อย · … = รอ\nใช้แท่ง M15 (กราฟ M1–H1 ผลเท่ากัน · M30/H1 ขึ้นตอนแท่งกราฟปิด) · H4/D ใช้แท่งกราฟ · ป้าย L ของ SSMT/PSP ต้องปิดกลับในเส้นแล้ว")
 gpOn  = input.bool(true, "NDOG / NWOG + เส้น C.E.", group = G5)
 gpN   = input.int(3, "เก็บ gap ที่ยังไม่ปิด (ต่อชนิด)", minval = 1, maxval = 5, group = G5)
 lvFar = input.float(1.5, "ซ่อนเส้น ERL ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G5)
@@ -1275,6 +1275,9 @@ float e7h = chS < 900 ? m15H : high
 float e7l = chS < 900 ? m15L : low
 float e7c = chS < 900 ? m15C : close
 float e7a = na(dAdr) ? atC : dAdr * 0.06   // V3.9 ATR M15 ≈ 6% ADR (ทุก TF เท่ากัน)
+// V4.1 กราฟ M30/H1: ไล่แท่ง M15 ข้างในแท่งกราฟ (ผลเท่ากราฟ M1–M15 · ขึ้นตอนแท่งกราฟปิด) · TF อื่นขอ TF กราฟ (เบา · ไม่ใช้)
+bool e7Lt = chS > 900 and chS <= 3600
+[l15o, l15h, l15l, l15c] = request.security_lower_tf(tk, e7Lt ? "15" : timeframe.period, [open, high, low, close])
 if e7On and calcOK
     // วันใหม่: PWH/PWL/จันทร์ ที่กวาดแล้ว (✓/~) เริ่มนับใหม่ · ทะลุ (↑/↓) คงไว้
     if dayChg
@@ -1288,24 +1291,30 @@ if e7On and calcOK
         if na(lv) != na(lo) or (not na(lv) and lv != lo)
             e7S.set(i, E7.new())
             e7L.set(i, lv)
-    if e7Bar
-        for i = 0 to 5
-            float lv = f_e7Lv(i)
-            if not na(lv)
-                string r = f_e7(e7S.get(i), lv, i % 2 == 0 ? 1 : -1, e7o, e7h, e7l, e7c, e7a)
-                if r != ""
-                    e7Txt += f_e7Nm(i) + " " + r + " "
-                    e7SwH := e7SwH or (r == "กวาดจริง" and i % 2 == 0)
-                    e7SwL := e7SwL or (r == "กวาดจริง" and i % 2 == 1)
-        if swOn and sw.size() > 0
-            for i = 0 to sw.size() - 1
-                Sw w = sw.get(i)
-                if not na(w.s) and w.m.q != 3
-                    string r = f_e7(w.m, w.p, w.k, e7o, e7h, e7l, e7c, e7a)
+    int nB = e7Lt ? (barstate.isconfirmed ? l15c.size() : 0) : e7Bar ? 1 : 0
+    if nB > 0
+        for k = 0 to nB - 1
+            float o0 = e7Lt ? l15o.get(k) : e7o
+            float h0 = e7Lt ? l15h.get(k) : e7h
+            float l0 = e7Lt ? l15l.get(k) : e7l
+            float c0 = e7Lt ? l15c.get(k) : e7c
+            for i = 0 to 5
+                float lv = f_e7Lv(i)
+                if not na(lv)
+                    string r = f_e7(e7S.get(i), lv, i % 2 == 0 ? 1 : -1, o0, h0, l0, c0, e7a)
                     if r != ""
-                        e7Txt += f_swNm(i) + " " + r + " "
-                        e7SwH := e7SwH or (r == "กวาดจริง" and w.k > 0)
-                        e7SwL := e7SwL or (r == "กวาดจริง" and w.k < 0)
+                        e7Txt += f_e7Nm(i) + " " + r + " "
+                        e7SwH := e7SwH or (r == "กวาดจริง" and i % 2 == 0)
+                        e7SwL := e7SwL or (r == "กวาดจริง" and i % 2 == 1)
+            if swOn and sw.size() > 0
+                for i = 0 to sw.size() - 1
+                    Sw w = sw.get(i)
+                    if not na(w.s) and w.m.q != 3
+                        string r = f_e7(w.m, w.p, w.k, o0, h0, l0, c0, e7a)
+                        if r != ""
+                            e7Txt += f_swNm(i) + " " + r + " "
+                            e7SwH := e7SwH or (r == "กวาดจริง" and w.k > 0)
+                            e7SwL := e7SwL or (r == "กวาดจริง" and w.k < 0)
 
 // ═══════════════════════════ V3.0 First Presented FVG (London · NY AM) · V3.4 แรงพุ่ง · IFVG · เลือกแท่ง M15 ═════════════════
 var array<float> fpH3 = array.new<float>()
