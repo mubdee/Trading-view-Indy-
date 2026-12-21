@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V4.4", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
+indicator("QT CONTEXT V4.4.1", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2500, behind_chart = false)
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -1851,8 +1851,22 @@ f_leg() =>
             l  := low
             lt := time
             lx := true
+    // เก็บขาล่าสุดที่ทุบโครงสร้างไว้ (ขาเด้งที่ยังไม่ทุบไม่แทน) · ปิดเลยจุดเริ่มขา = ขาจบ
+    var float oH  = na
+    var int   oHT = na
+    var float oL  = na
+    var int   oLT = na
+    var int   oD  = 0
     int lg = na(h) or na(l) or ht == lt ? 0 : ht > lt ? 1 : -1
-    [h, ht, l, lt, lg > 0 and h > nz(ph, h) or lg < 0 and l < nz(pl, l) ? lg : 0]
+    if lg > 0 and h > nz(ph, h) or lg < 0 and l < nz(pl, l)
+        oH  := h
+        oHT := ht
+        oL  := l
+        oLT := lt
+        oD  := lg
+    else if oD > 0 and close < oL or oD < 0 and close > oH
+        oD := 0
+    [oH, oHT, oL, oLT, oD]
 [lgH, lgHT, lgL, lgLT, lgD] = f_leg()
 bool  otH1 = h1OK and lgD != 0
 float otHi = otH1 ? lgH : drH
