@@ -1864,7 +1864,7 @@ f_leg() =>
         oL  := l
         oLT := lt
         oD  := lg
-    else if oD > 0 and close < oL or oD < 0 and close > oH
+    else if barstate.isconfirmed and (oD > 0 and close < oL or oD < 0 and close > oH)
         oD := 0
     [oH, oHT, oL, oLT, oD]
 [lgH, lgHT, lgL, lgLT, lgD] = f_leg()
