@@ -489,7 +489,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
     int   t15 = b.t - b.t % 900000
     float mh  = rb ? math.max(s * b.o, s * b.c) : s > 0 ? b.h : -b.l
     float pHo = rb ? math.max(s * b.po, s * b.pc) : s > 0 ? b.ph : -b.pl
-    if roll or mh > d.m or pHo > d.p or (r.st == 0 and (d.m > d.mP) != (d.p > d.pP))   // V5.0 แท่งที่ไม่มีอะไรเปลี่ยน = ข้าม
+    if roll or mh > d.m or pHo > d.p or na(d.p) or (r.st == 0 and (d.m > d.mP) != (d.p > d.pP))   // V5.0 แท่งที่ไม่มีอะไรเปลี่ยน = ข้าม
         if roll
             d.mP  := d.m
             d.pP  := d.p
