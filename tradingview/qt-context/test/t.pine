@@ -773,14 +773,14 @@ string tf60 = chS <= 3600 ? "60" : timeframe.period
 string tf240 = chS <= 14400 ? "240" : timeframe.period
 [u1, hs1] = request.security(tk, tf60, f_htf(true), lookahead = barmerge.lookahead_on, calc_bars_count = 700)
 [u4, hs4] = request.security(tk, tf240, f_htf(true, false), lookahead = barmerge.lookahead_on, calc_bars_count = 700)
-[u15, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on)
-Hb u30 = request.security(tk, tf30, f_msE(chS <= 1800, false), lookahead = barmerge.lookahead_on)
+[u15, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on, calc_bars_count = 900)
+Hb u30 = request.security(tk, tf30, f_msE(chS <= 1800, false), lookahead = barmerge.lookahead_on, calc_bars_count = 500)
 Hb u5 = if chS == 300   // V4.8 กราฟ M5 = แท่งกราฟเอง
     f_msE(true, false)
 else
-    request.security(tk, tf5, f_msE(chS < 300, false), lookahead = barmerge.lookahead_on)
-[pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
-[pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+    request.security(tk, tf5, f_msE(chS < 300, false), lookahead = barmerge.lookahead_on, calc_bars_count = 1000)
+[pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 700)
+[pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 900)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, uD1, hsD, dMnH, dMnL, dAfH, dAfL, dEr] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น/ป้าย: 1.2% ของ ADR (คงที่ทุก TF) · ยังไม่มี ADR ใช้ input lvTol
 float lvTolV = na(dAdr) ? atC : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
