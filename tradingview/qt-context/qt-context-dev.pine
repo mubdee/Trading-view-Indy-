@@ -489,70 +489,71 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
     int   t15 = b.t - b.t % 900000
     float mh  = rb ? math.max(s * b.o, s * b.c) : s > 0 ? b.h : -b.l
     float pHo = rb ? math.max(s * b.po, s * b.pc) : s > 0 ? b.ph : -b.pl
-    if roll
-        d.mP  := d.m
-        d.pP  := d.p
-        d.xBP := d.xB
-        d.m   := mh
-        d.p   := pHo
-        d.xB  := bar_index
-        d.x15 := na
-        d.e15 := t15
-        if r.st == 1
-            r.st   := 2
-            r.left := ssLife
-        else if r.st == 2
-            r.left := r.left - 1
-            if r.left <= 0
-                r.st := 0
-                f_ssEnd(r)
-                r.ln := na
-    else
-        if mh > d.m
-            d.m  := mh
-            d.xB := bar_index
+    if roll or mh > d.m or pHo > d.p or (r.st == 0 and (d.m > d.mP) != (d.p > d.pP))   // V5.0 แท่งที่ไม่มีอะไรเปลี่ยน = ข้าม
+        if roll
+            d.mP  := d.m
+            d.pP  := d.p
+            d.xBP := d.xB
+            d.m   := mh
+            d.p   := pHo
+            d.xB  := bar_index
             d.x15 := na
             d.e15 := t15
-        d.p  := f_mx(d.p, pHo)    // V2.6: แท่งคู่ขาด (na) = ฝั่งคู่ไม่ขยับ · ฝั่งหลักยังอัปเดต
-    if r.st > 0
-        r.mx  := math.max(r.mx, mh)
-        r.px  := f_mx(r.px, pHo)
-        if mh > r.ext
-            r.ext    := mh
-            r.cisd   := na   // ระดับ CISD ใหม่มาจากแท่ง M15 ที่มีจุดสุดเมื่อปิด (V2.7)
-            r.e15    := t15
-            r.cU     := false   // จุดสุดใหม่ = เริ่มรอ CISD ใหม่
-            r.lF     := false   // V4.6 และต้องปิดกลับในเส้น ERL ใหม่ (ป้าย L)
-            if not na(r.ln)
-                r.ln.set_xy2(bar_index, s * mh)
-    if not na(d.mP) and not na(d.pP) and not na(d.p) and not na(pHo)   // V2.6: เกิด SSMT ใหม่ได้เฉพาะแท่งที่คู่มีข้อมูลเวลาเดียวกัน
-        bool sv = (d.m > d.mP) != (d.p > d.pP)
-        if sv and (r.st == 0 or (r.uid != uid and not r.ok and not (roll and r.st == 2 and not r.dn)))   // V3.1 Q ปิดแท่งนี้: ให้ตัวเดิมได้ตัดสินยืนยันก่อน · V3.9 ตัวที่ยืนยัน ✓ แล้วไม่ถูกตัวใหม่ทับ (อยู่จนหมดอายุ/เสีย)
-            f_ssEnd(r)
-            r.st     := 1
-            r.uid    := uid
-            r.rM     := d.mP
-            r.rP     := d.pP
-            r.mx     := d.m
-            r.px     := d.p
-            r.ext    := d.m
-            r.eB     := na
-            r.qn     := qi
-            r.cisd   := d.x15
-            r.e15    := d.e15
-            r.lF     := false
-            r.ok     := false
-            r.pF     := false
-            r.pX     := na
-            r.left   := ssLife
-            r.cU     := false
-            r.pv     := false
-            r.dn     := false
-            r.ln     := na
-            if ssLine and not na(d.xBP)
-                r.ln := line.new(d.xBP, s * d.mP, d.xB, s * d.m, color = #00000000, width = li == 0 ? 2 : 1, style = li >= 2 ? (li == 2 ? line.style_dashed : line.style_dotted) : line.style_solid)
-    if r.st > 0 and r.mx > r.rM and r.px > r.rP   // ทั้งคู่ทะลุจุดเดิม = จบ (แท่ง M15 ปิดเลยจุดสุด = จบ อยู่ใน f_c15)
-        f_ssKl(r)
+            if r.st == 1
+                r.st   := 2
+                r.left := ssLife
+            else if r.st == 2
+                r.left := r.left - 1
+                if r.left <= 0
+                    r.st := 0
+                    f_ssEnd(r)
+                    r.ln := na
+        else
+            if mh > d.m
+                d.m  := mh
+                d.xB := bar_index
+                d.x15 := na
+                d.e15 := t15
+            d.p  := f_mx(d.p, pHo)    // V2.6: แท่งคู่ขาด (na) = ฝั่งคู่ไม่ขยับ · ฝั่งหลักยังอัปเดต
+        if r.st > 0
+            r.mx  := math.max(r.mx, mh)
+            r.px  := f_mx(r.px, pHo)
+            if mh > r.ext
+                r.ext    := mh
+                r.cisd   := na   // ระดับ CISD ใหม่มาจากแท่ง M15 ที่มีจุดสุดเมื่อปิด (V2.7)
+                r.e15    := t15
+                r.cU     := false   // จุดสุดใหม่ = เริ่มรอ CISD ใหม่
+                r.lF     := false   // V4.6 และต้องปิดกลับในเส้น ERL ใหม่ (ป้าย L)
+                if not na(r.ln)
+                    r.ln.set_xy2(bar_index, s * mh)
+        if not na(d.mP) and not na(d.pP) and not na(d.p) and not na(pHo)   // V2.6: เกิด SSMT ใหม่ได้เฉพาะแท่งที่คู่มีข้อมูลเวลาเดียวกัน
+            bool sv = (d.m > d.mP) != (d.p > d.pP)
+            if sv and (r.st == 0 or (r.uid != uid and not r.ok and not (roll and r.st == 2 and not r.dn)))   // V3.1 Q ปิดแท่งนี้: ให้ตัวเดิมได้ตัดสินยืนยันก่อน · V3.9 ตัวที่ยืนยัน ✓ แล้วไม่ถูกตัวใหม่ทับ (อยู่จนหมดอายุ/เสีย)
+                f_ssEnd(r)
+                r.st     := 1
+                r.uid    := uid
+                r.rM     := d.mP
+                r.rP     := d.pP
+                r.mx     := d.m
+                r.px     := d.p
+                r.ext    := d.m
+                r.eB     := na
+                r.qn     := qi
+                r.cisd   := d.x15
+                r.e15    := d.e15
+                r.lF     := false
+                r.ok     := false
+                r.pF     := false
+                r.pX     := na
+                r.left   := ssLife
+                r.cU     := false
+                r.pv     := false
+                r.dn     := false
+                r.ln     := na
+                if ssLine and not na(d.xBP)
+                    r.ln := line.new(d.xBP, s * d.mP, d.xB, s * d.m, color = #00000000, width = li == 0 ? 2 : 1, style = li >= 2 ? (li == 2 ? line.style_dashed : line.style_dotted) : line.style_solid)
+        if r.st > 0 and r.mx > r.rM and r.px > r.rP   // ทั้งคู่ทะลุจุดเดิม = จบ (แท่ง M15 ปิดเลยจุดสุด = จบ อยู่ใน f_c15)
+            f_ssKl(r)
 
 var array<Ly> LY = array.new<Ly>()
 if barstate.isfirst
@@ -562,6 +563,8 @@ f_lyOk(int i) => LY.get(i).i >= 0   // V5.0 กราฟ M30/H1 อ่านแ�
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 string ssNew = ""
 array<float> ssEv = array.new<float>(8, na)   // V2.4: ราคา SSMT ที่เกิดแท่งนี้ [ชั้น*2] = ▼ (สูง) · [ชั้น*2+1] = ▲ (ต่ำ)
+
+
 // ═══════════════════════════ ข้อมูล TF ใหญ่ (แท่งที่ปิดแล้ว [1]) ═══════════════════════════
 // V5.0 แท่ง TF ใหญ่หนึ่งแท่ง: t0–c0 แท่งนี้ (ใช้ตอนเล่นประวัติเท่านั้น) · d ความยาว · ที่เหลือ = แท่งที่ปิดแล้ว [1]
 type Hb
@@ -1630,6 +1633,8 @@ var int   lD   = na   // วัน · วันในสัปดาห์ · �
 var int   lW   = na
 var float lC   = na
 var int   lB   = na   // ต้นวัน (ตอนเล่นประวัติ)
+var float eMn  = 1e300   // เส้น ERL หลัก บนต่ำสุด / ล่างสูงสุด (แท่งที่ไม่ถึง = ข้าม)
+var float eMx  = 0.0
 var bool  ssBe = false
 var bool  ssBu = false
 f_ev(array<Hb> a, int i, int t) => i < a.size() and a.get(i).t0 <= t ? a.get(i) : na   // แท่ง TF ใหญ่ที่ปิดก่อนเวลา t (ตอนเล่นประวัติ)
@@ -1726,16 +1731,21 @@ if calcOK
             // ── แท่ง TF ใหญ่ที่เพิ่งปิด: MSNR/QM · Swing · FVG ──
             Hb e1 = na
             Hb e4 = na
-            if hs or (q == 1 and (h1New or h4New or dNew or m30New or lowOK and (m15New or m5New)))
-                e1 := not h1OK ? na : hs ? f_ev(hs1, i1, b.t) : h1New ? u1 : na
-                e4 := hs ? f_ev(hs4, i4, b.t) : h4New ? u4 : na
-                Hb eD = hs ? f_ev(hsD, iD, b.t) : dNew ? uD1 : na
-                i1 += na(e1) ? 0 : 1
-                i4 += na(e4) ? 0 : 1
-                iD += na(eD) ? 0 : 1
-                for [i, e] in array.from(e1, chS <= 14400 ? e4 : na, eD, not hs and chS <= 1800 and m30New ? u30 : na, not hs and lowOK and chS <= 900 and m15New ? u15 : na, not hs and lowOK and chS <= 300 and m5New ? u5 : na)
-                    if not na(e) and (msOn or qmOn)
-                        f_msUpd(e, mlT.get(i), b.t)
+            bool nw = q == 1 and (h1New or h4New or dNew or m30New or m15New)
+            if hs or nw or (q == 1 and lowOK and m5New)
+                Hb eD = na
+                if hs or nw
+                    e1 := not h1OK ? na : hs ? f_ev(hs1, i1, b.t) : h1New ? u1 : na
+                    e4 := hs ? f_ev(hs4, i4, b.t) : h4New ? u4 : na
+                    eD := hs ? f_ev(hsD, iD, b.t) : dNew ? uD1 : na
+                    i1 += na(e1) ? 0 : 1
+                    i4 += na(e4) ? 0 : 1
+                    iD += na(eD) ? 0 : 1
+                if msOn or qmOn
+                    for i = (hs or nw ? 0 : 5) to (hs ? 2 : 5)   // H1 · H4 · D · M30 · M15 · M5
+                        Hb e = i == 0 ? e1 : i == 1 ? (chS <= 14400 ? e4 : na) : i == 2 ? eD : i == 3 ? (chS <= 1800 and m30New ? u30 : na) : i == 4 ? (lowOK and chS <= 900 and m15New ? u15 : na) : lowOK and chS <= 300 and m5New ? u5 : na
+                        if not na(e)
+                            f_msUpd(e, mlT.get(i), b.t)
                 for i = 0 to 3
                     Hb   e  = i < 2 ? e1 : e4
                     bool up = i % 2 == 0
@@ -1749,7 +1759,10 @@ if calcOK
                             f_fvAdd(up ? 1 : -1, t1, b1, e.fT, i < 2 ? "H1" : hiN, b.t)
                             fzU := 0.0   // บังคับไล่ใหม่
             for i = 0 to 1
-                f_leg(i == 0 ? gR : gO, i == 0 ? e4 : e1, b, i == 1)
+                Lg g = i == 0 ? gR : gO
+                Hb e = i == 0 ? e4 : e1
+                if not na(e) or b.h > g.h or b.l < g.l
+                    f_leg(g, e, b, i == 1)
             // ── ไส้แตะ MSNR / QM = ใช้แล้ว ──
             if mlV.get(0) != frV
                 rtCh := true
@@ -1771,13 +1784,15 @@ if calcOK
             float  hP = na
             float  lP = na
             if q == 1 and (dayChg or dNew or st0)   // เส้นเปลี่ยน = เริ่มนับใหม่
+                eMn := math.min(nz(dPH, 1e300), nz(dPWH, 1e300), nz(monH, 1e300))
+                eMx := math.max(nz(dPL), nz(dPWL), nz(monL))
                 for i = 0 to 5
                     float lv = f_e7Lv(i)
                     float lo = e7L.get(i)
                     if na(lv) != na(lo) or (not na(lv) and lv != lo)
                         e7S.set(i, E7.new())
                         e7L.set(i, lv)
-            if not hs and (b.h > math.min(nz(dPH, 1e300), nz(dPWH, 1e300), nz(monH, 1e300)) or b.l < math.max(nz(dPL), nz(dPWL), nz(monL)))
+            if not hs and (b.h > eMn or b.l < eMx)
                 for i in e7O
                     float lv = f_e7Lv(i)
                     bool  up = i % 2 == 0
