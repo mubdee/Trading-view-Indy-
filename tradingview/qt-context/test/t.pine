@@ -277,17 +277,28 @@ else
 f_qc(int q) => q == 0 ? cQ1 : q == 1 ? cBe : q == 2 ? cBu : #2962ff
 var array<box> bxD = array.new<box>()
 var array<box> bxS = array.new<box>()
-f_qbox(array<box> arr, bool chg, int q, int keep) =>
+f_qbox(array<box> arr, bool chg, int q, int keep) =>   // V5.0 สั่งวาดเฉพาะตอนกล่องโต (เบา)
+    var float h = na
+    var float l = na
     if chg
         color c = f_qc(q)
+        h := high
+        l := low
+        if arr.size() > 0
+            arr.last().set_right(time[1])
         arr.push(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = color.new(c, 55), bgcolor = color.new(c, 93)))
         if arr.size() > keep
             arr.shift().delete()
     else if arr.size() > 0
         box b = arr.last()
-        b.set_top(math.max(b.get_top(), high))
-        b.set_bottom(math.min(b.get_bottom(), low))
-        b.set_right(time)
+        if high > h
+            h := high
+            b.set_top(h)
+        if low < l
+            l := low
+            b.set_bottom(l)
+        if barstate.islast
+            b.set_right(time)
 if chS <= 3600 and drawOK and showQD
     f_qbox(bxD, uD != uD[1], qD, 16)
 if chS <= 1800 and drawOK and showQS and not focus
@@ -870,6 +881,8 @@ type Oz
     string f
     int    u
 var array<Oz> oz = array.new<Oz>()
+var float ozU = 1e300   // ขอบที่ต้องเช็กใกล้สุด บน / ล่าง
+var float ozD = 0.0
 var string obTfC = f_tfn(int(chS / 60))
 f_obAdd(bool sp, float t, float b, int x, string tf) =>
     if oz.size() > 0
@@ -895,7 +908,9 @@ if obOn and recOK
         if m15dD
             f_obAdd(false, m15dT, m15dB, m15oT, "M15")
     // V3.4 แตะ = ทดสอบแล้ว (กล่องจาง ✓ ยังแสดง) · ปิดทะลุอีกฝั่ง = ลบ · ที่ทดสอบแล้วลบเมื่อขึ้นวันใหม่
-    if oz.size() > 0
+    if oz.size() > 0 and (dayChg[1] or high >= ozU or low <= ozD or cS or cDD or m15New and (m15sS or m15dD))   // V5.0 ไล่เฉพาะแท่งที่ถึงขอบใกล้สุด
+        ozU := 1e300
+        ozD := 0.0
         for i = oz.size() - 1 to 0
             Oz o = oz.get(i)
             // V4.2 ทะลุ = แท่งกราฟปิดเลยอีกฝั่ง (OB M15 บน M1–M5 ด้วย)
@@ -906,6 +921,10 @@ if obOn and recOK
             if rm
                 oz.remove(i)
                 rtCh := true
+            else if o.s
+                ozU := math.min(ozU, na(o.u) ? o.b : o.t)
+            else
+                ozD := math.max(ozD, na(o.u) ? o.t : o.b)
 
 // ═══════════════════════════ MSNR H1/H4 (13) · QM M30/M15/M5 (14) ═══════════════════════════
 // k: 1 A · -1 V · 2 SBR · -2 RBS · 3 QM ขาย · -3 QM ซื้อ (บวก = Resistance · ลบ = Support) · tf เป็นนาที
@@ -1632,7 +1651,7 @@ int  i4 = 0
 int  iD = 0
 bool lowOK = time >= last_bar_time - (chS < 300 ? 1 : 3) * 86400000   // MSNR/QM M5/M15: 3 วันล่าสุด (กัน timeout)
 if calcOK
-    for p = 0 to hq.size() + 2 * bs.size()
+    for p = (hq.size() > 0 or e7Lt or cl.size() > 0 or fp5 ? 0 : 1) to hq.size() + 2 * bs.size() - (e7Lt ? 0 : 1)
         bool hs  = p < hq.size()
         int  q   = p - hq.size()
         bool ev  = not hs and q % 2 == 0   // จังหวะแท่ง M15 ปิด
@@ -1940,7 +1959,11 @@ if calcOK
                             ssBu := ssBu or sd < 0
                     if not ev
                         y.id := ui
-            if not ev
+            if not ev and (q > 1 or not (dayChg or dNew)) and not na(lqP.get(8))
+                lqP.set(4, asH)
+                lqP.set(5, asL)
+                lqP.set(11, b.c)
+            else if not ev
                 lqP := array.from(dPH, dPL, dPWH, dPWL, asH, asL, monH, monL, float(dayT - 899999), float(nyD0), float(monX + 86400000), b.c)
         // ── PSP: H1 · 6 ชม. (แท่งแรกหลังปิด) · M15 ──
         if psOn and rcP and ev and (on or q == 0)
@@ -2007,10 +2030,12 @@ if nyM >= 120 and nyM < 360 and na(asT)
 if nyM >= 360
     asHs := asHs or (not na(asH) and high > asH)
     asLs := asLs or (not na(asL) and low < asL)
-[dpK0, dpD0] = f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, dAdr, dpAx, dpLx)
+[dpK0, dpD0] = if barstate.islast
+    f_dpk(asH, asL, asO, asC, lnH, lnL, nyH, nyL, dAdr, dpAx, dpLx)
+else
+    [0, 0]
 int   dpK  = dpOn and chS <= 3600 ? dpK0 : 0
 int   dpDr = dpOn and chS <= 3600 ? dpD0 : 0
-
 
 // V2.5 PSP ที่เกิดใน NDOG / NWOG ที่ยังค้าง = โอกาสสูง (Bucko QT Gem: NWOG + PSP)
 f_psGp(int i) =>
@@ -2299,15 +2324,15 @@ int xe = int(chS * 1000 * 19)
 var array<float>  lvY = array.new<float>()
 var array<label>  lvB = array.new<label>()
 var array<string> lvN = array.new<string>()
-f_nl(string st) => line.new(time, close, time, close, xloc = xloc.bar_time, style = st)
+f_nl(string st) => line.new(time, close, time, close, xloc = xloc.bar_time, color = #00000000, style = st)
 f_nb() => label.new(time, close, "", xloc = xloc.bar_time, style = label.style_label_left, color = #00000000, size = size.tiny)
 // เส้นที่ราคาใกล้กัน (≤ lvTol) = เส้นเดียว (เก็บเส้นที่วาดก่อน) · ป้ายรวมชื่อ
 f_lvOff(line l, label b) =>
-    l.set_color(#00000000)
-    l.set_xy1(na, na)
-    l.set_xy2(na, na)
-    b.set_text("")
-    b.set_xy(na, na)
+    if b.get_text() != ""
+        l.set_xy1(na, na)
+        l.set_xy2(na, na)
+        b.set_text("")
+        b.set_xy(na, na)
 f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "") =>
     if on and not na(y)
         int hit = -1
