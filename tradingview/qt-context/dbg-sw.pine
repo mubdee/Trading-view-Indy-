@@ -2618,27 +2618,6 @@ if (showDash or focus) and barstate.islast
             string a = array.from("รอ Asia " + f_nm(120), "Asia ขยาย" + ar, "Asia สร้างกรอบ", "Trend" + ar, "Asia ขยาย แต่สวน", "Classic" + ar, "⚠ London Ext" + ar, "London ยังไม่กวาด", "", "⚠ Search & Destroy").get(dpK)
             string b = array.from("—", "รอ London พัก", "รอ London " + f_nm(360), "NY ไปต่อ" + ar, "ไม่ชัด", "NY กลับตัว" + ar, "NY AM มักพัก", "รอกวาด Asia", "", "งด / ลดเสี่ยง").get(dpK)
             f_rw("Profile", a, b, f_ca(a), f_ca(b), "Asia " + f_nm(120) + "–" + f_nm(360) + " · London ถึง " + f_nm(dpNyM) + " · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · Search & Destroy: กวาดสองฝั่ง → งด")
-    else   // ย่อ (มือถือ)
-        f_hd("บริบท", "▲ บน", "▼ ล่าง")
-        f_rw("หนุน", f_or(fU), f_or(fD), tU, tD, ttF)
-        float aU = asHs or not sesOn ? na : asH
-        float aD = asLs or not sesOn ? na : asL
-        bool  nU = aU > close and (na(euP) or aU < euP)
-        bool  nD = aD < close and (na(edP) or aD > edP)
-        DR.push(Dr.new("ใกล้สุด", nU ? "Asia H" : f_or(euN), nD ? "Asia L" : f_or(edN), nU or not na(euP) ? f_sg((nU ? aU : euP) - close) : "", nD or not na(edP) ? f_sg((nD ? aD : edP) - close) : "", nc, nc, 0, "ERL / Asia ที่ยังไม่ถูกกวาด ใกล้ราคาสุดแต่ละฝั่ง"))
-        bool  zU = otOK and otU and (otI or na(iuP) or drOb < iuP)
-        bool  zD = otOK and not otU and (otI or na(idP) or drOt > idP)
-        string zN = "OTE " + (otLg > 0 ? "ซื้อ" : "ขาย")
-        DR.push(Dr.new("โซน", zU ? zN : f_or(iuN), zD ? zN : f_or(idN), zU ? otX2 : na(iuP) ? "" : f_sg(iuP - close), zD ? otX2 : na(idP) ? "" : f_sg(idP - close), nc, nc, 0, "FVG / Gap / OTE ใกล้ราคาสุดแต่ละฝั่ง"))
-        if apOn
-            f_rw("A+", str.tostring(apB) + "/4", str.tostring(apS) + "/4", apB == 4 ? tU : nc, apS == 4 ? tD : nc, "")
-            array<string> wt = array.new<string>()
-            for k = 0 to 4 by 4   // ข้อแรกที่ยังขาด: ② → ① → ③ → ④
-                wt.push(not str.contains(apT.get(k + 1), "✓") ? str.replace(apT.get(k + 1), "รอปิด", "") : not str.contains(apT.get(k), "✓") ? "เข้าโซน" : not str.contains(kzT, "✓") ? str.replace(kzT, "รอ ", "") : str.contains(apT.get(k + 2) + apT.get(k + 3), "✓") ? "ครบ ✓" : "SSMT / PSP")
-            f_rw("รอ", wt.get(0), wt.get(1), f_cs(str.contains(wt.get(0), "✓") ? wt.get(0) : "รอ", tU), f_cs(str.contains(wt.get(1), "✓") ? wt.get(1) : "รอ", tD), "")
-        f_hd("รอบ QT", "วัน", "6 ชม.")
-        f_rw("ตอนนี้", q1, q2, nc, nc, "")
-        f_rw("ถัดไป", q3, q4, nc, nc, "")
     if showDash
         int   z  = dashSz == "Tiny" ? 8 : dashSz == "Small" ? 10 : 12
         color hb = cx ? hC : (tgD > 0 and ssBu and not ssBe) or (tgD < 0 and ssBe and not ssBu) ? color.new(hC, 85) : color.new(chart.fg_color, 95)
