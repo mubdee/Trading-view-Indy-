@@ -166,7 +166,6 @@ int  tfK = chS <= 1800 ? 1 : chS <= 3600 ? 2 : chS <= 14400 ? 6 : 30   // V1.6: 
 bool h1OK = chS <= 3600   // H4 ขึ้นไป: แหล่ง H1 = ซ้ำ TF กราฟ จึงปิด
 int  hiTf = chS <= 14400 ? 240 : 1440   // กราฟ D: แหล่ง H4 กลายเป็น D
 string hiN = chS <= 14400 ? "H4" : "D"
-bool drawOK = time >= last_bar_time - histD * tfK * 86400000
 // V5.0 ไล่ละเอียดเฉพาะช่วงหลัง: ≥ M15 8 วัน · M5 3 วันเทรด · M3 2 · M2 1 · M1 15 ชม. (≤ 950 แท่ง) · ก่อนหน้านั้นเล่นจากประวัติ D/H4/H1/M15 ชุดเดียวกันทุกกราฟ
 f_wk() =>
     int c = timeframe.in_seconds(timeframe.main_period)
@@ -246,14 +245,10 @@ f_d1(float v) => str.tostring(v, close >= 100 ? "0.0" : format.mintick)
 int nyM = int((time - nyD0 + 21600000) / 60000)   // นาทีนับจาก 18:00 NY (V5.0 ไม่ต้องแปลงเขตเวลาทุกแท่ง)
 int qW  = dw >= 2 and dw <= 5 ? dw - 2 : -1
 int qD  = int(nyM / 360)
-int qS  = int(nyM % 360 / 90)
-int qU  = int(nyM % 90 / 22.5)
 bool dayChg = dId != dId[1]
 // สัปดาห์ใหม่ = วันเทรนถอยหลัง (จันทร์หลังศุกร์) · ไม่ใช้ weekofyear เพราะปีใหม่กลางสัปดาห์ทำให้รีเซ็ตผิด
 bool wkChg = dw < dw[1]
 int uD = dId * 10 + qD
-int uS = dId * 100 + qD * 10 + qS
-int uU = dId * 1000 + qD * 100 + qS * 10 + qU
 
 // H/L วันนี้ · สัปดาห์นี้ (นับจากแท่งกราฟ)
 var float tdH = na
