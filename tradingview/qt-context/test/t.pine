@@ -117,7 +117,7 @@ fpMin = input.float(0.1, "", minval = 0, step = 0.05, inline = "fp", group = G5)
 e7On  = input.bool(true, "แยกกวาดจริง / ทะลุ (ERL)", group = G5, tooltip = "✓ กวาดจริง = ไส้เกิน ≥ 0.1 ATR M15 (≈ 0.6% ADR) · ไส้ฝั่งนั้น ≥ 35% ของแท่ง · ปิดกลับในเส้นแล้วยืนอีก 2 แท่ง\n↑/↓ ทะลุ = ปิดนอกเส้น 2 แท่งติด · ~ = กลับเข้าแต่ไส้สั้น/เกินน้อย · … = รอ\nใช้แท่ง M15 ทุกกราฟ (M30–D = แท่ง M15 ข้างใน) ผลเท่ากันทุก TF · ป้าย L ของ SSMT/PSP ต้องปิดกลับในเส้นแล้ว")
 gpOn  = input.bool(true, "NDOG / NWOG + เส้น C.E.", group = G5)
 gpN   = input.int(3, "เก็บ gap ที่ยังไม่ปิด (ต่อชนิด)", minval = 1, maxval = 5, group = G5)
-lvFar = input.float(1.5, "ซ่อนเส้น ERL ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G5)
+lvFar = input.float(1.5, "ซ่อนเส้น ERL ที่ห่างราคาเกิน (× ADR · FVG 2 เท่า) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G5)
 cEr   = input.color(#7e57c2, "สี ERL", inline = "ce", group = G5)
 cGp   = input.color(#787b86, "สี Gap", inline = "ce", group = G5)
 
@@ -175,6 +175,7 @@ f_wk() =>
 int  t00 = last_bar_time - f_wk()
 bool calcOK = time >= t00
 bool recOK  = time >= last_bar_time - 604800000 and bar_index > last_bar_index - (chS <= 60 ? 950 : 800)   // SSMT · PSP · OB · แจ้งเตือน: 7 วัน (กัน timeout)
+bool obRc   = time >= last_bar_time - 604800000 * tfK and bar_index > last_bar_index - 800   // V5.0 OB TF กราฟ: H1 14 วัน · H4 6 สัปดาห์
 // แท่งย้อนหลัง 900 แท่ง (วงกลม) · ใช้หาแท่งจริงที่ทำราคาของ TF ใหญ่ เพื่อให้เส้นเริ่มตรงแท่ง
 var array<int>   rbT = array.new<int>(900, na)
 var array<float> rbH = array.new<float>(900, na)
@@ -791,7 +792,7 @@ bool m5New  = f_nw(u5)
 // OB ของ TF กราฟ (แท่งปิดแล้ว)
 float nF = na
 int   nI = na
-[cS, cST, cSB, cDD, cDT, cDB, cOT] = if recOK
+[cS, cST, cSB, cDD, cDT, cDB, cOT] = if obRc
     f_obD()
 else
     [false, nF, nF, false, nF, nF, nI]
@@ -821,7 +822,7 @@ f_obAdd(bool sp, float t, float b, int x, string tf) =>
     oz.push(Oz.new(t, b, sp, x, tf == obTfC ? time : time - 1, tf))   // V4.7 OB M15 บนกราฟเล็ก: แท่งแรกหลังโซนเกิด (M15 ปิดแล้ว) แตะได้
 bool rtCh = false   // V4.2 มีเส้น/กล่องเปลี่ยนในแท่งนี้ → วาดใหม่ทันที (เรียลไทม์)
 bool   ob15  = chS < 900
-if obOn and recOK
+if obOn and obRc
     if barstate.isconfirmed
         if cS
             f_obAdd(true, cST, cSB, cOT, obTfC)
@@ -2448,8 +2449,9 @@ f_fvDraw(string tf) =>
                 dU.push(v.b - close)
             else if v.t <= close
                 dL.push(close - v.t)
-    float cU = f_nth(dU, fvN)
-    float cL = f_nth(dL, fvN)
+    float fr = lvFar <= 0 or na(dAdr) ? 1e300 : 2 * lvFar * dAdr   // V5.0 โซนเก่าที่ไกลเกิน 2 เท่าของระยะซ่อน = ไม่วาด (กราฟไม่ถูกบีบ)
+    float cU = math.min(f_nth(dU, fvN), fr)
+    float cL = math.min(f_nth(dL, fvN), fr)
     for v in fv
         if v.f == tf and not v.m and (v.b >= close ? v.b - close <= cU : v.t <= close ? close - v.t <= cL : true)
             color c = v.d > 0 ? cBu : cBe
