@@ -39,8 +39,9 @@ G3F = "③ ตัวกรอง SSMT · PSP (ไม่ผ่าน = ไม่�
 fMag   = input.bool(true, "SSMT: ฝั่งที่นำต้องทะลุจุดเดิม ≥ (× ATR M15 ≈ 6% ADR)", inline = "f1", group = G3F)
 fMagK  = input.float(0.1, "", minval = 0, step = 0.05, inline = "f1", group = G3F)
 fRoll  = input.bool(true, "ไม่นับไส้ช่วง rollover NY 16:45–18:15 (SSMT ใช้ body · PSP แท่งนั้นไม่นับ)", group = G3F)
-fLoc   = input.bool(true, "ต้องกวาด PDH/PDL·PWH/PWL·Asia·จันทร์ หรืออยู่ที่ FVG H1/H4·OB·MSNR/QM ห่าง ≤ (× ATR M15 ≈ 6% ADR · ทุก TF เท่ากัน)", inline = "f4", group = G3F)
+fLoc   = input.bool(true, "ต้องกวาด PDH/PDL·PWH/PWL·Asia·จันทร์ หรืออยู่ที่โซนทิศเดียวกัน (FVG·MSNR·QM) ห่าง ≤ (× ATR M15 ≈ 6% ADR · ทุก TF เท่ากัน)", inline = "f4", group = G3F)
 fLocK  = input.float(0.3, "", minval = 0, step = 0.05, inline = "f4", group = G3F)
+fHi    = input.bool(true, "โซนที่นับ (SSMT · PSP · A+ ①): เฉพาะ H1 ขึ้นไป → ทุกกราฟตรงกัน", group = G3F, tooltip = "เปิด = FVG H1/H4 + MSNR/QM H1 · H4 · D\nปิด = รวม OB และ MSNR/QM TF เล็กที่กราฟนั้นมี (M5 กับ M15 จะเห็นไม่เท่ากัน)")
 fDisp  = input.bool(true, "CISD (C) ต้องมีแรงพุ่ง: body ≥ (× ATR) หรือทิ้ง FVG", inline = "f5", group = G3F)
 fDispK = input.float(1.0, "", minval = 0, step = 0.1, inline = "f5", group = G3F)
 fInv   = input.bool(true, "SSMT จบเมื่อแท่งกราฟปิดเลยจุดสุด (ฝั่งนำ) / จุดเดิม (ฝั่งตาม)", group = G3F)
@@ -1150,11 +1151,16 @@ if calcOK
         pdhX := f_xAt(dPH, time - 259200000, time, 1)
     if dPL != dPL[1]
         pdlX := f_xAt(dPL, time - 259200000, time, -1)
+// V4.1 กราฟ M30/H1: ไล่แท่ง M15 ข้างในแท่งกราฟ (ผลเท่ากราฟ M1–M15 · ขึ้นตอนแท่งกราฟปิด) · TF อื่นขอ TF กราฟ (เบา · ไม่ใช้)
+bool e7Lt = chS > 900   // V4.3 M30–D: กวาดจริง/ทะลุจากแท่ง M15 ข้างใน (ทุก TF ผลเท่ากัน)
+[l15o, l15h, l15l, l15c] = request.security_lower_tf(tk, e7Lt ? "15" : timeframe.period, [open, high, low, close])
 // V4.6 เส้น ERL หลัก: 0 PDH · 1 PDL · 2 PWH · 3 PWL · 4/5 H/L จันทร์
 f_e7Lv(int i) => i == 0 ? dPH : i == 1 ? dPL : i == 2 ? dPWH : i == 3 ? dPWL : monDone and dw != dayofweek.monday ? (i == 4 ? monH : monL) : na
 f_e7Nm(int i) => i == 0 ? "PDH" : i == 1 ? "PDL" : i == 2 ? "PWH" : i == 3 ? "PWL" : i == 4 ? "H จันทร์" : "L จันทร์"
-var array<int> e7X = array.new<int>(6, na)   // เวลาที่ราคาข้ามจากในเส้นออกนอกครั้งแรกของวัน (เปิดวันนอกเส้นอยู่แล้ว = ไม่ใช่กวาดวันนี้)
-var array<int> e7O = array.from(4, 5, 0, 1, 2, 3)   // ตัวท้ายสำคัญกว่า: สัปดาห์ > วัน > จันทร์
+// กวาดวันนี้ = แท่ง M15 ก่อนหน้าปิดในเส้น แล้วราคาออกนอกเส้น ครั้งแรกของวัน (อ่านจาก M15 ทุกกราฟ · เปิดวันนอกเส้นอยู่แล้ว = ยังไม่นับ)
+var array<int> e7X = array.new<int>(6, na)   // เวลาแท่งกราฟที่ข้าม
+var array<int> e7K = array.new<int>(6, 0)    // แท่ง M15 (ลำดับในรอบนี้) ที่เริ่มนับสถานะ ✓/↑ หลังข้าม
+var array<int> e7O = array.from(4, 5, 0, 1, 2, 3)   // ราคาเท่ากัน: ตัวท้ายสำคัญกว่า (สัปดาห์ > วัน > จันทร์)
 string erlTxt = ""
 string eHiN = ""   // V2.0: ชื่อ ERL บน / ล่าง ที่ถูกกวาดแท่งนี้ (แถว ล่าสุด · กำลังไป)
 string eLoN = ""
@@ -1163,18 +1169,34 @@ int    eLoI = -1
 float  eHiP = na
 float  eLoP = na
 if calcOK
+    int kH = -1
+    int kL = -1
     for i in e7O
         float lv = f_e7Lv(i)
         bool  up = i % 2 == 0
-        if (up ? high > lv and close[1] <= lv : low < lv and close[1] >= lv) and (i < 2 ? pdOn : i < 4 ? pwOn : monOn) and nz(e7X.get(i)) < dayT
-            e7X.set(i, time)
-            erlTxt += f_e7Nm(i) + " " + f_m(lv) + " "
-            if up
-                eHiN := f_e7Nm(i)
-                eHiI := i
-            else
-                eLoN := f_e7Nm(i)
-                eLoI := i
+        if (up ? high > lv : low < lv) and (i < 2 ? pdOn : i < 4 ? pwOn : monOn) and nz(e7X.get(i)) < dayT
+            int k = not e7Lt and (up ? m15C <= lv : m15C >= lv) ? (chS < 900 ? 1 : 0) : -1
+            if e7Lt and time > last_bar_time - 691200000 and l15c.size() > 0
+                float pc = close[1]
+                for j = 0 to l15c.size() - 1
+                    if k < 0 and (up ? l15h.get(j) > lv and pc <= lv : l15l.get(j) < lv and pc >= lv)
+                        k := j
+                    pc := l15c.get(j)
+            if k >= 0
+                e7X.set(i, time)
+                e7K.set(i, k)
+                erlTxt += f_e7Nm(i) + " " + f_m(lv) + " "
+                // หลายเส้นในแท่งเดียว = เอาเส้นที่ข้ามทีหลังสุด (M15 หลังกว่า · แท่งเดียวกัน = เส้นไกลสุด)
+                if up and (k > kH or (k == kH and lv >= eHiP))
+                    kH   := k
+                    eHiN := f_e7Nm(i)
+                    eHiI := i
+                    eHiP := lv
+                if not up and (k > kL or (k == kL and lv <= eLoP))
+                    kL   := k
+                    eLoN := f_e7Nm(i)
+                    eLoI := i
+                    eLoP := lv
 
 // Swing ที่ยังไม่ถูกกวาด · ใกล้กัน ≤ eqTol × ATR = EQH/EQL (เป้า liquidity ซ้อน) · ถูกกวาด = ✓ ถึงสิ้นวัน
 // V3.0 สถานะกวาด/ทะลุ: q 0 ยังไม่แตะ · 1 รอ · 2 กวาดจริง · 3 ทะลุ · 4 กลับเข้าแบบอ่อน · x ไส้เกินสุด · w ไส้ยาว · ni/no ปิดใน/นอกติดกัน
@@ -1284,15 +1306,12 @@ float e7h = chS < 900 ? m15H : high
 float e7l = chS < 900 ? m15L : low
 float e7c = chS < 900 ? m15C : close
 float e7a = na(dAdr) ? atC : dAdr * 0.06   // V3.9 ATR M15 ≈ 6% ADR (ทุก TF เท่ากัน)
-// V4.1 กราฟ M30/H1: ไล่แท่ง M15 ข้างในแท่งกราฟ (ผลเท่ากราฟ M1–M15 · ขึ้นตอนแท่งกราฟปิด) · TF อื่นขอ TF กราฟ (เบา · ไม่ใช้)
-bool e7Lt = chS > 900   // V4.3 M30–D: กวาดจริง/ทะลุจากแท่ง M15 ข้างใน (ทุก TF ผลเท่ากัน)
-[l15o, l15h, l15l, l15c] = request.security_lower_tf(tk, e7Lt ? "15" : timeframe.period, [open, high, low, close])
 if e7On and calcOK
     // V4.6 เริ่มนับใหม่เมื่อเส้นเปลี่ยน หรือราคาข้ามเส้นครั้งแรกของวัน · ผลเดิมของ PWH/PWL/จันทร์ ค้างบนป้ายจนกว่าจะข้ามใหม่
     for i = 0 to 5
         float lv = f_e7Lv(i)
         float lo = e7L.get(i)
-        if na(lv) != na(lo) or (not na(lv) and lv != lo) or e7X.get(i) == time
+        if na(lv) != na(lo) or (not na(lv) and lv != lo) or nz(e7X.get(i)) == time
             e7S.set(i, E7.new())
             e7L.set(i, lv)
     int nB = e7Lt ? (time < last_bar_time - 691200000 ? 0 : barstate.isconfirmed ? l15c.size() : l15c.size() - 1) : e7Bar ? 1 : 0   // V4.3 แท่งยังไม่ปิด: ใช้ M15 ที่ปิดแล้ว · ย้อน 8 วัน
@@ -1304,7 +1323,7 @@ if e7On and calcOK
             float c0 = e7Lt ? l15c.get(k) : e7c
             for i = 0 to 5
                 float lv = f_e7Lv(i)
-                if not na(lv)
+                if not na(lv) and (nz(e7X.get(i)) != time or k >= e7K.get(i))   // แท่งที่ข้าม: เริ่มนับตั้งแต่ M15 ที่ข้าม
                     string r = f_e7(e7S.get(i), lv, i % 2 == 0 ? 1 : -1, o0, h0, l0, c0, e7a)
                     if r != ""
                         e7Txt += f_e7Nm(i) + " " + r + " "
@@ -1607,12 +1626,13 @@ f_pdAt(float p, int d, int t) =>
         if v.d == d and v.n <= t and p <= v.t + tl and p >= v.b - tl
             f := true
             break
-    for o in oz
-        if not f and o.s == (d < 0) and o.c <= t and p <= o.t + tl and p >= o.b - tl
-            f := true
-            break
+    if not fHi
+        for o in oz
+            if not f and o.s == (d < 0) and o.c <= t and p <= o.t + tl and p >= o.b - tl
+                f := true
+                break
     for m in ml
-        if not f and m.k * d < 0 and m.c <= t and math.abs(m.p - p) <= tl and f_vis(m.k, m.f)
+        if not f and (not fHi or m.f >= 60) and m.k * d < 0 and m.c <= t and math.abs(m.p - p) <= tl and f_vis(m.k, m.f)
             f := true
             break
     f
@@ -2564,7 +2584,7 @@ if (showDash or focus) and barstate.islast
     array<color>  vc = array.from(nc, f_dc(stDr), dpK == 6 or dpK == 9 ? color.orange : dpK == 3 or dpK == 5 ? f_dc(dpDr) : gc, alB ? cBu : alS ? cBe : gc, f_dc(pnD), not na(adU) and adU >= 90 ? color.orange : nc, amOn and chS <= 3600 ? f_dc(amDir) : nc, drIn ? f_dc(otLg) : nc, gc, nc, nc, nc, lsOK ? f_dc(-lsD) : gc, gc, nc, nc, nc, nc, psCol)
     lb.set(8, "A+ ①②③④")   // V3.6 แทนเส้นคั่นเดิม
     vl.set(8, apV)
-    tt.set(8, "คัดโซน 4 ด้าน (บริบท ไม่ใช่สัญญาณ) · ▲ ซื้อ / ▼ ขาย\n① ราคาอยู่ที่ FVG H1/H4 · OB · แนวรับ/ต้าน MSNR/QM ทิศเดียวกัน (≤ ตัวกรองตำแหน่ง × ATR) และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย) ของ Dealing Range (ไม่มี DR ใช้ TDO)\n② วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)\n③ London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.\n④ SSMT ✓ · PSP · 1st FVG ทิศเดียวกัน (IFVG = กลับทิศ · ใช้แล้วไม่นับ)")
+    tt.set(8, "คัดโซน 4 ด้าน (บริบท ไม่ใช่สัญญาณ) · ▲ ซื้อ / ▼ ขาย\n① ราคาอยู่ที่ FVG H1/H4 หรือแนวรับ/ต้าน MSNR/QM H1 ขึ้นไป ทิศเดียวกัน (≤ ตัวกรองตำแหน่ง × ATR) และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย) ของ Dealing Range (ไม่มี DR ใช้ TDO)\n② วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)\n③ London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.\n④ SSMT ✓ · PSP · 1st FVG ทิศเดียวกัน (IFVG = กลับทิศ · ใช้แล้วไม่นับ)")
     vc.set(8, apC)
     // V3.1 (G) แบบย่อ 10 แถว: หัว · สตอรี่ · ADR · AMD · Dealing Range · ล่าสุด · กำลังไป · True Open · SSMT · PSP
     array<int> rw = dashMd == "เต็ม" ? array.new<int>() : array.from(0, 1, 5, 6, 7, 8, 11, 12, 16, 17, 18)
