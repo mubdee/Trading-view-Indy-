@@ -586,7 +586,7 @@ type Hb
     float v10
     int   tc10
 // MSNR (A · V) + QM + Swing (ไส้) ของ TF นั้น
-f_msE(bool on, bool wk = true) =>   // wk = false: ไม่คำนวณ swing ไส้/ATR (M5/M15/M30 ไม่ใช้ · เบาลง)
+f_msE(bool on) =>
     // MSNR แบบกราฟ Line: A / V = จุดสูง / ต่ำของราคาปิด · QM ใช้ swing ราคาปิดเช่นกัน · ph / pl (ไส้) ใช้กับ ERL
     // on = false: TF นี้ไม่ได้ใช้บนกราฟนี้ · ข้ามการคำนวณ (ลดเวลา)
     float pa = na
@@ -614,10 +614,9 @@ f_msE(bool on, bool wk = true) =>   // wk = false: ไม่คำนวณ swin
     if on
         pa := ta.pivothigh(close, msLen, msLen)
         pv := ta.pivotlow(close, msLen, msLen)
-        if wk
-            ph := ta.pivothigh(high, msLen, msLen)
-            pl := ta.pivotlow(low, msLen, msLen)
-            at := ta.atr(14)
+        ph := ta.pivothigh(high, msLen, msLen)
+        pl := ta.pivotlow(low, msLen, msLen)
+        at := ta.atr(14)
         if not na(pa)
             if not na(qH) and pa > qH and qLB > qHB
                 qmS  := qH
@@ -647,7 +646,7 @@ f_msE(bool on, bool wk = true) =>   // wk = false: ไม่คำนวณ swin
 f_hs(Hb r) =>
     var array<Hb> hs = array.new<Hb>()
     int  w  = last_bar_time - f_wk()
-    bool nr = nz(time[4]) < w
+    bool nr = nz(time[4]) < w and r.d >= 3600000
     if nr and time >= last_bar_time - calcD * 86400000 * (r.d <= 3600000 ? 2 : r.d <= 14400000 ? 6 : 18)
         hs.push(r)
     nr and time_close + 2 * r.d >= w ? hs : na
@@ -688,9 +687,11 @@ f_psx(bool on) =>
         lwT := time[1 - ta.lowestbars(low, psLen)[1]]
         hiT := time[1 - ta.highestbars(high, psLen)[1]]
     [lw[1], hi[1], lwT[1], hiT[1]]
-f_htf(bool on, bool av = true) =>
-    Hb r = f_msE(on)
-    [lw, hi, lwT, hiT] = f_psx(on and av)   // H4 ไม่ใช้จุดสุด PSP
+f_htf() =>
+    int d0 = time_close - time
+    Hb  r  = f_msE(d0 != 900000)   // กราฟ M15: ช่อง M5 ไม่ใช้
+    bool av = d0 == 3600000   // เฉพาะ H1: จุดสุด PSP · A/V ที่แสดง
+    [lw, hi, lwT, hiT] = f_psx(av)
     // FVG แท่งกลาง [2] ต้องมีแรงพุ่ง: body > SMA5(body) · ไส้แต่ละข้าง < 36% ของ body · ปิดไปทางเดียวกับ gap
     float bd  = math.abs(close - open)
     float bdA = ta.sma(bd, 5)
@@ -720,7 +721,7 @@ f_htf(bool on, bool av = true) =>
     r.tc10 := time_close[avLen + 1]
     [r, f_hs(r)]
 f_m15(bool on) =>
-    Hb r = f_msE(on, false)
+    Hb r = f_msE(on)
     [s, sT, sB, d, dT, dB, oT] = f_obD()
     [r, s[1], sT[1], sB[1], d[1], dT[1], dB[1], oT[1]]
 f_pr1() => [open[1], close[1], time[1]]
@@ -780,25 +781,29 @@ string tf5  = chS <= 300 ? "5" : timeframe.period
 string tf30 = chS <= 1800 ? "30" : timeframe.period
 string tf60 = chS <= 3600 ? "60" : timeframe.period
 string tf240 = chS <= 14400 ? "240" : timeframe.period
-[u1, hs1] = request.security(tk, tf60, f_htf(true), lookahead = barmerge.lookahead_on, calc_bars_count = 700)
-[u4, hs4] = request.security(tk, tf240, f_htf(true, false), lookahead = barmerge.lookahead_on, calc_bars_count = 700)
+// V5.0 เรียกจุดเดียวใน 4 TF: H1 · H4 · M30 · M5 (TF ที่ต่ำกว่ากราฟ = ซ้ำ TF กราฟ ไม่คิดเพิ่ม)
+var array<Hb> U = array.new<Hb>(4)
+array<Hb> hs1 = na
+array<Hb> hs4 = na
+for [i, f] in array.from(tf60, tf240, tf30, tf5)
+    [h, l] = request.security(tk, f, f_htf(), lookahead = barmerge.lookahead_on, calc_bars_count = 700)
+    U.set(i, na(h) ? Hb.new() : h)   // ข้อมูล TF ใหญ่สั้นกว่ากราฟ (ช่วงต้น)
+    if i == 0
+        hs1 := l
+    if i == 1
+        hs4 := l
+Hb u1  = U.get(0)
+Hb u4  = U.get(1)
+Hb u30 = U.get(2)
+Hb u5  = U.get(3)
 [u15, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on, calc_bars_count = 900)
-Hb u30 = request.security(tk, tf30, f_msE(chS <= 1800, false), lookahead = barmerge.lookahead_on, calc_bars_count = 500)
-Hb u5 = if chS == 300   // V4.8 กราฟ M5 = แท่งกราฟเอง
-    f_msE(true, false)
-else
-    request.security(tk, tf5, f_msE(chS < 300, false), lookahead = barmerge.lookahead_on, calc_bars_count = 1000)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 700)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 900)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, uD1, hsD, dMnH, dMnL, dAfH, dAfL, dEr] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
 // ระยะรวมเส้น/ป้าย: 1.2% ของ ADR (คงที่ทุก TF) · ยังไม่มี ADR ใช้ input lvTol
 float lvTolV = na(dAdr) ? atC : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
 float lvTolD = math.max(nz(lvTolV, atC), atC * lvAtr)   // V2.3: ระยะรวมเส้นบนจอ (แสดงผลเท่านั้น)
-u1  := na(u1) ? Hb.new() : u1   // ข้อมูล TF ใหญ่สั้นกว่ากราฟ (ช่วงต้น)
-u4  := na(u4) ? Hb.new() : u4
 u15 := na(u15) ? Hb.new() : u15
-u30 := na(u30) ? Hb.new() : u30
-u5  := na(u5) ? Hb.new() : u5
 uD1 := na(uD1) ? Hb.new() : uD1
 f_nw(Hb u) =>
     int t = u.t
@@ -1602,9 +1607,7 @@ var bool  ssBu = false
 f_ev(array<Hb> a, int i, int t) => i < a.size() and a.get(i).t0 <= t ? a.get(i) : na   // แท่ง TF ใหญ่ที่ปิดก่อนเวลา t (ตอนเล่นประวัติ)
 bool st0 = calcOK and not calcOK[1]
 array<Hb> hq = array.new<Hb>()
-if st0
-    if na(hsD) or na(hs4) or na(hs1)
-        runtime.error("hist")
+if st0 and not na(hsD) and not na(hs4) and not na(hs1)
     for o in hsD
         if hs4.size() > 0 and o.t0 < hs4.first().t0
             hq.push(o)
@@ -2274,8 +2277,12 @@ string apNew = ""
 var int apPB = 0
 var int apPS = 0
 if barstate.islast and recOK and chS <= 3600 and not liteM1
-    apB := f_ap(1)
-    apS := f_ap(-1)
+    for d = 1 to -1 by 2
+        int n = f_ap(d)
+        if d > 0
+            apB := n
+        else
+            apS := n
     if barstate.isconfirmed
         apNew := (apB == 4 and apPB < 4 ? "▲ " : "") + (apS == 4 and apPS < 4 ? "▼ " : "")
         apPB := apB
@@ -2331,23 +2338,13 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
         f_lvOff(l, b)
 var array<line>  lvL  = array.new<line>()
 var array<label> lvLb = array.new<label>()
-var array<line>  msL = array.new<line>()
-var array<label> msB = array.new<label>()
-var array<line>  swL = array.new<line>()
-var array<label> swB = array.new<label>()
 var array<box>   tmpBx = array.new<box>()
 var array<line>  tmpLn = array.new<line>()
 var array<label> tmpLb = array.new<label>()
 if barstate.isfirst
-    for i = 0 to 15
-        lvL.push(f_nl(array.from(0, 3, 4, 5, 6).includes(i) ? line.style_solid : array.from(2, 7, 8, 12, 13).includes(i) ? line.style_dotted : line.style_dashed))
+    for i = 0 to 47
+        lvL.push(f_nl(line.style_solid))
         lvLb.push(f_nb())
-    for i = 1 to 20
-        msL.push(f_nl(line.style_solid))
-        msB.push(f_nb())
-    for i = 1 to 12
-        swL.push(f_nl(line.style_dashed))
-        swB.push(f_nb())
 f_adOk(float v, bool up) => na(dAdr) or na(v) ? true : up ? v <= tdL + dAdr : v >= tdH - dAdr   // V3.1 เป้าอยู่ในระยะ ADR ของวันนี้
 f_near(float y) => lvFar <= 0 or na(dAdr) or na(y) ? true : math.abs(y - close) <= lvFar * dAdr
 int xR = time + int(chS * 1000 * 12)   // ขอบขวากล่อง (12 แท่ง · ป้ายเส้นเริ่ม 19)
@@ -2381,15 +2378,14 @@ f_msCut(bool qm, bool up) =>
 f_msPick() =>
     array<int> out = array.new<int>()
     if ml.size() > 0
-        float mU = f_msCut(false, true)
-        float mD = f_msCut(false, false)
-        float qU = f_msCut(true, true)
-        float qD0 = f_msCut(true, false)
+        array<float> mc = array.new<float>()   // MSNR บน/ล่าง · QM บน/ล่าง
+        for i = 0 to 3
+            mc.push(f_msCut(i > 1, i % 2 == 0))
         array<float> cd = array.new<float>()
         array<int>   ci = array.new<int>()
         for [i, m] in ml
             bool q = math.abs(m.k) == 3
-            if na(m.u) and f_show(m.k, m.f) and math.abs(m.p - close) <= (m.p >= close ? (q ? qU : mU) : (q ? qD0 : mD))
+            if na(m.u) and f_show(m.k, m.f) and math.abs(m.p - close) <= mc.get((q ? 2 : 0) + (m.p >= close ? 0 : 1))
                 cd.push(math.abs(m.p - close))
                 ci.push(i)
         // V2.6 เรียงจากใกล้ราคาก่อน แล้วค่อยตัดที่ 16 (เดิมตัดตามลำดับใน array → เส้นใกล้สุดอาจหาย)
@@ -2489,20 +2485,36 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
         yHi := math.max(yHi, ml.get(ix).p)
         yLo := math.min(yLo, ml.get(ix).p)
     lvTolD := math.max(lvTolD, (yHi - yLo) * 0.016)
-    for i = 0 to 15
-        f_lv(lvL.get(i), lvLb.get(i), aO.get(i), aY.get(i), aT.get(i), aC.get(i), aX.get(i))
-    // Swing / EQH / EQL (ERL)
-    for j = 0 to 11
-        bool on = j < sp.size()
-        int  ix = on ? sp.get(j) : 0
-        Sw   w  = on ? sw.get(ix) : Sw.new()
-        bool fr = na(w.s)
-        f_lv(swL.get(j), swB.get(j), on, w.p, on ? f_swNm(w) + (fr ? "" : f_e7M(w.m.q, w.k)) : "", on ? color.new(cEr, fr ? 0 : 50) : color.gray, w.t, fr ? line.style_solid : line.style_dashed)
-    // MSNR / QM ที่ยังไม่ถูกใช้
-    for j = 0 to 19
-        bool on = j < pk.size()
-        Ml   m  = on ? ml.get(pk.get(j)) : Ml.new()
-        f_lv(msL.get(j), msB.get(j), on, m.p, on ? f_mlNm(m.k, m.f) : "", on ? (m.k > 0 ? msRes : msSup) : color.gray, m.t, line.style_solid)
+    // V5.0 ทุกเส้นใช้ชุดเดียว 48 เส้น: 0–15 หลัก · swing / EQH / EQL · MSNR / QM ที่ยังไม่ใช้
+    for i = 0 to 47
+        bool   on = i < 16 + sp.size() + pk.size()
+        float  y  = na
+        string t  = ""
+        color  c  = color.gray
+        int    x  = na
+        string st = line.style_solid
+        if i < 16
+            on := aO.get(i)
+            y  := aY.get(i)
+            t  := aT.get(i)
+            c  := aC.get(i)
+            x  := aX.get(i)
+            st := array.from(0, 3, 4, 5, 6).includes(i) ? st : array.from(2, 7, 8, 12, 13).includes(i) ? line.style_dotted : line.style_dashed
+        else if i < 16 + sp.size()
+            Sw   w  = sw.get(sp.get(i - 16))
+            bool fr = na(w.s)
+            y  := w.p
+            t  := f_swNm(w) + (fr ? "" : f_e7M(w.m.q, w.k))
+            c  := color.new(cEr, fr ? 0 : 50)
+            x  := w.t
+            st := fr ? st : line.style_dashed
+        else if on
+            Ml m = ml.get(pk.get(i - 16 - sp.size()))
+            y  := m.p
+            t  := f_mlNm(m.k, m.f)
+            c  := m.k > 0 ? msRes : msSup
+            x  := m.t
+        f_lv(lvL.get(i), lvLb.get(i), on, y, t, c, x, st)
     // กล่อง OB · FVG · Gap และเส้น C.E. · PSP (สร้างใหม่ทุกครั้ง)
     while tmpBx.size() > 0
         tmpBx.pop().delete()
@@ -2513,15 +2525,13 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
     if not focus
         f_v31Draw()
         if obOn and oz.size() > 0
-            if obC
-                f_obDraw(obTfC)
-            if ob15 and obM
-                f_obDraw("M15")
+            for i = 0 to 1
+                if i == 0 ? obC : ob15 and obM
+                    f_obDraw(i == 0 ? obTfC : "M15")
         if fvOn and fv.size() > 0
-            if fvH1
-                f_fvDraw("H1")
-            if fvHi
-                f_fvDraw(hiN)
+            for i = 0 to 1
+                if i == 0 ? fvH1 : fvHi
+                    f_fvDraw(i == 0 ? "H1" : hiN)
         if fpOn and h1OK
             for k = 0 to 1
                 if fpDy.get(k) == dId and not na(fpX.get(k)) and not fpUs.get(k)
