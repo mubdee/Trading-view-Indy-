@@ -3,6 +3,8 @@
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
 indicator("QT CONTEXT V4.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 2100, behind_chart = false)
+var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
+varip int zMs = 0
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -148,7 +150,7 @@ focus  = input.bool(false, "โหมดโฟกัส: กราฟแสด�
 dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "เต็ม = ระดับราคา · เช็กลิสต์ A+ · รอบ QT (▲ ฝั่งซ้าย ▼ ฝั่งขวา)\nย่อ = เป้า · ปัจจัยหนุน · ERL/โซนใกล้สุด · A+ · รออะไร · เวลา")
 
 G8 = "⑧ CISD · SMT-Fill · C2 (กราฟ M5 / M15)"
-enCi = input.bool(true, "เส้น CISD (TF กราฟ)", group = G8, tooltip = "V4.5 หลังกวาด ERL วันนี้ (ตัวเดียวกับแถว ล่าสุด): ราคาเปิดของชุดแท่งที่พาไปถึงจุดกวาด\nเส้นประ = รอ · เส้นทึบ ✓ = แท่งปิดทะลุแล้ว มีแรงพุ่ง (ตัวกรอง CISD ③) และปิดกลับในเส้น ERL ที่กวาด\n\"✓ รอกลับ…\" = ปิดทะลุเส้น CISD แล้ว แต่ยังไม่กลับเข้าในเส้น ERL ที่กวาด\nทะลุแล้วปิดกลับ = CISD เดิมเสีย เส้นย้ายไปชุดแท่งที่พาไปถึงจุดสุดของขาล่าสุด\nจุดสุดใหม่ = เริ่มนับใหม่ · กวาด ERL อีกฝั่ง หรือขึ้นวันใหม่ = จบ")
+enCi = input.bool(true, "เส้น CISD (TF กราฟ)", group = G8, tooltip = "V4.5 หลังกวาด ERL วันนี้ (ตัวเดียวกับแถว ล่าสุด): ราคาเปิดของชุดแท่งที่พาไปถึงจุดกวาด\nเส้นประ = รอ · เส้นทึบ ✓ = แท่งปิดทะลุแล้ว มีแรงพุ่ง (ตัวกรอง CISD ③) และปิดกลับในเส้น ERL ที่กวาด\n\"✓ รอกลับ…\" = ปิดทะลุเส้น CISD แล้ว แต่ยังไม่กลับเข้าในเส้น ERL ที่กวาด\nหลังทะลุแล้วเกิด CISD สวนทาง (ปิดเลยราคาเปิดของชุดแท่งที่พาทะลุ) = CISD เดิมจบ เส้นย้ายไปชุดแท่งของขาล่าสุด\nจุดสุดใหม่ = เริ่มนับใหม่ · กวาด ERL อีกฝั่ง หรือขึ้นวันใหม่ = จบ")
 enSf = input.bool(true, "FVG ของแรงพุ่งหลังกวาด + ป้าย SMT-Fill", group = G8, tooltip = "ไส้แตะ = หายจากกราฟทันที (ข้างในยังใช้หา C2 / SMT-Fill ต่อ)\nSMT-Fill = ตัวหลักกับคู่เทียบมี FVG พร้อมกัน แต่เติมไม่เท่ากัน (แตะ / 50% / เต็ม) · ป้ายบนกล่อง = คู่เทียบแตะก่อน · ตัวหลักแตะก่อน = ดูแถว CISD ใน Dashboard")
 enC2 = input.bool(true, "เส้น C2 (จุดวาง SL)", group = G8, tooltip = "หลัง CISD ✓: ราคาย่อถึง FVG หรือเส้น CISD แล้วแท่งกวาดไส้แท่งก่อน (C1) ปิดกลับ โดยไม่เลยจุดกวาดแรก และขัดกับคู่เทียบ (PSP / SMT / Fill)\nขึ้นเมื่อแท่ง C2 ปิด (ไม่ repaint) · ราคาเลย C2 = ลบ รอ C2 ใหม่ · เป็นจุดอ้างอิง ไม่ใช่สัญญาณเข้า")
 enSm = input.bool(true, "แสดงเฉพาะเมื่อจุดกวาดมี SSMT / PSP ทิศเดียวกัน", group = G8, tooltip = "นับ SSMT / PSP ที่กำลังเกิดและผ่านตัวกรอง ③ ด้วย (สุดท้ายไม่ผ่าน = เลิกแสดง) · ปิด = แสดงทุกครั้งที่กวาด ERL")
@@ -221,7 +223,9 @@ f_ln(int st, int n) =>
     s
 
 f_tfn(int tf) => tf == 1440 ? "D" : tf == 240 ? "H4" : tf == 60 ? "H1" : "M" + str.tostring(tf)
-int nyD0 = timestamp(NY, year(time + 21600000, NY), month(time + 21600000, NY), dayofmonth(time + 21600000, NY), 0, 0)   // V3.1 เที่ยงคืน NY ของวันเทรดนี้ (คำนวณครั้งเดียว)
+var int nyD0 = na
+if na(nyD0) or time + 21600000 >= nyD0 + 82800000   // V4.8 คิดใหม่เฉพาะตอนใกล้ขึ้นวัน
+    nyD0 := timestamp(NY, year(time + 21600000, NY), month(time + 21600000, NY), dayofmonth(time + 21600000, NY), 0, 0)   // V3.1 เที่ยงคืน NY ของวันเทรดนี้ (คำนวณครั้งเดียว)
 f_nm(int m) => f_th(nyD0 + (m - 360) * 60000)   // นาทีนับจาก 18:00 NY → เวลาไทย
 f_d1(float v) => str.tostring(v, close >= 100 ? "0.0" : format.mintick)
 
@@ -322,8 +326,13 @@ f_toLT() =>
         cO := open
         cT := time
     [aO, aT, bO, bT, cO, cT]
-// กราฟต่ำกว่า H1 ไม่ใช้ค่านี้ → ขอ D (เบาสุด) แทน
-[lwO0, lwT0, ldO0, ldT0, lsO0, lsT0] = request.security(syminfo.tickerid, ltOn ? "15" : "D", f_toLT(), ignore_invalid_symbol = true)
+// กราฟต่ำกว่า H1 ไม่ใช้ค่านี้ → ไม่ขอข้อมูล (V4.8)
+float nF = na
+int   nI = na
+[lwO0, lwT0, ldO0, ldT0, lsO0, lsT0] = if ltOn
+    request.security(syminfo.tickerid, "15", f_toLT(), ignore_invalid_symbol = true)
+else
+    [nF, nI, nF, nI, nF, nI]
 f_inBar(int t) => ltOn and not na(t) and t >= time and t < time_close
 float lwO = f_inBar(lwT0) ? lwO0 : na
 int   lwT = f_inBar(lwT0) ? lwT0 : na
@@ -722,7 +731,10 @@ string tf240 = chS <= 14400 ? "240" : timeframe.period
 [h4A, h4V, h4Tp, h4C, h4H, h4L, h4T, h4Ph, h4Pl, h4At, h4O, h4fU, h4fE, h4fUT, h4fUB, h4fET, h4fEB, h4fT, h4Lw, h4Hi, h4LwT, h4HiT, h4Tc, h4qS, h4qB, h4qSt, h4qBt, h4A10, h4V10, h4Tc10] = request.security(tk, tf240, f_htf(true, false), lookahead = barmerge.lookahead_on)
 [m15C, m15H, m15L, m15T, m15qS, m15qB, m15qSt, m15qBt, m15O, m15Lw, m15Hi, m15LwT, m15HiT, m15sS, m15sT, m15sB, m15dD, m15dT, m15dB, m15oT, m15A, m15V, m15Tc] = request.security(tk, tf15, f_m15(chS <= 900), lookahead = barmerge.lookahead_on)
 [m30C, m30H, m30L, m30T, m30qS, m30qB, m30qSt, m30qBt, m30A, m30V, m30Tc, m30O] = request.security(tk, tf30, f_qm(chS <= 1800), lookahead = barmerge.lookahead_on)
-[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt, m5A, m5V, m5Tc, m5O] = request.security(tk, tf5, f_qm(chS <= 300), lookahead = barmerge.lookahead_on)
+[m5C, m5H, m5L, m5T, m5qS, m5qB, m5qSt, m5qBt, m5A, m5V, m5Tc, m5O] = if chS == 300   // V4.8 กราฟ M5 = แท่งกราฟเอง
+    f_qm(true)
+else
+    request.security(tk, tf5, f_qm(chS < 300), lookahead = barmerge.lookahead_on)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, dA, dV, dC, dMt, dqS, dqB, dqSt, dqBt, dTc, dMnH, dMnL, dAfH, dAfL, dEr] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
@@ -775,7 +787,10 @@ if chS < 900 and m15New and not na(m15C) and not na(m15O)
         m15Lp1 := m15L
 bool m5New  = not na(m5T) and m5T != nz(m5T[1])
 // OB ของ TF กราฟ (แท่งปิดแล้ว)
-[cS, cST, cSB, cDD, cDT, cDB, cOT] = f_obD()
+[cS, cST, cSB, cDD, cDT, cDB, cOT] = if recOK
+    f_obD()
+else
+    [false, nF, nF, false, nF, nF, nI]
 
 // ═══════════════════════════ OB TF กราฟ + M15 (12 · แบบ QT FRACTAL) ═══════════════════════════
 // V4.0 OB หนึ่งโซน: t/b บน/ล่าง · s supply · x เวลาแท่ง OB · c เวลาที่เพิ่ม · f TF · u เวลาที่แตะ (na = สด · แตะ = กล่องจาง ✓)
@@ -1780,7 +1795,7 @@ type Cg
     int   x
     int   l  = 0
     int   pl = 0
-// st: 0 ไม่มี · 1 รอ CISD · 2 CISD ✓ รอ C2 · 3 มี C2 | e เส้น ERL · x/xT จุดกวาด · lv/lT CISD · m จุดสุดของขาที่ตั้งเส้น CISD · br ปิดทะลุเส้น CISD แล้ว · sm มี SSMT/PSP · tg ย่อถึง FVG · hp สูงสุดของการย่อ · tr จุดสุดฝั่งเป้า · c/cT/cN C2
+// st: 0 ไม่มี · 1 รอ CISD · 2 CISD ✓ รอ C2 · 3 มี C2 | e เส้น ERL · x/xT จุดกวาด · lv/lT CISD · m จุดสุดของขาที่ตั้งเส้น CISD · br ปิดทะลุเส้น CISD แล้ว · q/o จุดไกลสุดหลังทะลุ / ราคาเปิดของชุดแท่งที่พาไป · sm มี SSMT/PSP · tg ย่อถึง FVG · hp สูงสุดของการย่อ · tr จุดสุดฝั่งเป้า · c/cT/cN C2
 type Cs
     int    st = 0
     int    s  = 0
@@ -1791,6 +1806,8 @@ type Cs
     int    lT
     float  m
     bool   br = false
+    float  q
+    float  o
     int    sm = 0
     bool   tg = false
     float  hp
@@ -1826,7 +1843,7 @@ if csOn and recOK and barstate.isconfirmed and time > last_bar_time - 129600000 
             cs.sm := 0
             cs.al := false
             cg.clear()
-        else if cs.br and cl > cs.lv   // V4.8 เคยปิดทะลุเส้น CISD แล้วปิดกลับ = CISD เดิมเสีย → ตั้งจากขาใหม่
+        else if cs.br and cl > cs.o   // V4.8 ปิดกลับเลยราคาเปิดของชุดแท่งที่พาทะลุ (CISD สวนทาง) = CISD เดิมจบ → ตั้งจากขาใหม่
             cs.m := na
         // V4.8 เส้น CISD = ราคาเปิดของชุดแท่งที่พาไปถึงจุดสุดของขานี้ (ขยับตามจนกว่าจะปิดทะลุ)
         if cs.st == 1
@@ -1835,7 +1852,12 @@ if csOn and recOK and barstate.isconfirmed and time > last_bar_time - 129600000 
                 cs.lv := s > 0 ? nz(upRunO, open) : -nz(dnRunO, open)
                 cs.lT := nz(s > 0 ? upRunT : dnRunT, time)
                 cs.br := false
-            cs.br := cs.br or cl < cs.lv
+            if not cs.br and cl < cs.lv
+                cs.br := true
+                cs.q  := na
+            if cs.br and (na(cs.q) or mlo < cs.q)
+                cs.q := mlo
+                cs.o := s > 0 ? nz(dnRunO, open) : -nz(upRunO, open)
         if cs.sm < 2   // V4.7 นับเฉพาะที่ผ่านตัวกรอง ③: 1 กำลังเกิด (สุดท้ายไม่ผ่าน = เลิกนับ) · 2 ยืนยันแล้ว (ล็อก)
             cs.sm := 0
             for i = 0 to 3
@@ -1934,8 +1956,9 @@ f_amd(int cyc, int q, bool on) =>
             if math.abs(sx) == 1 and q == (sd != 0 ? 2 : 3) and (sx > 0 ? low < lx : high > hx)
                 dn := true
     [ok, sd, rt, h1, l1, t1, s3, dn]
-[amDok, amDsd, amDrt, amDh, amDl, amDt, amD3, amDdn] = f_amd(dId, qD, amOn and chS <= 3600)
-[amSok, amSsd, amSrt, _a1, _a2, _a3, amS3, amSdn] = f_amd(uD, qS, amOn and chS <= 1800)
+bool dyOK = amOn and time > last_bar_time - 345600000   // V4.8 AMD ใช้แค่รอบวันนี้ (4 วันล่าสุด)
+[amDok, amDsd, amDrt, amDh, amDl, amDt, amD3, amDdn] = f_amd(dId, qD, dyOK and chS <= 3600)
+[amSok, amSsd, amSrt, _a1, _a2, _a3, amS3, amSdn] = f_amd(uD, qS, dyOK and chS <= 1800)
 f_amTx(bool ok, int sd, int s3, bool rt, bool dn, int q) =>   // V4.7 สั้นลง · "?" = ยังไม่ปิดกลับเข้ากรอบที่กวาด
     int    x = sd != 0 ? sd : s3
     string a = x > 0 ? "▼" : "▲"
@@ -2603,13 +2626,15 @@ if (showDash or focus) and barstate.islast
             string a = array.from("รอ Asia " + f_nm(120), "Asia ขยาย" + ar, "Asia สร้างกรอบ", "Trend" + ar, "Asia ขยาย แต่สวน", "Classic" + ar, "⚠ London Ext" + ar, "London ยังไม่กวาด", "", "⚠ Search & Destroy").get(dpK)
             string b = array.from("—", "รอ London พัก", "รอ London " + f_nm(360), "NY ไปต่อ" + ar, "ไม่ชัด", "NY กลับตัว" + ar, "NY AM มักพัก", "รอกวาด Asia", "", "งด / ลดเสี่ยง").get(dpK)
             f_rw("Profile", a, b, f_ca(a), f_ca(b), "Asia " + f_nm(120) + "–" + f_nm(360) + " · London ถึง " + f_nm(dpNyM) + " · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · Search & Destroy: กวาดสองฝั่ง → งด")
+    if zMs == 0
+        zMs := timenow - zT0
     if showDash
         int   z  = dashSz == "Tiny" ? 8 : dashSz == "Small" ? 10 : 12
         color hb = cx ? hC : (tgD > 0 and ssBu and not ssBe) or (tgD < 0 and ssBe and not ssBu) ? color.new(hC, 85) : color.new(chart.fg_color, 95)
         if not na(td)
             td.delete()
         td := table.new(f_pos(), 3, DR.size() + 2, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 75), frame_width = 1, border_width = 0)
-        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว", true)
+        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms", true)
         f_cel(1, 2, 0, f_th(timenow) + (full ? " · คู่ " + syminfo.ticker(pSym) : na(adU) ? "" : " · ADR " + str.tostring(adU, "#") + "%") + (pairOK ? "" : " ไม่มีข้อมูล"), gc, z, na, text.align_right, "", false)
         string hT = "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เติม IRL ฝั่งตรงข้าม → ERL ฝั่งนั้น · ไม่ใช่สัญญาณเข้า\nแถบเทา = ยังไม่ยืนยัน · แถบสีอ่อน = SSMT ไปทางเดียวกัน · แถบเข้ม ⚑ = บริบทครบ (กวาดจริงใน killzone + SSMT/PSP ทิศเดียวกัน)"
         color  bc = cx ? chart.bg_color : hC
