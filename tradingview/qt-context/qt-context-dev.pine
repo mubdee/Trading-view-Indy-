@@ -1769,7 +1769,7 @@ f_cgL(float v, float n, float f) => na(n) ? 0 : v >= f ? 3 : v >= (n + f) / 2 ? 
 f_cgS(Cg g) => not na(g.pn) and g.l != g.pl   // SMT-Fill
 string c2New = ""
 bool csOn = chS <= 900 and not liteM1
-if csOn and recOK and barstate.isconfirmed
+if csOn and recOK and barstate.isconfirmed and time > last_bar_time - 129600000   // รีเซ็ตทุกวัน → คิดแค่ 36 ชม.ล่าสุด (เบา)
     bool nwS = lsD != 0 and erT == time   // แท่งนี้กวาด ERL
     if dayChg and not nwS
         cs.st := 0
@@ -2126,7 +2126,7 @@ f_nth(array<float> d, int n) =>
     n > 0 and d.size() > 0 ? d.get(math.min(n, d.size()) - 1) : -1.0
 // V4.0 กล่อง / เส้นกลาง ชั่วคราว (สร้างใหม่ทุกรอบวาด)
 f_bx(int x, float t, float b, color c, int tr, color bc, string tx, string ha, string va) => tmpBx.push(box.new(x, t, xR, b, xloc = xloc.bar_time, bgcolor = color.new(c, tr), border_color = bc, text = tx, text_size = size.tiny, text_color = color.new(c, 30), text_halign = ha, text_valign = va))
-f_csLb(float y, string t, string e, color c, bool dn) => tmpLb.push(label.new(time + chS * 1000, y, t + f_m(y) + e, xloc = xloc.bar_time, style = dn ? label.style_label_upper_left : label.style_label_lower_left, color = #00000000, textcolor = c, size = size.tiny))
+f_csLb(int x, float y, string t, string e, color c, bool dn) => tmpLb.push(label.new(x, y, t + f_m(y) + e, xloc = xloc.bar_time, style = dn ? label.style_label_upper_left : label.style_label_lower_left, color = #00000000, textcolor = c, size = size.tiny))
 f_cl(int x, float y, color c, string st) => tmpLn.push(line.new(x, y, xR, y, xloc = xloc.bar_time, color = c, style = st))
 // MSNR (A · V · RBS · SBR) และ QM แยกกลุ่ม: กลุ่มละ msN เส้นที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ + ที่ใช้แล้ววันนี้ (สูงสุด 4)
 f_msCut(bool qm, bool up) =>
@@ -2304,10 +2304,10 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
                     f_bx(g.x, cs.s * (sB ? g.f : g.n), cs.s * (sB ? g.n : g.f), cc, 85, color.new(cc, 50), "FVG " + obTfC + (f_cgS(g) ? " · SMT-Fill" : ""), text.align_left, text.align_center)
             if enCi
                 f_cl(cs.lT, cs.s * cs.lv, cc, cs.st > 1 ? line.style_solid : line.style_dashed)
-                f_csLb(cs.s * cs.lv, "CISD" + ar, cs.st > 1 ? " ✓" : " …", cc, sB)
+                f_csLb(cs.lT, cs.s * cs.lv, "CISD" + ar, cs.st > 1 ? " ✓" : " …", cc, sB)
             if enC2 and cs.st == 3
                 f_cl(cs.cT, cs.s * cs.c, color.orange, line.style_solid)
-                f_csLb(cs.s * cs.c, "C2" + ar + "SL ", cs.cN, color.orange, not sB)
+                f_csLb(cs.cT, cs.s * cs.c, "C2" + ar + "SL ", cs.cN, color.orange, not sB)
         for i = 0 to 2
             if psLn and f_pa(i)
                 tmpLn.push(line.new(PS.get(i).x1, PS.get(i).p1, PS.get(i).x2, PS.get(i).p2, xloc = xloc.bar_time, color = psCol, width = 1))
