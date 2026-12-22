@@ -2058,7 +2058,7 @@ f_ctx() =>
 string pzF = close >= 100 ? "0.00" : format.mintick
 f_pz(float v) => str.tostring(v, pzF)
 f_tw(int t) => na(t) ? "" : str.format_time(t, t >= dayT ? " HH:mm" : " dd/MM", "Asia/Bangkok")
-f_j(string a, string b) => a == "" or b == "" ? a + b : a + (str.length(a) + str.length(b) > (str.contains(a, "\n") ? 46 : 22) ? "\n" : " · ") + b
+f_j(string a, string b, string sp = " · ", int n = 22) => a == "" or b == "" ? a + b : a + (str.length(a + b) > (str.contains(a, "\n") ? n * 2 : n) ? "\n" : sp) + b   // ยาวเกิน n ตัวอักษร = ขึ้นบรรทัดใหม่
 f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
     string t = ""
     int    n = 0
@@ -2497,7 +2497,9 @@ if (showDash or focus) and barstate.islast
     float  tg   = not lsOK or (lsQ <= 1 and not pdT) ? na : eF ? e1 : irl or (na(fe) and not lsBo) ? ip : fe
     string tgN  = eF ? (up ? euN : edN) : irl or na(fe) ? ipN : feN
     int    tgD  = na(tg) ? 0 : tg > close ? 1 : -1
-    string cH   = not lsOK ? "ยังไม่กวาด ERL วันนี้ · รอ ▲ " + f_or(euN) + " / ▼ " + f_or(edN) : lsN + (lsQ == 3 ? " ทะลุ" : "") + f_tw(erT) + (lsQ == 2 ? " ✓" : lsQ == 4 ? " ~" : lsQ <= 1 ? " …" : "") + (na(liT) ? "" : " → เติม " + liN + f_tw(liT) + " ✓") + (tgD == 0 ? (lsQ <= 1 ? " → รอผล: กวาดจริง / ทะลุ" : "") : (pdT and na(liT) and (lsBo or lsQ <= 1) ? " → ต่ออีกนิดได้" : "") + " → " + tgN + (irl and (eF ? ipN : feN) != "" ? " → " + (eF ? ipN : feN) : "") + (f_adOk(tg, tgD > 0) ? "" : " · เกิน ADR"))
+    string cH   = not lsOK ? "ยังไม่กวาด ERL วันนี้" : lsN + (lsQ == 3 ? " ทะลุ" : "") + f_tw(erT) + (lsQ == 2 ? " ✓" : lsQ == 4 ? " ~" : lsQ <= 1 ? " …" : "")
+    for x in array.from(not lsOK ? "รอ ▲ " + f_or(euN) + " / ▼ " + f_or(edN) : na(liT) ? "" : "→ เติม " + liN + f_tw(liT) + " ✓", lsOK and tgD == 0 and lsQ <= 1 ? "→ รอผล: กวาดจริง / ทะลุ" : tgD != 0 and pdT and na(liT) and (lsBo or lsQ <= 1) ? "→ ต่ออีกนิดได้" : "", tgD == 0 ? "" : "→ " + tgN, irl and tgD != 0 and (eF ? ipN : feN) != "" ? "→ " + (eF ? ipN : feN) : "", f_adOk(tg, tgD > 0) ? "" : "· เกิน ADR")
+        cH := f_j(cH, x, " ", full ? 46 : 34)
     bool   cx   = ctxT >= dayT and ctxD == tgD and tgD != 0
     color  hC   = tgD > 0 ? tU : tgD < 0 ? tD : nc
     // ปัจจัยหนุนแต่ละฝั่ง (ไม่ให้คะแนน)
