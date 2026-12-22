@@ -1331,12 +1331,12 @@ var int dpNyM = dpNy == "09:30 NY (ดัชนี)" ? 930 : dpNy == "06:00 NY (
 // 1 Asia ขยาย · 2 Asia สร้างกรอบ · 3 Trend · 4 Asia ขยาย แต่ London สวน · 5 Classic · 6 London Ext · 7 London ยังในกรอบ · 9 Search & Destroy
 f_dpk(float aH, float aL, float aO, float aC, float lH, float lL, float nH, float nL, float ad, float ax, float lx) =>
     float aR = aH - aL
-    int   aD = aC > aO ? 1 : aC < aO ? -1 : 0
+    int   amD = aC > aO ? 1 : aC < aO ? -1 : 0
     bool  aX = aR >= ax * ad
     bool  lU = lH > aH
     bool  lD = lL < aL
-    int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (aD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= lx * ad ? 6 : 5) : 7
-    int   d  = k == 1 or k == 3 ? aD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
+    int   k  = na(aH) or na(ad) ? 0 : (nH > lH and nL < lL) or (lU and lD) ? 9 : na(lH) ? (aX ? 1 : 2) : aX ? (lH - lL < aR and not (amD > 0 ? lD : lU) ? 3 : 4) : lU or lD ? (lH - lL >= lx * ad ? 6 : 5) : 7
+    int   d  = k == 1 or k == 3 ? amD : k == 5 ? (lD ? 1 : -1) : k == 6 ? (lD ? -1 : 1) : 0
     [k, d]
 var float asH = na
 var float asL = na
@@ -1489,8 +1489,8 @@ type Am
     int   s3 = 0
     bool  rt = false
     bool  dn = false
-var Am aD = Am.new()   // วัน
-var Am aS = Am.new()   // 6 ชม.
+var Am amD = Am.new()   // วัน
+var Am amS = Am.new()   // 6 ชม.
 f_swp(int s, bool uh, bool ul) => s == 0 ? (uh and ul ? 2 : uh ? 1 : ul ? -1 : 0) : (s == 1 and ul) or (s == -1 and uh) ? 2 : s
 f_amd(Am a, int cyc, int q, Bx b, bool ev) =>
     int   sx = a.sd != 0 ? a.sd : a.s3
@@ -1818,7 +1818,7 @@ if calcOK
             gO.oD := 0
         if on and not hs and h1OK
             for i = 0 to 1
-                f_amd(i == 0 ? aD : aS, i == 0 ? dId : dId * 10 + zD, i == 0 ? zD : zS, b, ev)
+                f_amd(i == 0 ? amD : amS, i == 0 ? dId : dId * 10 + zD, i == 0 ? zD : zS, b, ev)
         // ── 1st FVG (London · NY AM) ──
         if fpOn and rec
             Bx z = fp5 ? (q == 0 and m5New ? Bx.new(u5.o, u5.h, u5.l, u5.c, u5.t) : na) : ev ? b : na
@@ -2135,7 +2135,7 @@ f_amTx(Am a, int q) =>   // V4.7 สั้นลง · "?" = ยังไม่�
     int    x = a.sd != 0 ? a.sd : a.s3
     string w = x > 0 ? "▼" : "▲"
     not a.ok ? "รอรอบใหม่" : q == 0 ? "รอ Q2" : x == 0 ? (q == 1 ? "Q2 ยังไม่กวาด Q1" : q == 2 ? "XAMD? รอ Q3 กวาด" : "ไม่ชัด") : x == 2 ? "กวาดสองฝั่ง → งด" : a.sd != 0 and q == 3 ? "AMDX · Q3 " + (a.dn ? "✓" : "✗") + " · Q4 = X" : (a.sd != 0 ? "AMDX" : "XAMD") + (a.rt ? "" : "?") + " · " + (a.sd != 0 ? "Q3" : "Q4") + " คาด " + w + (a.dn ? " ✓" : "")
-int amX   = not aD.ok ? 0 : math.abs(aD.sd) == 1 ? -aD.sd : aD.sd == 0 and math.abs(aD.s3) == 1 ? -aD.s3 : 0   // ทิศที่คาดหลัง manipulation (AMDX/XAMD)
+int amX   = not amD.ok ? 0 : math.abs(amD.sd) == 1 ? -amD.sd : amD.sd == 0 and math.abs(amD.s3) == 1 ? -amD.s3 : 0   // ทิศที่คาดหลัง manipulation (AMDX/XAMD)
 // V4.3 ★QT = SSMT 6 ชม. ยืนยันใน Q2/Q3 ของวันนี้ ทิศเดียวกับ AMD
 f_qtS(Smt r, int d) => amX == d and r.st > 0 and r.ok and int(r.uid / 100) == dId and (int(r.uid / 10) % 10 == 1 or int(r.uid / 10) % 10 == 2)   // ทิศที่คาดหลัง manipulation ของวัน
 
@@ -2426,13 +2426,13 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
     lvB.clear()
     lvN.clear()
     bool  dOK = not focus   // V3.1 โหมดโฟกัส: เหลือแค่ True Open
-    bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and aD.ok   // V3.3 กรอบ Q1 · EQ DR · Asia เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
+    bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and amD.ok   // V3.3 กรอบ Q1 · EQ DR · Asia เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
     bool  aAs = dOK and sesOn and chS <= 3600
     aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
-    aY = array.from(wto, tdo, sto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, (drH + drL) / 2, aD.h1, aD.l1, asH, asL)
-    aT = array.from("TWO", "TDO", "TSO", "PDH" + (sPDH ? f_e7M(e7S.get(0).q, 1) : ""), "PDL" + (sPDL ? f_e7M(e7S.get(1).q, -1) : ""), "PWH" + (sPWH ? f_e7M(e7S.get(2).q, 1) : ""), "PWL" + (sPWL ? f_e7M(e7S.get(3).q, -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7S.get(4).q, 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7S.get(5).q, -1) : ""), "EQ DR " + hiN + "", "Q1 H" + (aD.sd == 1 or aD.sd == 2 ? " ✓" : ""), "Q1 L" + (aD.sd == -1 or aD.sd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
+    aY = array.from(wto, tdo, sto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, (drH + drL) / 2, amD.h1, amD.l1, asH, asL)
+    aT = array.from("TWO", "TDO", "TSO", "PDH" + (sPDH ? f_e7M(e7S.get(0).q, 1) : ""), "PDL" + (sPDL ? f_e7M(e7S.get(1).q, -1) : ""), "PWH" + (sPWH ? f_e7M(e7S.get(2).q, 1) : ""), "PWL" + (sPWL ? f_e7M(e7S.get(3).q, -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7S.get(4).q, 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7S.get(5).q, -1) : ""), "EQ DR " + hiN + "", "Q1 H" + (amD.sd == 1 or amD.sd == 2 ? " ✓" : ""), "Q1 L" + (amD.sd == -1 or amD.sd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
-    aX = array.from(wtoT, tdoT, stoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, math.min(drHT, drLT), aD.t1, aD.t1, asT, asT)
+    aX = array.from(wtoT, tdoT, stoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, math.min(drHT, drLT), amD.t1, amD.t1, asT, asT)
     array<int> sp = swOn and not focus ? f_swPick() : array.new<int>()
     array<int> pk = (msOn or qmOn) and not focus ? f_msPick() : array.new<int>()
     // V3.3 ระยะรวมป้าย ≥ 1.6% ของช่วงราคาที่วาดจริง (≈ ความสูงตัวอักษรเมื่อกราฟย่อพอดีเส้น) → ป้ายไม่ซ้อนกัน
@@ -2698,8 +2698,8 @@ if (showDash or focus) and barstate.islast
     f_rw("ถัดไป", (full ? qN.get((qDn + 1) % 4) : "Q" + str.tostring((qDn + 1) % 4 + 1)) + " " + f_nm(360 * (qDn + 1)), "Q" + str.tostring((qSn + 1) % 4 + 1) + " " + f_nm(360 * qDn + 90 * (qSn + 1)), nc, nc, "Q ถัดไป (เวลาไทย)")
     if full
         if amOn and chS <= 3600
-            string a = f_amTx(aD, qDn)
-            string b = f_amTx(aS, qSn)
+            string a = f_amTx(amD, qDn)
+            string b = f_amTx(amS, qSn)
             f_rw("AMD", a, b, f_ca(a), f_ca(b), "AMDX: Q1 สะสม → Q2 หลอก (กวาดกรอบ Q1) → Q3 กระจายฝั่งตรงข้าม → Q4 = X (กลับตัว/ไปต่อ)\nXAMD: Q2 ไม่กวาด Q1 → Q3 หลอก (กวาดกรอบ Q2) → Q4 กระจาย\n? = ยังไม่ปิดกลับเข้ากรอบที่กวาด · ✓/✗ = ช่วงกระจายไปถึงอีกฝั่งของกรอบหรือไม่\nทดสอบทอง 2024/2025 ได้ราวสุ่ม → ใช้เล่าเรื่อง")
         // Chain / ⚡ ถัดไป (มองล่วงหน้า 36 ชม.)
         [chL, chB] = f_chain(qWn, qDn, qSn, qUn)
