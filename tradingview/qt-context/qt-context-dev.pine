@@ -485,6 +485,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, int qi) =>
             r.cisd   := chS < 900 ? na : cR
             r.e15    := t15   // ≤ M15: ระดับใหม่มาจากแท่ง M15 ที่มีจุดสุดเมื่อปิด (V2.7)
             r.cU     := false   // จุดสุดใหม่ = เริ่มรอ CISD ใหม่
+            r.lF     := false   // V4.6 และต้องปิดกลับในเส้น ERL ใหม่ (ป้าย L)
             if not na(r.ln)
                 r.ln.set_xy2(bar_index, s * mh)
         // V2.5 CISD ยืนยัน SSMT: แท่งปิดทะลุ body ของแท่งที่ทำจุดสุด (▼ ปิดต่ำกว่าล่าง body · ▲ ปิดเหนือบน body)
@@ -1577,18 +1578,24 @@ int   dpDr = dpOn and chS <= 3600 ? dpD0 : 0
 
 // V2.7.1 ล็อกป้าย L: SSMT ที่จุดสุดกวาด PDH/PDL · PWH/PWL · Asia H/L · H/L จันทร์ (ณ ตอนนั้น)
 // V3.1 จุดสุด e กวาดเส้น ERL (PDH/PDL · PWH/PWL · Asia · จันทร์) แล้วแท่งปิดกลับ · s = 1 ฝั่งบน / −1 ฝั่งล่าง
-// V4.6 e = จุดสุดที่ทำเวลา t · นับเฉพาะเส้นที่ก่อตัวเสร็จก่อนจุดสุด: PDH/PDL (จุดสุดของวันนี้) · PWH/PWL · Asia (หลัง 00:00 NY) · จันทร์ (หลังจบวันจันทร์) · k = แท่งที่อ่านค่า (0 แท่งนี้ · 1 แท่งก่อน)
-f_cb(float e, float lv, int s, int k) => s * e > s * lv and s * close[k] < s * lv
-f_lq(float e, int s, int t, int k) =>
-    bool up = s > 0
-    (t > dayT[k] - 900000 and f_cb(e, up ? dPH[k] : dPL[k], s, k)) or f_cb(e, up ? dPWH[k] : dPWL[k], s, k) or (t >= nyD0[k] and f_cb(e, up ? asH[k] : asL[k], s, k)) or (t >= monX[k] + 86400000 and f_cb(e, up ? monH[k] : monL[k], s, k))
+// V4.6 e = จุดสุดที่ทำเวลา t · นับเฉพาะเส้นที่ก่อตัวเสร็จก่อนจุดสุด: PDH/PDL (จุดสุดของวันนี้) · PWH/PWL · Asia (หลัง 00:00 NY) · จันทร์ (หลังจบวันจันทร์)
+// v = ภาพเส้นของแท่งหนึ่ง: 0–7 PDH PDL PWH PWL AsiaH AsiaL จันทร์H จันทร์L · 8 เริ่มวัน · 9 จบ Asia · 10 จบวันจันทร์ · 11 ราคาปิด (ไม่ใช้ [1] ในฟังก์ชัน: Pine จำค่าย้อนหลังตามครั้งที่เรียก ไม่ใช่ตามแท่ง)
+array<float> lqN = array.from(dPH, dPL, dPWH, dPWL, asH, asL, monH, monL, float(dayT - 899999), float(nyD0), float(monX + 86400000), close)
+var array<float> lqP = lqN   // ของแท่งก่อนหน้า (PSP ตัดสินที่แท่งแรกหลังแท่ง PSP ปิด)
+f_lq(float e, int s, int t, array<float> v) =>
+    bool r = false
+    for i = (s > 0 ? 0 : 1) to 7 by 2
+        float lv = v.get(i)
+        if s * e > s * lv and s * v.get(11) < s * lv and t >= (i < 2 ? v.get(8) : i < 4 ? 0.0 : i < 6 ? v.get(9) : v.get(10))
+            r := true
+    r
 if recOK and not liteM1
     for i = 0 to 3
         Ly lyL = LY.get(i)
         if lyL.be.st > 0 and not lyL.be.lF and not na(lyL.be.ext)
-            lyL.be.lF := f_lq(lyL.be.ext, 1, lyL.be.e15, 0)   // V3.0 ต้องปิดกลับในเส้น
+            lyL.be.lF := f_lq(lyL.be.ext, 1, lyL.be.e15, lqN)   // V3.0 ต้องปิดกลับในเส้น
         if lyL.bu.st > 0 and not lyL.bu.lF and not na(lyL.bu.ext)
-            lyL.bu.lF := f_lq(-lyL.bu.ext, -1, lyL.bu.e15, 0)
+            lyL.bu.lF := f_lq(-lyL.bu.ext, -1, lyL.bu.e15, lqN)
 
 // ═══════════════════════════ V2.9 ตัวกรอง SSMT · PSP (ไม่ผ่าน = ไม่แสดง) ═══════════════════════════
 // PD array: FVG H1/H4 ที่ยังไม่เติม · OB สด · MSNR/QM ที่ยังไม่ใช้ ห่างจากราคา p ไม่เกิน fLocK × ATR
@@ -1673,7 +1680,7 @@ if fvOn and calcOK
 // V4.6 ตัดสินตำแหน่งตอนแท่ง PSP ปิด ด้วยเส้น/โซนของตอนนั้น (แท่งก่อนหน้า · PSP 6 ชม. ยืนยันข้ามวันได้) · แท่งยืนยันปิดกลับเข้าเส้น ERL = ผ่านได้
 f_psLc(Pp q) =>
     if q.d != 0 and not q.lc
-        q.lc := not fLoc or f_lq(q.p2, -q.d, q.x2, 1) or f_pdAt(q.p2, q.d, q.x2)
+        q.lc := not fLoc or f_lq(q.p2, -q.d, q.x2, lqP) or f_pdAt(q.p2, q.d, q.x2)
     q.lc
 if psOn and recOK
     for i = 0 to 2
@@ -1696,6 +1703,7 @@ if psOn and recOK
                 Pp q = PS.get(i)
                 q.d := 0
                 q.x2 := na
+lqP := lqN
 // V2.5 PSP ที่เกิดใน NDOG / NWOG ที่ยังค้าง = โอกาสสูง (Bucko QT Gem: NWOG + PSP)
 f_psGp(int i) =>
     bool g = false
