@@ -167,7 +167,12 @@ bool h1OK = chS <= 3600   // H4 ขึ้นไป: แหล่ง H1 = ซ้�
 int  hiTf = chS <= 14400 ? 240 : 1440   // กราฟ D: แหล่ง H4 กลายเป็น D
 string hiN = chS <= 14400 ? "H4" : "D"
 bool drawOK = time >= last_bar_time - histD * tfK * 86400000
-bool calcOK = time >= last_bar_time - 691200000 and bar_index > last_bar_index - 1500   // V5.0 ไล่ละเอียด 8 วัน (M1–M5 1500 แท่ง) · เก่ากว่านั้นเล่นจากประวัติ H1/H4/D ชุดเดียวกันทุกกราฟ
+// V5.0 ไล่ละเอียดเฉพาะช่วงหลัง: ≥ M15 8 วัน · M5 7 วัน · M3 3 วัน · M1 1 วัน (≤ 1500 แท่ง) · ก่อนหน้านั้นเล่นจากประวัติ H1/H4/D ชุดเดียวกันทุกกราฟ
+f_wk() =>
+    int c = timeframe.in_seconds(timeframe.main_period)
+    86400000 * (c >= 900 ? 8 : c >= 300 ? 7 : math.max(int(c / 55), 1))
+int  t00 = last_bar_time - f_wk()
+bool calcOK = time >= t00
 bool recOK  = time >= last_bar_time - 604800000 and bar_index > last_bar_index - (chS <= 60 ? 1500 : 800)   // SSMT · PSP · OB · แจ้งเตือน: 7 วัน (กัน timeout)
 // แท่งย้อนหลัง 900 แท่ง (วงกลม) · ใช้หาแท่งจริงที่ทำราคาของ TF ใหญ่ เพื่อให้เส้นเริ่มตรงแท่ง
 var array<int>   rbT = array.new<int>(900, na)
@@ -636,12 +641,14 @@ f_msE(bool on, bool wk = true) =>   // wk = false: ไม่คำนวณ swin
             qBt := qmBt
             qmB := na
     Hb.new(time, open, high, low, close, time_close - time, pa[1], pv[1], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1], ph[1], pl[1], time[j], at[1], open[1], time_close[j])
-// ประวัติ: H1 ×2 · H4 ×6 · D ×18 วันของ calcD
+// ประวัติ: H1 ×2 · H4 ×6 · D ×18 วันของ calcD · ส่งออกเฉพาะแท่งรอบจุดเริ่มไล่ละเอียด (เบา)
 f_hs(Hb r) =>
     var array<Hb> hs = array.new<Hb>()
-    if time >= last_bar_time - calcD * 86400000 * (r.d <= 3600000 ? 2 : r.d <= 14400000 ? 6 : 18)
+    int  w  = last_bar_time - f_wk()
+    bool nr = nz(time[4]) < w
+    if nr and time >= last_bar_time - calcD * 86400000 * (r.d <= 3600000 ? 2 : r.d <= 14400000 ? 6 : 18)
         hs.push(r)
-    hs
+    nr and time_close + 2 * r.d >= w ? hs : na
 // OB 3 แท่ง (OB PRO ของ QT FRACTAL)
 f_obD() =>
     float a  = ta.atr(14)
@@ -1590,6 +1597,8 @@ f_ev(array<Hb> a, int i, int t) => i < a.size() and a.get(i).t0 <= t ? a.get(i) 
 bool st0 = calcOK and not calcOK[1]
 array<Hb> hq = array.new<Hb>()
 if st0
+    if na(hsD) or na(hs4) or na(hs1)
+        runtime.error("hist")
     for o in hsD
         if hs4.size() > 0 and o.t0 < hs4.first().t0
             hq.push(o)
