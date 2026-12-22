@@ -1213,12 +1213,13 @@ f_swAdd(float p, int k, int t, int tf, float at) =>
             w.eq := true
             w.p  := k > 0 ? math.max(w.p, p) : math.min(w.p, p)
         if hit < 0
-            if sw.size() >= 80
+            if sw.size() >= 120
                 sw.shift()
             sw.push(Sw.new(p, k, tf, nz(f_xAt(p, t, t + tf * 60000, k), t), false, na, E7.new()))
-f_swNm(int i) =>
-    Sw w = sw.get(i)
-    (w.eq ? (w.k > 0 ? "EQH " : "EQL ") : (w.k > 0 ? "SWH " : "SWL ")) + f_tfn(w.f)
+f_swNm(Sw w) => (w.eq ? (w.k > 0 ? "EQH " : "EQL ") : (w.k > 0 ? "SWH " : "SWL ")) + f_tfn(w.f)
+var array<Sw> swS = array.new<Sw>()   // V5.0 swing ที่ถูกกวาดวันนี้
+var float fzU = 1e300   // ขอบ FVG ที่ยังไม่ถึง ใกล้สุด บน / ล่าง
+var float fzD = 0.0
 var float szU = 1e300   // swing ที่ยังไม่ถูกกวาด ใกล้สุด บน / ล่าง
 var float szD = 0.0
 // ═══════════════════════════ V3.0 กวาดจริง / ทะลุ (ERL) ═══════════════════════════
@@ -1633,14 +1634,14 @@ if calcOK
             c15 := b.c
             // กวาดจริง / ทะลุ: 0–5 เส้น ERL หลัก · 6+ swing
             if e7On
-                for i = 0 to 5 + sw.size()
+                for i = 0 to 5 + swS.size()
                     bool a = i < 6
-                    Sw   w = a ? na : sw.get(i - 6)
-                    if a or (not na(w.s) and w.m.q != 3)
+                    Sw   w = a ? na : swS.get(i - 6)
+                    if a or w.m.q != 3
                         int    sd = a ? 1 - i % 2 * 2 : w.k
                         string r  = f_e7(a ? e7S.get(i) : w.m, a ? f_e7Lv(i) : w.p, sd, b, e7a)
                         if r != ""
-                            e7Txt += (a ? f_e7Nm(i) : f_swNm(i - 6)) + " " + r + " "
+                            e7Txt += (a ? f_e7Nm(i) : f_swNm(w)) + " " + r + " "
                             if r == "กวาดจริง"
                                 swE.set(sd > 0 ? 0 : 1, b.t + 900000)
         if on and not ev
@@ -1659,6 +1660,7 @@ if calcOK
                     for i = sw.size() - 1 to 0
                         if not na(sw.get(i).s)
                             sw.remove(i)
+                    swS.clear()
                 if gpOn and b.o != lC and not (b.o > lC ? b.l <= lC : b.h >= lC)   // gap ที่ปิดในแท่งแรกไม่เก็บ
                     int g = zW < lW ? 1 : 0
                     gp.push(Gp.new(math.max(b.o, lC), math.min(b.o, lC), g, b.o > lC ? 1 : -1, b.t))
@@ -1679,7 +1681,7 @@ if calcOK
             // ── แท่ง TF ใหญ่ที่เพิ่งปิด: MSNR/QM · Swing · FVG ──
             Hb e1 = na
             Hb e4 = na
-            if hs or q == 1
+            if hs or (q == 1 and (h1New or h4New or dNew or m30New or lowOK and (m15New or m5New)))
                 e1 := not h1OK ? na : hs ? f_ev(hs1, i1, b.t) : h1New ? u1 : na
                 e4 := hs ? f_ev(hs4, i4, b.t) : h4New ? u4 : na
                 Hb eD = hs ? f_ev(hsD, iD, b.t) : dNew ? uD1 : na
@@ -1700,6 +1702,7 @@ if calcOK
                         float b1 = up ? e.fUB : e.fEB
                         if fvOn and (up ? e.fU : e.fE) and t1 - b1 >= fvMin * nz(e.at)
                             f_fvAdd(up ? 1 : -1, t1, b1, e.fT, i < 2 ? "H1" : hiN, b.t)
+                            fzU := 0.0   // บังคับไล่ใหม่
             for i = 0 to 1
                 f_leg(i == 0 ? gR : gO, i == 0 ? e4 : e1, b, i == 1)
             // ── ไส้แตะ MSNR / QM = ใช้แล้ว ──
@@ -1751,13 +1754,14 @@ if calcOK
                 for [i, w] in sw
                     if na(w.s) and (w.k > 0 ? b.h > w.p : b.l < w.p)
                         w.s := b.t
-                        erlTxt += f_swNm(i) + " " + f_m(w.p) + " "
+                        swS.push(w)
+                        erlTxt += f_swNm(w) + " " + f_m(w.p) + " "
                         if w.k > 0 and not (w.p <= hP)
-                            hN := f_swNm(i)
+                            hN := f_swNm(w)
                             hI := 9
                             hP := w.p
                         if w.k < 0 and not (w.p >= lP)
-                            lN := f_swNm(i)
+                            lN := f_swNm(w)
                             lI := 9
                             lP := w.p
                     if na(w.s)
@@ -1767,7 +1771,9 @@ if calcOK
                             szD := math.max(szD, w.p)
             // ── เติม IRL: FVG · C.E. ของ gap ──
             string il = ""
-            if fv.size() > 0
+            if fv.size() > 0 and (b.h >= fzU or b.l <= fzD)   // V5.0 ไล่เฉพาะแท่งที่ถึงขอบช่องใกล้สุด
+                fzU := 1e300
+                fzD := 0.0
                 for i = fv.size() - 1 to 0
                     Fv v = fv.get(i)
                     bool tc = v.d > 0 ? b.l <= v.t : b.h >= v.b
@@ -1784,6 +1790,10 @@ if calcOK
                             v.t := b.l
                         else
                             v.b := b.h
+                    if v.d > 0
+                        fzD := math.max(fzD, v.t)
+                    else
+                        fzU := math.min(fzU, v.b)
             if gp.size() > 0
                 for i = gp.size() - 1 to 0
                     Gp g = gp.get(i)
@@ -2466,7 +2476,7 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
         int  ix = on ? sp.get(j) : 0
         Sw   w  = on ? sw.get(ix) : Sw.new()
         bool fr = na(w.s)
-        f_lv(swL.get(j), swB.get(j), on, w.p, on ? f_swNm(ix) + (fr ? "" : f_e7M(w.m.q, w.k)) : "", on ? color.new(cEr, fr ? 0 : 50) : color.gray, w.t, fr ? line.style_solid : line.style_dashed)
+        f_lv(swL.get(j), swB.get(j), on, w.p, on ? f_swNm(w) + (fr ? "" : f_e7M(w.m.q, w.k)) : "", on ? color.new(cEr, fr ? 0 : 50) : color.gray, w.t, fr ? line.style_solid : line.style_dashed)
     // MSNR / QM ที่ยังไม่ถูกใช้
     for j = 0 to 19
         bool on = j < pk.size()
@@ -2597,7 +2607,7 @@ if (showDash or focus) and barstate.islast
             if nz(e7X.get(i)) >= dayT
                 sT := f_j(sT, f_e7Nm(i) + f_e7M(e7S.get(i).q, 1 - i % 2 * 2), " · ", 40)
     for [i, w] in sw
-        string n = f_swNm(i)
+        string n = f_swNm(w)
         if na(w.s)
             eP.push(w.p)
             eN.push(n)
