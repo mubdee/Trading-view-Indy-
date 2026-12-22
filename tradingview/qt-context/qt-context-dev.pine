@@ -1724,12 +1724,12 @@ if recOK and h1OK
                 if f_lyOk(i)
                     Ly    y  = LY.get(i)
                     int   ui = i == 0 ? dId : i == 1 ? dId * 10 + zD : i == 2 ? dId * 100 + zD * 10 + zS : dId * 1000 + zD * 100 + zS * 10 + zU
-                    float to = i == 0 ? nz(wto, wto[1]) : i == 1 ? nz(tdo, tdo[1]) : i == 2 ? nz(sto, sto[1]) : na   // แท่งปิด Q: TO รอบใหม่ยังไม่มี → ใช้ของรอบที่ SSMT เกิด
+                    float tv = i == 0 ? nz(wto, wto[1]) : i == 1 ? nz(tdo, tdo[1]) : i == 2 ? nz(sto, sto[1]) : na   // แท่งปิด Q: TO รอบใหม่ยังไม่มี → ใช้ของรอบที่ SSMT เกิด
                     for sd = -1 to 1 by 2
                         Smt q = sd > 0 ? y.be : y.bu
                         if not ev
                             f_side(sd > 0 ? y.hi : y.lo, q, sd, na(y.id) or ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
-                        if f_ssChk(q, sd, to)
+                        if f_ssChk(q, sd, tv)
                             ssNew += f_lyNm(i) + (sd > 0 ? " ▼ " : " ▲ ")
                             ssEv.set(i * 2 + (sd > 0 ? 0 : 1), sd * q.mx)
                             sgE.set(sd > 0 ? 0 : 1, b.t)
