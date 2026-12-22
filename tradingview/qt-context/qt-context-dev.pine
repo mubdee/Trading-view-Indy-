@@ -1660,7 +1660,7 @@ f_ssChk(Smt r, int s, float tO) =>
             r.pF := f_pdC(s * r.ext, -s, r.e15 + 899999)
         bool lc = not fLoc or r.lF or r.pF
         bool pass = mg and lc and tr
-        if pass and r.st == 2
+        if r.pv and r.st == 2   // V4.6 ตัดสินด้วยผล ณ แท่งสุดท้ายของ Q (ไม่เอาแท่งแรกของ Q ใหม่มาปน → ทุก TF ตรงกัน)
             r.dn  := true
             r.ok  := true
             okNow := true
