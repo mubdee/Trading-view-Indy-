@@ -192,7 +192,6 @@ f_xAt(float p, int t0, int t1, int md) =>
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 f_th(int t) => str.format_time(t, "HH:mm", "Asia/Bangkok")
 f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
-f_dc(int d) => d > 0 ? cBu : d < 0 ? cBe : color.gray
 // เวลา NY → [นาทีนับจาก 18:00 NY, วันที่ของวันเทรด, วันในสัปดาห์ของวันเทรด]
 f_nt(int t) =>
     int t6 = t + 21600000
@@ -222,10 +221,9 @@ f_ln(int st, int n) =>
     s
 
 f_tfn(int tf) => tf == 1440 ? "D" : tf == 240 ? "H4" : tf == 60 ? "H1" : "M" + str.tostring(tf)
-// เวลา NY (ของวันเทรดนี้) → เวลาไทย
 int nyD0 = timestamp(NY, year(time + 21600000, NY), month(time + 21600000, NY), dayofmonth(time + 21600000, NY), 0, 0)   // V3.1 เที่ยงคืน NY ของวันเทรดนี้ (คำนวณครั้งเดียว)
-f_ny(int h, int m) => f_th(nyD0 + (h * 60 + m) * 60000 - (h >= 18 ? 86400000 : 0))
-f_d1(float v) => str.tostring(v, "#.##")
+f_nm(int m) => f_th(nyD0 + (m - 360) * 60000)   // นาทีนับจาก 18:00 NY → เวลาไทย
+f_d1(float v) => str.tostring(v, close >= 100 ? "0.0" : format.mintick)
 
 // ═══════════════════════════ เวลาแท่งนี้ ═══════════════════════════
 [qW, qD, qS, qU, dwQ, nyM] = f_q4(time)
@@ -522,7 +520,10 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, float pHo, int qi) =>
     nw
 
 
-var array<Ly> LY = array.from(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()), Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()))
+var array<Ly> LY = array.new<Ly>()
+if barstate.isfirst
+    for i = 0 to 3
+        LY.push(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new()))
 f_lyOn(int i) => i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU
 f_lyOk(int i) => f_lyOn(i) and (i == 0 ? chS <= 14400 : i == 1 ? chS <= 3600 : i == 2 ? chS <= 1800 : chS <= 300)
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
@@ -1150,7 +1151,7 @@ bool e7Lt = chS > 900   // V4.3 M30–D: กวาดจริง/ทะลุ�
 [l15o, l15h, l15l, l15c] = request.security_lower_tf(tk, e7Lt ? "15" : timeframe.period, [open, high, low, close])
 // V4.6 เส้น ERL หลัก: 0 PDH · 1 PDL · 2 PWH · 3 PWL · 4/5 H/L จันทร์
 f_e7Lv(int i) => i == 0 ? dPH : i == 1 ? dPL : i == 2 ? dPWH : i == 3 ? dPWL : monDone and dw != dayofweek.monday ? (i == 4 ? monH : monL) : na
-f_e7Nm(int i) => i == 0 ? "PDH" : i == 1 ? "PDL" : i == 2 ? "PWH" : i == 3 ? "PWL" : i == 4 ? "H จันทร์" : "L จันทร์"
+f_e7Nm(int i) => array.from("PDH", "PDL", "PWH", "PWL", "H จันทร์", "L จันทร์").get(i)
 // กวาดวันนี้ = แท่ง M15 ก่อนหน้าปิดในเส้น แล้วราคาออกนอกเส้น ครั้งแรกของวัน (อ่านจาก M15 ทุกกราฟ · เปิดวันนอกเส้นอยู่แล้ว = ยังไม่นับ)
 var array<int> e7X = array.new<int>(6, na)   // เวลาแท่งกราฟที่ข้าม
 var array<int> e7K = array.new<int>(6, 0)    // แท่ง M15 (ลำดับในรอบนี้) ที่เริ่มนับสถานะ ✓/↑ หลังข้าม
@@ -2017,6 +2018,7 @@ float drOt = otLg > 0 ? otHi - 0.62 * otR : otLo + 0.79 * otR   // ขอบบ�
 float drOb = otLg > 0 ? otHi - 0.79 * otR : otLo + 0.62 * otR   // ขอบล่าง OTE
 float ot7  = otLg > 0 ? otHi - 0.705 * otR : otLo + 0.705 * otR   // V4.4 จุดหลัก OTE 70.5%
 
+string kzT = nyM < 480 ? "รอ London " + f_nm(480) : nyM < 720 ? "✓ London ถึง " + f_nm(720) : nyM < kzYs ? "รอ NY AM " + f_nm(kzYs) : nyM < kzYe + 60 ? "✓ NY AM ถึง " + f_nm(kzYe + 60) : "จบช่วงวันนี้"
 // บริบทครบ: กวาด ERL จริงใน killzone (ถึง 1 ชม. หลังจบ) + SSMT ยืนยัน / PSP ทิศเดียวกัน ห่างไม่เกิน ctxW นาที
 f_ctx() =>
     var int swH = na
@@ -2029,7 +2031,7 @@ f_ctx() =>
     var int cT  = na
     string tx = ""
     if recOK and barstate.isconfirmed and not liteM1
-        bool kz = (nyM >= 120 and nyM < 420) or (nyM >= 480 and nyM < 720) or (nyM >= kzYs and nyM < kzYe + 60)
+        bool kz = (nyM >= 120 and nyM < 420) or str.contains(kzT, "✓")
         if e7SwH and kz
             swH := time
         if e7SwL and kz
@@ -2056,7 +2058,6 @@ f_ctx() =>
 string pzF = close >= 100 ? "0.00" : format.mintick
 f_pz(float v) => str.tostring(v, pzF)
 f_tw(int t) => na(t) ? "" : str.format_time(t, t >= dayT ? " HH:mm" : " dd/MM", "Asia/Bangkok")
-f_nm(int m) => f_th(nyD0 + (m - 360) * 60000)   // นาทีนับจาก 18:00 NY → เวลาไทย
 f_j(string a, string b) => a == "" or b == "" ? a + b : a + (str.length(a) + str.length(b) > (str.contains(a, "\n") ? 46 : 22) ? "\n" : " · ") + b
 f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
     string t = ""
@@ -2080,7 +2081,6 @@ f_psS(int d) =>   // PSP + 1st FVG ฝั่ง d
         if i < 2 and fpDy.get(i % 2) == dId and not fpUs.get(i % 2) and fpDr.get(i % 2) * (fpIv.get(i % 2) ? -1 : 1) == d
             t := f_j(t, "✓ 1st FVG " + (i == 0 ? "LDN" : "NY"))
     t
-string kzT = nyM < 480 ? "รอ London " + f_nm(480) : nyM < 720 ? "✓ London ถึง " + f_nm(720) : nyM < kzYs ? "รอ NY AM " + f_nm(kzYs) : nyM < kzYe + 60 ? "✓ NY AM ถึง " + f_nm(kzYe + 60) : "จบช่วงวันนี้"
 array<string> apT = array.new<string>()   // ▲ ① ② ④SSMT ④PSP · ▼ ① ② ④SSMT ④PSP
 f_ap(int d) =>
     string z  = f_pdAt(close, d, time)
@@ -2152,8 +2152,8 @@ f_lv(line l, label b, bool on, float y, string t, color c, int x1, string st = "
             b.set_textcolor(c)
     else
         f_lvOff(l, b)
-var array<line>  lvL  = array.from(f_nl(line.style_solid), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dashed), f_nl(line.style_dashed), f_nl(line.style_dotted), f_nl(line.style_dotted), f_nl(line.style_dashed), f_nl(line.style_dashed))
-var array<label> lvLb = array.from(f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb(), f_nb())
+var array<line>  lvL  = array.new<line>()
+var array<label> lvLb = array.new<label>()
 var array<line>  msL = array.new<line>()
 var array<label> msB = array.new<label>()
 var array<line>  swL = array.new<line>()
@@ -2162,6 +2162,9 @@ var array<box>   tmpBx = array.new<box>()
 var array<line>  tmpLn = array.new<line>()
 var array<label> tmpLb = array.new<label>()
 if barstate.isfirst
+    for i = 0 to 15
+        lvL.push(f_nl(array.from(0, 3, 4, 5, 6).includes(i) ? line.style_solid : array.from(2, 7, 8, 12, 13).includes(i) ? line.style_dotted : line.style_dashed))
+        lvLb.push(f_nb())
     for i = 1 to 20
         msL.push(f_nl(line.style_solid))
         msB.push(f_nb())
@@ -2414,8 +2417,8 @@ f_ca(string s) => str.contains(s, "▲") ? tU : str.contains(s, "▼") ? tD : nc
 f_or(string s) => s == "" ? "—" : s
 f_rw(string h, string a, string b, color ca, color cb, string t) => DR.push(Dr.new(h, a, b, "", "", ca, cb, 0, t))
 f_hd(string h, string a, string b) => DR.push(Dr.new(h, a, b, "", "", f_ca(a), f_ca(b), 1, ""))
-f_sg(float v) => (v < 0 ? "−" : "+") + str.tostring(math.abs(v), close >= 100 ? "0.0" : format.mintick)
-f_q6(int i) => (i == 0 ? sPDH : i == 1 ? sPDL : i == 2 ? sPWH : i == 3 ? sPWL : i == 4 ? sMonH : sMonL) ? (e7On ? e7S.get(i).q : 2) : -1
+f_sg(float v) => (v < 0 ? "−" : "+") + f_d1(math.abs(v))
+f_q6(int i) => array.from(sPDH, sPDL, sPWH, sPWL, sMonH, sMonL).get(i) ? (e7On ? e7S.get(i).q : 2) : -1
 // ระดับฝั่ง s: n คำนำหน้า · q −1 ยังไม่ถูกกวาด (แสดงระยะ) ไม่งั้น = ผลกวาด/ทะลุ + เวลา
 f_sd(string n, float p, int s, int q, int t) =>
     bool o = s * close > s * p
@@ -2511,7 +2514,7 @@ if (showDash or focus) and barstate.islast
     // OTE: อยู่เหนือราคา (หรือราคาอยู่ในโซนขาย) = ช่อง ▲
     bool   otI = otOK and close <= drOt and close >= drOb
     bool   otU = otI ? otLg < 0 : drOb > close
-    string otX1 = str.tostring(drOb, close >= 100 ? "0.0" : format.mintick) + "–" + str.tostring(drOt, close >= 100 ? "0.0" : format.mintick)
+    string otX1 = f_d1(drOb) + "–" + f_d1(drOt)
     string otX2 = otI ? "อยู่ในโซน" : f_sg((otU ? drOb : drOt) - close)
     string ttF = "ทิศที่แต่ละตัวหนุน (ไม่ใช่คะแนน): สตอรี่ = ทิศเป้า · เทรนด์ D = EMA20 · AMD = ทิศที่คาดหลังหลอก · Profile = Daily Profile\nTDO: ราคาใต้ = หนุนซื้อ / เหนือ = หนุนขาย · STO = เหนือ/ใต้ True Open 2 ชั้นที่เรียงกัน · Discount/Premium = ตำแหน่งใน Dealing Range H4"
     // รอบ QT ตอนนี้ (V3.1 เวลาจริงภายในแท่งสุดท้าย ทุก TF)
@@ -2549,7 +2552,7 @@ if (showDash or focus) and barstate.islast
                 string b = k == 2 ? kzT : apT.get(k > 2 ? k + 3 : k + 4)
                 bool   e = k == 3 and apT.get(2) + apT.get(3) + apT.get(6) + apT.get(7) == ""   // ยังไม่มีทั้ง SSMT และ PSP = แถวเดียว
                 if k < 4 or a + b + apT.get(2) + apT.get(6) != ""
-                    f_rw(k == 0 ? "① โซน" : k == 1 ? "② กวาดแล้วกลับ" : k == 2 ? "③ เวลา" : e ? "④ SSMT · PSP" : k == 3 ? "④ SSMT" : "④ PSP · FVG", e ? "ยังไม่มี" : f_or(a), e ? "ยังไม่มี" : f_or(b), f_cs(a, tU), f_cs(b, tD), k == 0 ? "ราคาอยู่ที่ FVG H1/H4 หรือแนวรับ/ต้าน MSNR/QM H1 ขึ้นไป ทิศเดียวกัน และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย)" : k == 1 ? "วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)" : k == 2 ? "London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม." : k == 3 ? "✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · C = CISD · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open · L = จุดสุดกวาด ERL · ★QT = ตรง AMD · ★ = SSMT ≥ 2 ชั้น · วัน→Q3 = SSMT Q1/2 บอกทิศ Q3" : "✓ PSP ที่ยืนยันแล้ว (ราคา) · ⏳ รอแท่งถัดไปยืนยัน · 1st FVG = FVG แรกของ London / NY วันนี้ (IFVG = กลับทิศ)")
+                    f_rw(e ? "④ SSMT · PSP" : array.from("① โซน", "② กวาดแล้วกลับ", "③ เวลา", "④ SSMT", "④ PSP · FVG").get(k), e ? "ยังไม่มี" : f_or(a), e ? "ยังไม่มี" : f_or(b), f_cs(a, tU), f_cs(b, tD), array.from("ราคาอยู่ที่ FVG H1/H4 หรือแนวรับ/ต้าน MSNR/QM H1 ขึ้นไป ทิศเดียวกัน และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย)", "วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)", "London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.", "✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · C = CISD · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open · L = จุดสุดกวาด ERL · ★QT = ตรง AMD · ★ = SSMT ≥ 2 ชั้น · วัน→Q3 = SSMT Q1/2 บอกทิศ Q3", "✓ PSP ที่ยืนยันแล้ว (ราคา) · ⏳ รอแท่งถัดไปยืนยัน · 1st FVG = FVG แรกของ London / NY วันนี้ (IFVG = กลับทิศ)").get(k))
         if csV
             bool   sB = cs.s > 0
             bool   fl = false
@@ -2584,8 +2587,8 @@ if (showDash or focus) and barstate.islast
         f_rw("Chain · ⚡", f_or(cT), f_or(bT), inC ? f_tc(color.orange) : nc, nc, "Chain = Q ตรงกัน ≥ " + str.tostring(chainMin) + " ชั้น (W สัปดาห์ · D วัน · 6 = 6 ชม. · 9 = 90 น.) · ⚡ = วัน·6ชม.·90น. ตรงกัน · เวลาไทย")
         if dpOn and chS <= 3600
             string ar = dpDr > 0 ? " ▲" : dpDr < 0 ? " ▼" : ""
-            string a = na(dAdr) ? "รอข้อมูล ADR" : dpK == 0 ? "รอ Asia" : dpK == 1 ? "Asia ขยาย" + ar : dpK == 2 ? "Asia สร้างกรอบ" : dpK == 3 ? "Trend" + ar : dpK == 4 ? "Asia ขยาย แต่สวน" : dpK == 5 ? "Classic" + ar : dpK == 6 ? "⚠ London Ext" + ar : dpK == 7 ? "London ยังไม่กวาด" : "⚠ Search & Destroy"
-            string b = na(dAdr) ? "—" : dpK == 0 ? f_nm(120) : dpK == 1 ? "รอ London พัก" : dpK == 2 ? "รอ London " + f_nm(360) : dpK == 3 ? "NY ไปต่อ" + ar : dpK == 4 ? "ไม่ชัด" : dpK == 5 ? "NY กลับตัว" + ar : dpK == 6 ? "NY AM มักพัก" : dpK == 7 ? "รอกวาด Asia" : "งด / ลดเสี่ยง"
+            string a = array.from("รอ Asia " + f_nm(120), "Asia ขยาย" + ar, "Asia สร้างกรอบ", "Trend" + ar, "Asia ขยาย แต่สวน", "Classic" + ar, "⚠ London Ext" + ar, "London ยังไม่กวาด", "", "⚠ Search & Destroy").get(dpK)
+            string b = array.from("—", "รอ London พัก", "รอ London " + f_nm(360), "NY ไปต่อ" + ar, "ไม่ชัด", "NY กลับตัว" + ar, "NY AM มักพัก", "รอกวาด Asia", "", "งด / ลดเสี่ยง").get(dpK)
             f_rw("Profile", a, b, f_ca(a), f_ca(b), "Asia " + f_nm(120) + "–" + f_nm(360) + " · London ถึง " + f_nm(dpNyM) + " · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · Search & Destroy: กวาดสองฝั่ง → งด")
     else   // ย่อ (มือถือ)
         f_hd("บริบท", "▲ บน", "▼ ล่าง")
