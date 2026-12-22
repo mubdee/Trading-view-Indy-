@@ -957,6 +957,8 @@ f_mlAdd(float p, int k, int t, int tf, int tm) =>
                             break
                 f_mlRm(ev < 0 ? 0 : ev)
 // ปิด (ราคาปิดของ TF นั้น) ทะลุ: A → RBS · V → SBR · RBS/SBR/QM ทะลุ = ลบ · จุดเริ่มเส้น = แท่งสุดท้ายของแท่ง TF นั้น (จุดราคาปิดบนกราฟ Line)
+var array<int> mlK = array.from(1, -1, 3, -3, 4, -4)   // 4 / −4 = A/V H1 ที่แสดง
+var array<int> mlT = array.from(60, 240, 1440, 30, 15, 5)
 f_msUpd(Hb e, int tf, int tm) =>
     float c = e.c
     if ml.size() > 0 and (c > nz(mlU.get(tf), 1e300) or c < nz(mlD.get(tf)))
@@ -984,12 +986,12 @@ f_msUpd(Hb e, int tf, int tm) =>
         mlU.put(tf, pU)
         mlD.put(tf, pD)
     // V3.1 วนลูปเรียก f_mlAdd จุดเดียว (ลด token ที่คอมไพล์ · ลำดับเดิม A → V → QM บน → QM ล่าง)
-    array<float> ap = array.from(msOn ? e.a : na, msOn ? e.v : na, qmOn ? e.qs : na, qmOn ? e.qb : na, msOn ? e.a10 : na, msOn ? e.v10 : na)
-    array<int>   ak = array.from(1, -1, 3, -3, 4, -4)   // 4 / −4 = A/V H1 ที่แสดง
-    array<int>   ax = array.from(e.tc, e.tc, e.qst, e.qbt, e.tc10, e.tc10)
-    for j = 0 to 5
-        if not na(ap.get(j))
-            f_mlAdd(ap.get(j), ak.get(j), ax.get(j) - chS * 1000, tf, tm)
+    if not (na(e.a) and na(e.v) and na(e.qs) and na(e.qb) and na(e.a10) and na(e.v10))
+        array<float> ap = array.from(msOn ? e.a : na, msOn ? e.v : na, qmOn ? e.qs : na, qmOn ? e.qb : na, msOn ? e.a10 : na, msOn ? e.v10 : na)
+        array<int>   ax = array.from(e.tc, e.tc, e.qst, e.qbt, e.tc10, e.tc10)
+        for j = 0 to 5
+            if not na(ap.get(j))
+                f_mlAdd(ap.get(j), mlK.get(j), ax.get(j) - chS * 1000, tf, tm)
 // ระดับที่ยังไม่ใช้: Resistance ต่ำสุด / Support สูงสุด (เช็กการแตะเฉพาะเมื่อราคาถึง)
 f_msFr() =>
     float r = na
@@ -1592,6 +1594,7 @@ f_leg(Lg g, Hb e, Bx b, bool ot) =>
 var int   lD   = na   // วัน · วันในสัปดาห์ · ราคาปิด ของก้าวก่อน
 var int   lW   = na
 var float lC   = na
+var int   lB   = na   // ต้นวัน (ตอนเล่นประวัติ)
 var bool  ssBe = false
 var bool  ssBu = false
 f_ev(array<Hb> a, int i, int t) => i < a.size() and a.get(i).t0 <= t ? a.get(i) : na   // แท่ง TF ใหญ่ที่ปิดก่อนเวลา t (ตอนเล่นประวัติ)
@@ -1646,9 +1649,14 @@ if calcOK
                                 swE.set(sd > 0 ? 0 : 1, b.t + 900000)
         if on and not ev
             // ── วันใหม่ ──
-            int  tz = b.t + 21600000 + (hs and o.d >= 14400000 ? int(o.d / 2) : 0)
-            int  zW = hs ? dayofweek(tz, NY) : dw
-            int  zI = hs ? dayofmonth(tz, NY) : dId
+            int  zW = dw
+            int  zI = dId
+            if hs   // ประวัติ: คิดวันเฉพาะแท่งที่ห่างต้นวัน ≥ 20 ชม. (เบา)
+                int tz = b.t + 21600000 + (o.d >= 14400000 ? int(o.d / 2) : 0)
+                bool nd = na(lD) or b.t - lB >= 72000000
+                zW := nd ? dayofweek(tz, NY) : lW
+                zI := nd ? dayofmonth(tz, NY) : lD
+                lB := zI != lD ? b.t : lB
             bool rz = false
             if not na(lD) and zI != lD
                 rz := true
@@ -1688,15 +1696,15 @@ if calcOK
                 i1 += na(e1) ? 0 : 1
                 i4 += na(e4) ? 0 : 1
                 iD += na(eD) ? 0 : 1
-                rz := rz or not na(e1) or not na(e4)
                 for [i, e] in array.from(e1, chS <= 14400 ? e4 : na, eD, not hs and chS <= 1800 and m30New ? u30 : na, not hs and lowOK and chS <= 900 and m15New ? u15 : na, not hs and lowOK and chS <= 300 and m5New ? u5 : na)
                     if not na(e) and (msOn or qmOn)
-                        f_msUpd(e, array.from(60, 240, 1440, 30, 15, 5).get(i), b.t)
+                        f_msUpd(e, mlT.get(i), b.t)
                 for i = 0 to 3
                     Hb   e  = i < 2 ? e1 : e4
                     bool up = i % 2 == 0
                     if not na(e)
-                        if swOn
+                        if swOn and not na(up ? e.ph : e.pl)
+                            rz := true
                             f_swAdd(up ? e.ph : e.pl, up ? 1 : -1, e.tp, i < 2 ? 60 : hiTf, e.at)
                         float t1 = up ? e.fUT : e.fET
                         float b1 = up ? e.fUB : e.fEB
