@@ -14,7 +14,7 @@ chainMin = input.int(3, "Chain ขั้นต่ำ (ชั้นติดก�
 showQS   = input.bool(true, "กล่อง Q 90 น.", group = G1)
 showQD   = input.bool(true, "กล่อง Q วัน (6 ชม.)", group = G1)
 histD    = input.int(5, "วาดย้อนหลัง (วัน)", minval = 1, maxval = 30, group = G1)
-calcD    = input.int(14, "โซน/สวิง/Gap ย้อนหลัง (วัน) · H1 ×2 · H4 ×6 · D ×18 (เท่ากันทุกกราฟ)", minval = 5, maxval = 60, group = G1)
+calcD    = input.int(14, "โซน/สวิง/Gap ย้อนหลัง (วัน) · H1 ×2 · H4 ×4 · D ×18 (เท่ากันทุกกราฟ)", minval = 5, maxval = 60, group = G1)
 
 G2 = "② True Open"
 toW    = input.bool(true, "สัปดาห์ TWO (จันทร์ 18:00 NY · ไทย 06:00 หนาว / 05:00 ร้อน)", group = G2)
@@ -586,12 +586,12 @@ f_msE(bool on) =>
             qBt := qmBt
             qmB := na
     Hb.new(time, open, high, low, close, time_close - time, pa[1], pv[1], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1], ph[1], pl[1], time[j], at[1], open[1], time_close[j])
-// ประวัติ: M15 · M30 8 วัน · H1 ×2 · H4 ×6 · D ×18 วันของ calcD · ส่งออกเฉพาะแท่งรอบจุดเริ่มไล่ละเอียด (เบา)
+// ประวัติ: M15 · M30 8 วัน · H1 ×2 · H4 ×4 · D ×18 วันของ calcD · ส่งออกเฉพาะแท่งรอบจุดเริ่มไล่ละเอียด (เบา)
 f_hs(Hb r) =>
     var array<Hb> hs = array.new<Hb>()
     int  w  = last_bar_time - f_wk()
     bool nr = nz(time[4]) < w and r.d >= 900000
-    if nr and time >= last_bar_time - 86400000 * (r.d < 3600000 ? 8 : calcD * (r.d <= 3600000 ? 2 : r.d <= 14400000 ? 6 : 18)) and (hs.size() > 0 or time % 3600000 == 0)
+    if nr and time >= last_bar_time - 86400000 * (r.d < 3600000 ? 8 : calcD * (r.d <= 3600000 ? 2 : r.d <= 14400000 ? 4 : 18)) and (hs.size() > 0 or time % 3600000 == 0)
         hs.push(r)
     nr and time_close + 2 * r.d >= w ? hs : na
 // OB 3 แท่ง (OB PRO ของ QT FRACTAL)
@@ -874,11 +874,16 @@ type Ml
     int   u
     int   c
 var array<Ml> ml = array.new<Ml>()
+// V5.0 เส้นที่ยังไม่ใช้ ใกล้สุด บน / ล่าง (เส้นที่ถูกลบไปแล้วค้างได้ → ราคาถึงเมื่อไรค่อยไล่ใหม่รอบเดียว)
+var array<float> frN = array.from(1e300, 0.0)
 var array<int>   mlV = array.from(0)   // นับการเปลี่ยนแปลง · คำนวณระดับสดใหม่เมื่อเปลี่ยนเท่านั้น
 // V4.8 ระดับที่จะถูกปิดทะลุเป็นเส้นแรกของแต่ละ TF (ต้านต่ำสุด / รับสูงสุด) → ราคาปิดไม่ถึง = ไม่ต้องไล่ทั้งรายการ
 var map<int, float> mlU = map.new<int, float>()
 var map<int, float> mlD = map.new<int, float>()
 f_mlCh() => mlV.set(0, mlV.get(0) + 1)
+f_mlNr(float p, int k) =>
+    f_mlCh()
+    frN.set(k > 0 ? 0 : 1, k > 0 ? math.min(frN.get(0), p) : math.max(frN.get(1), p))
 // ราคาใกล้กัน (≤ lvTol) ฝั่งเดียวกัน = เส้นเดียว · TF ใหญ่กว่าแทนที่ TF เล็ก
 f_vis(int k, int tf) => math.abs(k) != 1 or tf == 240   // A/V pivot msLen แสดงเฉพาะ H4 · H1 แสดง ±4 (pivot avLen) แทน
 // V2.8 ตัวกรองการแสดงบนกราฟ (ชนิด + TF) · ไม่แตะการคำนวณ
@@ -908,7 +913,7 @@ f_mlAdd(float p, int k, int t, int tf, int tm) =>
             else
                 mlD.put(tf, math.max(nz(mlD.get(tf)), p))
             if f_vis(k, tf)
-                f_mlCh()
+                f_mlNr(p, k)
             // เกินเพดานเส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
             if ml.size() > 110
                 // V2.6 ลบ QM / A-V ซ่อนของ TF ต่ำกว่า H1 ที่เก่าสุดก่อน · ไม่มีค่อยลบ QM ใด ๆ · A/V ซ่อน H1+ เก็บไว้ให้เกิด RBS/SBR
@@ -943,7 +948,7 @@ f_msUpd(Hb e, int tf, int tm) =>
                     // RBS/SBR/QM และ ±4 (A/V H1 ที่แสดง · pivot avLen) ปิดทะลุ = ลบ
                     if math.abs(k) == 1
                         ml.push(Ml.new(p, -2 * k, m.t, tf, na, tm))
-                        f_mlCh()
+                        f_mlNr(p, -k)
                         k := -k
                     else
                         k := 0
@@ -960,22 +965,6 @@ f_msUpd(Hb e, int tf, int tm) =>
         for j = 0 to 5
             if not na(ap.get(j))
                 f_mlAdd(ap.get(j), mlK.get(j), ax.get(j) - chS * 1000, tf, tm)
-// ระดับที่ยังไม่ใช้: Resistance ต่ำสุด / Support สูงสุด (เช็กการแตะเฉพาะเมื่อราคาถึง)
-f_msFr() =>
-    float r = na
-    float u = na
-    if ml.size() > 0
-        for i = 0 to ml.size() - 1
-            Ml m = ml.get(i)
-            if na(m.u) and f_vis(m.k, m.f)
-                float p = m.p
-                if m.k > 0
-                    r := na(r) ? p : math.min(r, p)
-                else
-                    u := na(u) ? p : math.max(u, p)
-    [r, u]
-var float frR = na
-var float frS = na
 var int   frV = -1
 f_mlNm(int k, int tf) => (k == 1 or k == 4 ? "A" : k == -1 or k == -4 ? "V" : k == 2 ? "SBR" : k == -2 ? "RBS" : "QM") + " " + f_tfn(tf)
 
@@ -1719,16 +1708,21 @@ if calcOK
             // ── ไส้แตะ MSNR / QM = ใช้แล้ว ──
             if mlV.get(0) != frV
                 rtCh := true
-                [r0, d0] = f_msFr()
-                frR := r0
-                frS := d0
                 frV := mlV.get(0)
-            if (not na(frR) and b.h >= frR) or (not na(frS) and b.l <= frS)
+            if b.h >= frN.get(0) or b.l <= frN.get(1)
+                float up = 1e300
+                float dn = 0.0
                 for w in ml
-                    if na(w.u) and f_vis(w.k, w.f) and (w.k > 0 ? b.h >= w.p : b.l <= w.p)
-                        w.u := b.t
-                f_mlCh()
-                rtCh := true
+                    if na(w.u) and f_vis(w.k, w.f)
+                        if w.k > 0 ? b.h >= w.p : b.l <= w.p
+                            w.u := b.t
+                            rtCh := true
+                        else if w.k > 0
+                            up := math.min(up, w.p)
+                        else
+                            dn := math.max(dn, w.p)
+                frN.set(0, up)
+                frN.set(1, dn)
             // ── กวาด ERL: เส้นหลัก (แท่ง M15 ก่อนหน้าปิดในเส้น · ครั้งแรกของวัน) + swing · หลายเส้นพร้อมกัน = เส้นไกลสุด ──
             string hN = ""
             string lN = ""
