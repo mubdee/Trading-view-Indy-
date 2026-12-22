@@ -801,6 +801,8 @@ else
 var float c15 = na   // ราคาปิดแท่ง M15 ล่าสุด
 bool m5New  = f_nw(u5)
 // OB ของ TF กราฟ (แท่งปิดแล้ว)
+float nF = na
+int   nI = na
 [cS, cST, cSB, cDD, cDT, cDB, cOT] = if recOK
     f_obD()
 else
