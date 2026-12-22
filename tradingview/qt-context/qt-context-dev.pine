@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
-indicator("QT CONTEXT V4.9", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 1600, behind_chart = false)
+indicator("QT CONTEXT V4.9.1", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 1600, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 
@@ -1779,10 +1779,12 @@ if psOn and recOK
                 if not q.ok
                     psNew := str.replace(psNew, f_psNm(i) + (d > 0 ? " ▲ " : " ▼ ") + f_m(p2) + " ", "", 0)
                     PS.set(i, PV.get(i).copy())
-            else if fPsInv and barstate.isconfirmed and (d > 0 ? close < p2 : close > p2)
-                Pp q = PS.get(i)
-                q.d := 0
-                q.x2 := na
+            // V4.9.1 เช็กปิดเลยไส้ตั้งแต่แท่งที่ยืนยัน (เดิมข้ามแท่งนั้น → กราฟ H1 ค้าง ✓ ทั้งที่แท่ง H1 ปิดหลุดแล้ว)
+            Pp q1 = PS.get(i)
+            if fPsInv and barstate.isconfirmed and q1.d * close < q1.d * q1.p2
+                psNew := str.replace(psNew, f_psNm(i) + (q1.d > 0 ? " ▲ " : " ▼ ") + f_m(q1.p2) + " ", "", 0)
+                q1.d := 0
+                q1.x2 := na
 lqP := lqN
 // V2.5 PSP ที่เกิดใน NDOG / NWOG ที่ยังค้าง = โอกาสสูง (Bucko QT Gem: NWOG + PSP)
 f_psGp(int i) =>
@@ -2624,8 +2626,9 @@ if (showDash or focus) and barstate.islast
                 string a = k == 2 ? kzT : apT.get(k > 2 ? k - 1 : k)
                 string b = k == 2 ? kzT : apT.get(k > 2 ? k + 3 : k + 4)
                 bool   e = k == 3 and apT.get(2) + apT.get(3) + apT.get(6) + apT.get(7) == ""   // ยังไม่มีทั้ง SSMT และ PSP = แถวเดียว
+                string hq = chS > (k == 3 and not e ? 1800 : 900) ? "ดู M5/M15" : e ? "ยังไม่มี" : "—"   // V4.9.1 กราฟใหญ่คำนวณไม่ครบ: SSMT 6 ชม. ≤ M30 · PSP M15 / 1st FVG ≤ M15
                 if k < 4 or a + b + apT.get(2) + apT.get(6) != ""
-                    f_rw(e ? "④ SSMT · PSP" : array.from("① โซน", "② กวาดแล้วกลับ", "③ เวลา", "④ SSMT", "④ PSP · FVG").get(k), e ? "ยังไม่มี" : f_or(a), e ? "ยังไม่มี" : f_or(b), f_cs(a, tU), f_cs(b, tD), array.from("ราคาอยู่ที่ FVG H1/H4 หรือแนวรับ/ต้าน MSNR/QM H1 ขึ้นไป ทิศเดียวกัน และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย)", "วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)\nรอกวาด…ใหม่ = วันนี้กวาดฝั่งนี้ไปแล้ว แต่ล่าสุดไปกวาดอีกฝั่ง", "London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.", "✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · C = CISD · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open · L = จุดสุดกวาด ERL · ★QT = ตรง AMD · ★ = SSMT ≥ 2 ชั้น · วัน→Q3 = SSMT Q1/2 บอกทิศ Q3", "✓ PSP ที่ยืนยันแล้ว (ราคา) · ⏳ รอแท่งถัดไปยืนยัน · 1st FVG = FVG แรกของ London / NY วันนี้ (IFVG = กลับทิศ)").get(k))
+                    f_rw(e ? "④ SSMT · PSP" : array.from("① โซน", "② กวาดแล้วกลับ", "③ เวลา", "④ SSMT", "④ PSP · FVG").get(k), a == "" ? hq : a, b == "" ? hq : b, f_cs(a, tU), f_cs(b, tD), array.from("ราคาอยู่ที่ FVG H1/H4 หรือแนวรับ/ต้าน MSNR/QM H1 ขึ้นไป ทิศเดียวกัน และอยู่ฝั่ง Discount (ซื้อ) / Premium (ขาย)", "วันนี้กวาด ERL ฝั่งตรงข้ามแล้วราคากลับเข้าเส้น (✓ / ~ / ทะลุแล้วกลับเข้า)\nรอกวาด…ใหม่ = วันนี้กวาดฝั่งนี้ไปแล้ว แต่ล่าสุดไปกวาดอีกฝั่ง", "London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม.", "✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · C = CISD · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open · L = จุดสุดกวาด ERL · ★QT = ตรง AMD · ★ = SSMT ≥ 2 ชั้น · วัน→Q3 = SSMT Q1/2 บอกทิศ Q3", "✓ PSP ที่ยืนยันแล้ว (ราคา) · ⏳ รอแท่งถัดไปยืนยัน · 1st FVG = FVG แรกของ London / NY วันนี้ (IFVG = กลับทิศ)\nดู M5/M15 = กราฟนี้คำนวณ PSP M15 / 1st FVG / SSMT 6 ชม. ไม่ครบ").get(k))
         if csV
             bool   sB = cs.s > 0
             bool   fl = false
