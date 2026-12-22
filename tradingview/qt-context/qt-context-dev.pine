@@ -1444,15 +1444,15 @@ var string liN = ""
 string ilN = ""
 string irlTxt = ""
 if fvOn and calcOK
-    if h1OK and h1New and not na(h1At)
-        if h1fU and h1fUT - h1fUB >= fvMin * h1At
+    if h1OK and h1New   // V4.7 ไม่รอ ATR 14 แท่ง (เดิม M5 พลาด FVG H4 ช่วง 2–3 วันแรกของข้อมูล)
+        if h1fU and h1fUT - h1fUB >= fvMin * nz(h1At)
             f_fvAdd(1, h1fUT, h1fUB, h1fT, "H1")
-        if h1fE and h1fET - h1fEB >= fvMin * h1At
+        if h1fE and h1fET - h1fEB >= fvMin * nz(h1At)
             f_fvAdd(-1, h1fET, h1fEB, h1fT, "H1")
-    if h4New and not na(h4At)
-        if h4fU and h4fUT - h4fUB >= fvMin * h4At
+    if h4New
+        if h4fU and h4fUT - h4fUB >= fvMin * nz(h4At)
             f_fvAdd(1, h4fUT, h4fUB, h4fT, hiN)
-        if h4fE and h4fET - h4fEB >= fvMin * h4At
+        if h4fE and h4fET - h4fEB >= fvMin * nz(h4At)
             f_fvAdd(-1, h4fET, h4fEB, h4fT, hiN)
     if fv.size() > 0
         for i = fv.size() - 1 to 0
@@ -2506,7 +2506,7 @@ if (showDash or focus) and barstate.islast
     string fU   = ""
     string fD   = ""
     array<string> fN = array.from("สตอรี่", "เทรนด์ D", "AMD", "Profile", stoK != 0 ? "STO" : "TDO", drP > 50 ? "Premium " + str.tostring(drP, "#") + "%" : "Discount " + str.tostring(drP, "#") + "%")
-    for [i, d] in array.from(tgD, dTr, amDir, dpDr, stoK != 0 ? -stoK : close < tdo ? 1 : close > tdo ? -1 : 0, drP > 50 ? -1 : drP <= 50 ? 1 : 0)
+    for [i, d] in array.from(tgD, dTr, amDir, dpK == 3 or dpK == 5 ? dpDr : 0, stoK != 0 ? -stoK : close < tdo ? 1 : close > tdo ? -1 : 0, drP > 50 ? -1 : drP <= 50 ? 1 : 0)
         if d > 0
             fU := f_j(fU, fN.get(i))
         else if d < 0
