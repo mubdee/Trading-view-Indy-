@@ -108,7 +108,7 @@ fvMin = input.float(0.0, "FVG ขั้นต่ำ (× ATR)", step = 0.05, grou
 kzNy  = input.string("07:00–10:00", "Killzone NY AM (เวลา NY)", options = ["07:00–10:00", "08:30–11:00", "09:30–11:00"], group = G5, tooltip = "07:00–10:00 = ICT มาตรฐาน FX/ทอง · 08:30–11:00 = แบบดัชนี/ฟิวเจอร์ส · 09:30–11:00 = แบบเดิม V2.1")
 int kzYs = kzNy == "08:30–11:00" ? 870 : kzNy == "09:30–11:00" ? 930 : 780   // นาทีนับจาก 18:00 NY
 int kzYe = kzNy == "07:00–10:00" ? 960 : 1020
-fpOn  = input.bool(true, "First Presented FVG: London 02:00–05:00 · NY AM ตาม Killzone (NY)", group = G5, tooltip = "FVG ตัวแรกที่ผ่านเงื่อนไขของแต่ละ session วันนี้ · ✓CE = ราคาแตะกึ่งกลางแล้ว · → IFVG = แท่งต้นทางปิดทะลุอีกฝั่ง (กลับขั้ว) ใช้ได้ครั้งเดียว: แท่งต้นทางแตะโซนอีกครั้ง = ใช้แล้ว ลบกล่อง · แสดงบนกราฟ ≤ M15")
+fpOn  = input.bool(true, "First Presented FVG: London 02:00–05:00 · NY AM ตาม Killzone (NY)", group = G5, tooltip = "FVG ตัวแรกที่ผ่านเงื่อนไขของแต่ละ session วันนี้ · ✓CE = ราคาแตะกึ่งกลางแล้ว · → IFVG = แท่งต้นทางปิดทะลุอีกฝั่ง (กลับขั้ว) ใช้ได้ครั้งเดียว: ไส้แตะโซนอีกครั้ง = ใช้แล้ว หายทันที · แสดงบนกราฟ ≤ M15")
 fpSrc = input.string("TF กราฟ (M1–M5 ใช้ M5)", "1st FVG จากแท่ง", options = ["TF กราฟ (M1–M5 ใช้ M5)", "M15 (ทุกกราฟเห็นกล่องเดียวกัน)"], group = G5)
 fpDsp = input.bool(true, "1st FVG ต้องมีแรงพุ่ง: แท่งกลาง ≥ ช่วงเฉลี่ย · body ≥ 50% · gap ≥ (× ช่วงเฉลี่ย)", inline = "fp", group = G5)
 fpMin = input.float(0.1, "", minval = 0, step = 0.05, inline = "fp", group = G5)
@@ -1372,11 +1372,9 @@ if fpOn and chS <= 900 and recOK
             fpT3.shift()
         // V3.4 IFVG: แท่งต้นทางปิดทะลุอีกฝั่งของ 1st FVG วันนี้ = กลับขั้ว
         for k = 0 to 1
-            // V3.8 IFVG ใช้ได้ครั้งเดียว: แท่งต้นทางแตะโซนหลังกลับขั้ว = ใช้แล้ว (เช็กก่อนกลับขั้ว แท่งที่กลับขั้วจึงไม่นับ)
-            if fpDy.get(k) == dId and fpIv.get(k) and not fpUs.get(k) and (fpDr.get(k) > 0 ? fph >= fpBt.get(k) : fpl <= fpTp.get(k))
-                fpUs.set(k, true)
             if fpDy.get(k) == dId and not fpIv.get(k) and bar_index > fpBi.get(k) and (fpDr.get(k) > 0 ? fpc < fpBt.get(k) : fpc > fpTp.get(k))
                 fpIv.set(k, true)
+                fpBi.set(k, bar_index)   // V4.7 นับการแตะ IFVG หลังแท่งนี้
                 fpNew += (k == 0 ? "London " : "NY ") + "IFVG " + (fpDr.get(k) > 0 ? "▼ " : "▲ ")
         if fpH3.size() == 3
             int  m1 = (f_nyMin(fpT3.get(1)) + 360) % 1440
@@ -1403,10 +1401,13 @@ if fpOn and chS <= 900 and recOK
         fpMo := fpo
         fpMc := fpc
     for k = 0 to 1
-        if fpDy.get(k) == dId and not fpCE.get(k) and (fpM or fp5 ? bar_index >= fpBi.get(k) : bar_index > fpBi.get(k))
+        if fpDy.get(k) == dId and not fpUs.get(k) and (fpM or fp5 ? bar_index >= fpBi.get(k) : bar_index > fpBi.get(k))
             float ce = (fpTp.get(k) + fpBt.get(k)) / 2
             if high >= ce and low <= ce
                 fpCE.set(k, true)
+            if fpIv.get(k) and (fpDr.get(k) > 0 ? high >= fpBt.get(k) : low <= fpTp.get(k))   // V3.8 IFVG ใช้ได้ครั้งเดียว · V4.7 ไส้แตะ = หายทันที (ไม่รอแท่งปิด)
+                fpUs.set(k, true)
+                rtCh := true
 
 // ═══════════════════════════ IRL: FVG H1/H4 (20) ═══════════════════════════
 // เก็บเฉพาะส่วนที่ยังไม่ถูกเติม · เติมครบ = ลบ
@@ -1459,7 +1460,7 @@ if fvOn and calcOK
             Fv v = fv.get(i)
             float t = v.t
             float b = v.b
-            bool  tc = v.d > 0 ? low < t : high > b
+            bool  tc = v.d > 0 ? low <= t : high >= b
             bool  fl = v.d > 0 ? low <= b : high >= t
             if tc and not v.m   // V4.2 แตะครั้งแรก = เติม IRL · ซ่อนจากกราฟ/เป้า (เก็บไว้ให้ตัวกรองตำแหน่ง)
                 v.m := true
@@ -1792,7 +1793,7 @@ type Cs
     bool   al = false
 var Cs cs = Cs.new()
 var array<Cg> cg = array.new<Cg>()
-f_cgL(float v, float n, float f) => na(n) ? 0 : v >= f ? 3 : v >= (n + f) / 2 ? 2 : v > n ? 1 : 0
+f_cgL(float v, float n, float f) => na(n) ? 0 : v >= f ? 3 : v >= (n + f) / 2 ? 2 : v >= n ? 1 : 0
 f_cgS(Cg g) => not na(g.pn) and g.l != g.pl   // SMT-Fill
 string c2New = ""
 bool csOn = chS <= 900 and not liteM1
@@ -1834,7 +1835,7 @@ if csOn and recOK and barstate.isconfirmed and time > last_bar_time - 129600000 
                 g.l := math.max(g.l, f_cgL(mh, g.n, g.f))
                 if pairBar
                     g.pl := math.max(g.pl, f_cgL(ph, g.pn, g.pf))
-                cs.tg := cs.tg or mh > g.n
+                cs.tg := cs.tg or mh >= g.n
                 fl := fl or f_cgS(g)
                 if cl > g.f
                     cg.remove(i)
@@ -2283,7 +2284,7 @@ bool  csV = csOn and cs.st > 0 and (cs.sm > 0 or not enSm) and csM <= cs.x
 if barstate.islast
     rtCh := rtCh or h1New or h4New or fpNew != "" or erlTxt != "" or (cs.st > 0 and (csM > cs.x or (cs.st == 3 and csM > cs.c)))
     for g in cg
-        rtCh := rtCh or (g.l == 0 and csM > g.n)
+        rtCh := rtCh or (g.l == 0 and csM >= g.n)
 if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS >= 1800 or rtCh)) or barstate.islastconfirmedhistory   // V3.4 กราฟ ≤ M15: วาดใหม่ตอนแท่งปิด (ไม่ลบ/สร้างใหม่ทุก tick)
     lvY.clear()
     lvB.clear()
@@ -2362,7 +2363,7 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
             string ar = sB ? " ▼ " : " ▲ "
             if enSf
                 for g in cg
-                    if g.l == 0 and csM <= g.n
+                    if g.l == 0 and (barstate.isconfirmed or csM < g.n)   // แท่งที่ปิดแล้ว: g.l รวมไส้แท่งนี้แล้ว (ช่องที่เพิ่งเกิด ขอบ = ไส้แท่งนี้เอง)
                         f_bx(g.x, cs.s * (sB ? g.f : g.n), cs.s * (sB ? g.n : g.f), cc, 85, color.new(cc, 50), "FVG " + obTfC + (f_cgS(g) ? " · SMT-Fill" : ""), text.align_left, text.align_center)
             if enCi
                 f_cl(cs.lT, cs.s * cs.lv, cc, cs.st > 1 ? line.style_solid : line.style_dashed)
