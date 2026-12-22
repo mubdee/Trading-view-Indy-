@@ -1769,7 +1769,8 @@ if psOn and recOK
         array<Bx> pz = array.from(k == 0 and psH1 and h1OK and h1New and pH1t == h1T ? Bx.new(h1O, h1H, h1L, h1C, h1T, f_fl(pH1o, pH1o), f_fl(pH1c, pH1c), na, na, h1Lw, h1Hi, h1LwT, h1HiT) : na, psM15 ? b : na, k == 0 and psH6 and c6 ? Bx.new(c6o, c6h, c6l, c6c, c6t, c6po, c6pc, na, na, c6lw, c6hi, c6lwT, c6hiT) : na)
         for [i, z] in pz
             if not na(z)
-                PS.get(i).n += 1
+                Pp o = PS.get(i)
+                o.n += 1
                 psNew += psCf ? f_psCf(i, z) : ""
                 psNew += f_psEv(i, z)
             if i == 1 and ev and e7Lt
