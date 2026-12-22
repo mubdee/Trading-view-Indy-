@@ -5,7 +5,7 @@
 indicator("TEST QT V5.0", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 1500, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
-varip array<int> zA = array.new<int>(10, 0)
+varip array<int> zA = array.new<int>(14, 0)
 varip string zTx = ""
 zA.set(3, zA.get(3) - (timenow - zT0))
 
@@ -872,6 +872,7 @@ else
         cl.push(pM15t == u15.t ? Bx.new(u15.o, u15.h, u15.l, u15.c, u15.t, f_fl(pM15o, pM15o), f_fl(pM15c, pM15c)) : Bx.new(u15.o, u15.h, u15.l, u15.c, u15.t))
 var float c15 = na   // ราคาปิดแท่ง M15 ล่าสุด
 bool m5New  = f_nw(u5)
+zA.set(11, zA.get(11) - (timenow - zT0))
 // OB ของ TF กราฟ (แท่งปิดแล้ว)
 [cS, cST, cSB, cDD, cDT, cDB, cOT] = if recOK
     f_obD()
@@ -934,6 +935,8 @@ if obOn and recOK
             else
                 ozD := math.max(ozD, na(o.u) ? o.t : o.b)
 
+zA.set(11, zA.get(11) + (timenow - zT0))
+zA.set(12, zA.get(12) - (timenow - zT0))
 // ═══════════════════════════ MSNR H1/H4 (13) · QM M30/M15/M5 (14) ═══════════════════════════
 // k: 1 A · -1 V · 2 SBR · -2 RBS · 3 QM ขาย · -3 QM ซื้อ (บวก = Resistance · ลบ = Support) · tf เป็นนาที
 // V4.0 เส้น MSNR/QM หนึ่งเส้น: p ราคา · k ชนิด · t เวลาเริ่มเส้น · f TF (นาที) · u เวลาที่แตะ (na = ยังไม่ใช้) · c เวลาที่เพิ่ม
@@ -1173,6 +1176,8 @@ string psNew = ""
 f_pa(int i) =>
     psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(PS.get(i).x2) and PS.get(i).ok and (psAge == 0 or PS.get(i).n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr)   // V3.5 ห่างเกิน = ซ่อน
 
+zA.set(12, zA.get(12) + (timenow - zT0))
+zA.set(13, zA.get(13) - (timenow - zT0))
 // ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
 var float monH = na
 var float monL = na
@@ -1651,6 +1656,7 @@ if st0 and not na(hsD) and not na(hs4) and not na(hs1)
     for o in hs1
         if h1OK and o.t0 < time
             hq.push(o)
+zA.set(13, zA.get(13) + (timenow - zT0))
 zA.set(7, zA.get(7) + (timenow - zT0))
 zA.set(1, zA.get(1) - (timenow - zT0))
 if st0
@@ -2510,6 +2516,7 @@ if barstate.islast
     for g in cg
         rtCh := rtCh or (g.l == 0 and csM >= g.n)
 if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS >= 1800 or focus or rtCh)) or barstate.islastconfirmedhistory   // V3.4 กราฟ ≤ M15: วาดใหม่ตอนแท่งปิด (ไม่ลบ/สร้างใหม่ทุก tick)
+    zA.set(10, zA.get(10) - (timenow - zT0))
     lvY.clear()
     lvB.clear()
     lvN.clear()
@@ -2614,6 +2621,8 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
                 tmpLn.push(line.new(PS.get(i).x1, PS.get(i).p1, PS.get(i).x2, PS.get(i).p2, xloc = xloc.bar_time, color = psCol, width = 1))
                 tmpLb.push(label.new(PS.get(i).x2, PS.get(i).p2, "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), xloc = xloc.bar_time, style = PS.get(i).d > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
 
+if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS >= 1800 or focus or rtCh)) or barstate.islastconfirmedhistory
+    zA.set(10, zA.get(10) + (timenow - zT0))
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
 f_al(bool on, string t, string nm) => on and t != "" ? nm + ": " + t + "\n" : ""
 if barstate.isrealtime and barstate.isconfirmed and recOK
