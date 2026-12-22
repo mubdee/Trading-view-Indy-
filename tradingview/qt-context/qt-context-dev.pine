@@ -1656,7 +1656,7 @@ if calcOK
                 bool nd = na(lD) or b.t - lB >= 72000000
                 zW := nd ? dayofweek(tz, NY) : lW
                 zI := nd ? dayofmonth(tz, NY) : lD
-                lB := zI != lD ? b.t : lB
+                lB := na(lD) or zI != lD ? b.t : lB
             bool rz = false
             if not na(lD) and zI != lD
                 rz := true
