@@ -1,7 +1,7 @@
 //@version=6
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
-// ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · request.security 10 ครั้ง · ใช้กราฟ M1–M30 (แนะนำ M5)
+// ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
 indicator("QT CONTEXT V5.0", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
@@ -2556,6 +2556,8 @@ if (barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS 
                     f_cl(fpX.get(k), (fpTp.get(k) + fpBt.get(k)) / 2, color.new(fc, 30), line.style_dotted)
         if gpOn
             for g in gp
+                if not f_near(g.b)   // V5.0 gap เก่าที่ไกลเกิน = ซ่อน
+                    continue
                 f_bx(g.x, g.t, g.b, cGp, 85, color.new(cGp, 60), f_gpNm(g), text.align_left, text.align_center)
                 f_cl(g.x, (g.t + g.b) / 2, color.new(cGp, 20), line.style_dashed)
         // V4.5 CISD · FVG แรงพุ่ง + SMT-Fill · C2 (ไม่รวมกับเส้นอื่น ราคาต้องตรง)
@@ -2670,6 +2672,8 @@ if (showDash or focus) and barstate.islast
             iP.push(v.b >= close ? v.b : v.t)
             iN.push("FVG " + v.f)
     for g in gp
+        if not f_near(g.b)
+            continue
         float  ce = (g.t + g.b) / 2
         string n  = f_gpNm(g) + " C.E."
         iP.push(ce)
