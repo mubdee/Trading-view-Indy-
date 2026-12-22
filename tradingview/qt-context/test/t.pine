@@ -5,7 +5,8 @@
 indicator("TEST QT V5.0", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 1600, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
-varip array<int> zA = array.new<int>(6, 0)
+varip array<int> zA = array.new<int>(10, 0)
+varip string zS = ""
 zA.set(3, zA.get(3) - (timenow - zT0))
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
@@ -774,6 +775,8 @@ f_day() =>
     float er  = erD > 0 ? (close - close[20]) / erD : na   // V2.9 มีเครื่องหมาย (+ ขึ้น · − ลง)
     [high[1], low[1], adF[1], tr[1], pwH, pwL, r, f_hs(r), isMon ? na : mnH, isMon ? na : mnL, afH0, afL0, er[1]]
 
+zA.set(3, zA.get(3) + (timenow - zT0))
+zA.set(6, zA.get(6) - (timenow - zT0))
 string tk = syminfo.tickerid
 // TF ต่ำกว่ากราฟไม่ใช้ · ขอเป็น TF กราฟแทน เพื่อไม่ให้คำนวณหนักเกินเวลา
 string tf15 = chS <= 900 ? "15" : timeframe.period
@@ -800,6 +803,8 @@ Hb u5  = U.get(3)
 [pH1o, pH1c, pH1t] = request.security(pSym, tf60, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 700)
 [pM15o, pM15c, pM15t] = request.security(pSym, tf15, f_pr1(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 900)
 [dPH, dPL, dAdr, dTr, dPWH, dPWL, uD1, hsD, dMnH, dMnL, dAfH, dAfL, dEr] = request.security(tk, "D", f_day(), lookahead = barmerge.lookahead_on, calc_bars_count = 400)   // แท่ง D ของตัวเอง 400 แท่ง: ADR · PWH · PMH ใช้ได้บน M1 ด้วย
+zA.set(6, zA.get(6) + (timenow - zT0))
+zA.set(7, zA.get(7) - (timenow - zT0))
 // ระยะรวมเส้น/ป้าย: 1.2% ของ ADR (คงที่ทุก TF) · ยังไม่มี ADR ใช้ input lvTol
 float lvTolV = na(dAdr) ? atC : dAdr * 0.012   // V1.8: ระยะรวมเส้น/ป้ายคงที่ทุก TF (เดิมขึ้นกับ ATR ของ TF กราฟ → บน D รวม PDL เข้ากับ TWO ห่างกัน 10)
 float lvTolD = math.max(nz(lvTolV, atC), atC * lvAtr)   // V2.3: ระยะรวมเส้นบนจอ (แสดงผลเท่านั้น)
@@ -1617,7 +1622,7 @@ if st0 and not na(hsD) and not na(hs4) and not na(hs1)
     for o in hs1
         if h1OK and o.t0 < time
             hq.push(o)
-zA.set(3, zA.get(3) + (timenow - zT0))
+zA.set(7, zA.get(7) + (timenow - zT0))
 zA.set(1, zA.get(1) - (timenow - zT0))
 if st0
     zA.set(0, timenow - zT0)
@@ -2450,6 +2455,8 @@ f_v31Draw() =>
         color dc = otLg > 0 ? cBu : cBe
         f_cl(otX, ot7, color.new(dc, 20), line.style_dashed)
         tmpBx.push(box.new(otX, drOt, xR, drOb, xloc = xloc.bar_time, bgcolor = color.new(dc, 90), border_color = color.new(dc, 60), border_style = line.style_dotted))
+zA.set(4, zA.get(4) + (timenow - zT0))
+zA.set(8, zA.get(8) - (timenow - zT0))
 // V4.7 ⑧ ในแท่งที่ยังไม่ปิด: ไส้แตะ FVG · เลย C2 · จุดสุดใหม่ = ซ่อนทันที (สถานะจริงอัปเดตตอนแท่งปิด)
 float csM = cs.s > 0 ? high : -low
 bool  csV = csOn and cs.st > 0 and (cs.sm > 0 or not enSm) and csM <= cs.x
@@ -2581,6 +2588,8 @@ f_fc(float euP, string euN0, float edP, string edN0, float iuP, string iuN, floa
     for k = 0 to 3
         float y = py.get(k)
         f_lv(fcL.get(k), fcB.get(k), focus, y, pn.get(k) + (f_adOk(y, k % 2 == 0) ? "" : " (เกิน ADR)"), k < 2 ? cEr : cIr, dayT)
+zA.set(8, zA.get(8) + (timenow - zT0))
+zA.set(9, zA.get(9) - (timenow - zT0))
 // แถว: h หัวข้อ · a ฝั่ง ▲ / b ฝั่ง ▼ · ca/cb สี · k 0 ปกติ 1 หัวบล็อก 2 ประโยคเต็มแถว (a) 3 ประโยคตัวหนา · t คำอธิบาย
 type Dr
     string h
@@ -2773,6 +2782,7 @@ if (showDash or focus) and barstate.islast
             string b = array.from("—", "รอ London พัก", "รอ London " + f_nm(360), "NY ไปต่อ" + ar, "ไม่ชัด", "NY กลับตัว" + ar, "NY AM มักพัก", "รอกวาด Asia", "", "งด / ลดเสี่ยง").get(dpK)
             f_rw("Profile", a, b, f_ca(a), f_ca(b), "Asia " + f_nm(120) + "–" + f_nm(360) + " · London ถึง " + f_nm(dpNyM) + " · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · Search & Destroy: กวาดสองฝั่ง → งด")
     if zMs == 0
+        zS := str.tostring(zA) + " end " + str.tostring(timenow - zT0)
         zMs := timenow - zT0
     if showDash
         int   z  = dashSz == "Tiny" ? 8 : dashSz == "Small" ? 10 : 12
@@ -2780,7 +2790,7 @@ if (showDash or focus) and barstate.islast
         if not na(td)
             td.delete()
         td := table.new(f_pos(), 3, DR.size() + 2, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 75), frame_width = 1, border_width = 0)
-        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms" + " | " + str.tostring(zA), true)
+        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms" + " | " + zS, true)
         f_cel(1, 2, 0, f_th(timenow) + (full ? " · คู่ " + syminfo.ticker(pSym) : na(adU) ? "" : " · ADR " + str.tostring(adU, "#") + "%") + (pairOK ? "" : " ไม่มีข้อมูล"), gc, z, na, text.align_right, "", false)
         string hT = "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เติม IRL ฝั่งตรงข้าม → ERL ฝั่งนั้น · ไม่ใช่สัญญาณเข้า\nแถบเทา = ยังไม่ยืนยัน · แถบสีอ่อน = SSMT ไปทางเดียวกัน · แถบเข้ม ⚑ = บริบทครบ (กวาดจริงใน killzone + SSMT/PSP ทิศเดียวกัน)"
         color  bc = cx ? chart.bg_color : hC
@@ -2795,4 +2805,4 @@ if (showDash or focus) and barstate.islast
             f_cel(1, d.k > 1 ? 2 : 1, i + 2, d.a, fa ? chart.bg_color : d.ca, z, fa ? tU : bg, text.align_left, d.t, h or d.k == 3)
             if d.k < 2
                 f_cel(2, 2, i + 2, d.b, fb ? chart.bg_color : d.cb, z, fb ? tD : bg, text.align_left, d.t, h)
-zA.set(4, zA.get(4) + (timenow - zT0))
+zA.set(9, zA.get(9) + (timenow - zT0))
