@@ -5,6 +5,8 @@
 indicator("QT CONTEXT V5.0", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 100, calc_bars_count = 1600, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
+//@V
+//@+3
 
 // ═══════════════════════════ INPUTS ═══════════════════════════
 G1 = "① เวลา QT · Chain"
@@ -1612,6 +1614,9 @@ if st0
     for o in hs1
         if h1OK and o.t0 < time
             hq.push(o)
+//@-3
+//@+1
+//@H+0
 int  i1 = 0
 int  i4 = 0
 int  iD = 0
@@ -1630,6 +1635,7 @@ if calcOK
         int  m   = on and not hs ? nyM + int((b.t - time) / 60000) : 0   // นาทีนับจาก 18:00 NY
         int  zD  = int(m / 360)
         int  zS  = int(m % 360 / 90)
+        //@Q-0
         if q == 0   // จบประวัติ
             erlTxt := ""
             irlTxt := ""
@@ -1846,6 +1852,7 @@ if calcOK
         if on and not hs and h1OK
             for i = 0 to 1
                 f_amd(i == 0 ? amD : amS, i == 0 ? dId : dId * 10 + zD, i == 0 ? zD : zS, b, ev)
+        //@+2
         // ── 1st FVG (London · NY AM) ──
         if fpOn and rec
             Bx z = fp5 ? (q == 0 and m5New ? Bx.new(u5.o, u5.h, u5.l, u5.c, u5.t) : na) : ev ? b : na
@@ -1964,6 +1971,9 @@ if calcOK
                     qH.shift()
                     qL.shift()
                     qT.shift()
+        //@-2
+//@-1
+//@+4
 if fvOn and calcOK and ssNew != ""
     f_fvSs(ssEv.get(6), -1, "H1")
     f_fvSs(ssEv.get(7), 1, "H1")
@@ -2749,6 +2759,7 @@ if (showDash or focus) and barstate.islast
             string a = array.from("รอ Asia " + f_nm(120), "Asia ขยาย" + ar, "Asia สร้างกรอบ", "Trend" + ar, "Asia ขยาย แต่สวน", "Classic" + ar, "⚠ London Ext" + ar, "London ยังไม่กวาด", "", "⚠ Search & Destroy").get(dpK)
             string b = array.from("—", "รอ London พัก", "รอ London " + f_nm(360), "NY ไปต่อ" + ar, "ไม่ชัด", "NY กลับตัว" + ar, "NY AM มักพัก", "รอกวาด Asia", "", "งด / ลดเสี่ยง").get(dpK)
             f_rw("Profile", a, b, f_ca(a), f_ca(b), "Asia " + f_nm(120) + "–" + f_nm(360) + " · London ถึง " + f_nm(dpNyM) + " · NY หลังจากนั้น\nClassic: London กวาด Asia ฝั่งเดียว → NY กลับตัว · Trend: Asia ขยาย + London พักในกรอบ → NY ไปต่อ\nLondon Ext: London วิ่งไกลแล้ว → NY AM มักพัก · Search & Destroy: กวาดสองฝั่ง → งด")
+    //@-4
     if zMs == 0
         zMs := timenow - zT0
     if showDash
@@ -2757,7 +2768,7 @@ if (showDash or focus) and barstate.islast
         if not na(td)
             td.delete()
         td := table.new(f_pos(), 3, DR.size() + 2, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 75), frame_width = 1, border_width = 0)
-        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms", true)
+        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms"/*@*/, true)
         f_cel(1, 2, 0, f_th(timenow) + (full ? " · คู่ " + syminfo.ticker(pSym) : na(adU) ? "" : " · ADR " + str.tostring(adU, "#") + "%") + (pairOK ? "" : " ไม่มีข้อมูล"), gc, z, na, text.align_right, "", false)
         string hT = "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เติม IRL ฝั่งตรงข้าม → ERL ฝั่งนั้น · ไม่ใช่สัญญาณเข้า\nแถบเทา = ยังไม่ยืนยัน · แถบสีอ่อน = SSMT ไปทางเดียวกัน · แถบเข้ม ⚑ = บริบทครบ (กวาดจริงใน killzone + SSMT/PSP ทิศเดียวกัน)"
         color  bc = cx ? chart.bg_color : hC
