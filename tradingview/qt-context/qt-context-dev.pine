@@ -213,9 +213,10 @@ f_m(float v) => na(v) ? "—" : str.tostring(v, format.mintick)
 string pzF = close >= 100 ? "0.00" : format.mintick
 f_pz(float v) => str.tostring(v, pzF)
 // เวลา NY → [นาทีนับจาก 18:00 NY, วันที่ของวันเทรด, วันในสัปดาห์ของวันเทรด]
+f_nyMin(int t) => hour(t, NY) * 60 + minute(t, NY)
 f_nt(int t) =>
     int t6 = t + 21600000
-    [(hour(t, NY) * 60 + minute(t, NY) + 360) % 1440, dayofweek(t6, NY)]
+    [(f_nyMin(t) + 360) % 1440, dayofweek(t6, NY)]
 // Q ของทุกชั้น (0..3 · สัปดาห์: ศุกร์ = -1 คือ Q0)
 f_q4(int t) =>
     [m, w0] = f_nt(t)
@@ -351,7 +352,6 @@ bool pairOK = not na(pC) and not na(pH) and not na(pL)
 bool pairBar = pairOK and (liteM1 or pT0 == time)
 // V2.9 ตัวกรอง: ATR กราฟ · ATR คู่ · correlation · แท่ง rollover
 float atC = ta.atr(14)
-f_nyMin(int t) => hour(t, NY) * 60 + minute(t, NY)
 f_rollAt(int t, int ms) =>
     bool r = false
     if fRoll and ms <= 3600000
@@ -403,7 +403,6 @@ type Ly
     int i  = -1   // ชั้น (−1 = ไม่ใช้บนกราฟนี้)
 
 // SSMT ที่จบรอบแล้ว: เก็บเส้นไว้ดูย้อนหลัง (เก่าสุดถูกลบเมื่อเกินจำนวน)
-f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 var array<Smt> ssHist = array.new<Smt>()
 array<Smt> ssNw = array.new<Smt>()   // V5.0.4 จบในแท่งนี้ (จัดการเส้นที่จุดเดียวหลังลูปหลัก)
 f_ssKl(Smt r) =>
@@ -473,7 +472,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
                 r.cU     := false
                 r.pv     := false
                 r.dn     := false
-                r.nm     := f_lyNm(li)
+                r.nm     := li == 0 ? "W" : li == 1 ? "วัน" : li == 2 ? "6ชม." : "90น."
                 if ssLine and not na(d.xBP)
                     r.ln := line.new(d.xBP, s * d.mP, d.xB, s * d.m, color = #00000000, width = li == 0 ? 2 : 1, style = li >= 2 ? (li == 2 ? line.style_dashed : line.style_dotted) : line.style_solid)
         if r.st > 0 and r.mx > r.rM and r.px > r.rP   // ทั้งคู่ทะลุจุดเดิม = จบ (แท่ง M15 ปิดเลยจุดสุด = จบ อยู่ใน f_c15)
@@ -893,13 +892,11 @@ f_mlRm(int i) =>
 f_mlAdd(float p, int k, int t, int tf, int tm) =>
     if not na(p)
         int hit = -1
-        if ml.size() > 0
-            for i = 0 to ml.size() - 1
-                // V2.3: ตัดเฉพาะเส้นซ้ำชนิดเดียวกัน TF เดียวกัน · ต่างชนิด/ต่าง TF เก็บไว้ แล้วไปรวมชื่อตอนวาด
-                Ml m = ml.get(i)
-                if m.k == k and m.f == tf and na(m.u) and math.abs(m.p - p) <= lvTolV
-                    hit := i
-                    break
+        for [i, m] in ml
+            // V2.3: ตัดเฉพาะเส้นซ้ำชนิดเดียวกัน TF เดียวกัน · ต่างชนิด/ต่าง TF เก็บไว้ แล้วไปรวมชื่อตอนวาด
+            if m.k == k and m.f == tf and na(m.u) and math.abs(m.p - p) <= lvTolV
+                hit := i
+                break
         if hit < 0   // ซ้ำชนิดเดียวกัน TF เดียวกัน = ไม่เพิ่ม
             ml.push(Ml.new(p, k, t, tf, na, tm))
             if k > 0
@@ -912,14 +909,13 @@ f_mlAdd(float p, int k, int t, int tf, int tm) =>
             if ml.size() > 130
                 // V2.6 ลบ QM / A-V ซ่อนของ TF ต่ำกว่า H1 ที่เก่าสุดก่อน · ไม่มีค่อยลบ QM ใด ๆ · A/V ซ่อน H1+ เก็บไว้ให้เกิด RBS/SBR
                 int ev = -1
-                for i = 0 to ml.size() - 1
-                    Ml m = ml.get(i)
+                for [i, m] in ml
                     if m.f < 60 and (math.abs(m.k) == 3 or not f_vis(m.k, m.f))
                         ev := i
                         break
                 if ev < 0
-                    for i = 0 to ml.size() - 1
-                        if math.abs(ml.get(i).k) == 3
+                    for [i, m] in ml
+                        if math.abs(m.k) == 3
                             ev := i
                             break
                 f_mlRm(ev < 0 ? 0 : ev)
@@ -1217,14 +1213,17 @@ float e7a = na(dAdr) ? atC : dAdr * 0.06   // V3.9 ATR M15 ≈ 6% ADR (ทุก
 var array<float> fpH3 = array.new<float>()
 var array<float> fpL3 = array.new<float>()
 var array<int>   fpT3 = array.new<int>()
-var array<float> fpTp = array.new<float>(2, na)
-var array<float> fpBt = array.new<float>(2, na)
-var array<int>   fpDr = array.new<int>(2, 0)
-var array<int>   fpX  = array.new<int>(2, na)
-var array<int>   fpDy = array.new<int>(2, -1)
-var array<bool>  fpCE = array.new<bool>(2, false)
-var array<bool>  fpIv = array.new<bool>(2, false)   // V3.4 แท่งต้นทางปิดทะลุอีกฝั่ง = IFVG
-var array<int>   fpUs = array.new<int>(2, na)   // V3.8 เวลาที่ IFVG ถูกแตะ = ใช้แล้ว → ลบกล่อง (na = ยัง)
+// V5.0.4 1st FVG หนึ่งช่อง (0 London · 1 NY): ขอบบน/ล่าง · ทิศ · เวลาเริ่ม · วันเทรด · แตะ C.E. · กลับขั้ว (IFVG) · เวลาที่ IFVG ถูกแตะ = ใช้แล้ว (na = ยัง)
+type Fp
+    float tp
+    float bt
+    int   d  = 0
+    int   x
+    int   dy = -1
+    bool  ce = false
+    bool  iv = false
+    int   us
+var array<Fp> FP = array.from(Fp.new(), Fp.new())
 var float fpAr = na   // V3.4 ช่วงเฉลี่ย (RMA 14) ของแท่งต้นทาง
 var float fpMo = na   // V3.4 open / close แท่งก่อน (= แท่งกลางตอนเช็ก)
 var float fpMc = na
@@ -1912,10 +1911,10 @@ if calcOK
                         fpL3.shift()
                         fpT3.shift()
                     // V3.4 IFVG: แท่งต้นทางปิดทะลุอีกฝั่งของ 1st FVG วันนี้ = กลับขั้ว
-                    for k = 0 to 1
-                        if fpDy.get(k) == zI and not fpIv.get(k) and (fpDr.get(k) > 0 ? z.c < fpBt.get(k) : z.c > fpTp.get(k))
-                            fpIv.set(k, true)
-                            fpNew += (k == 0 ? "London " : "NY ") + "IFVG " + (fpDr.get(k) > 0 ? "▼ " : "▲ ")
+                    for [k, f] in FP
+                        if f.dy == zI and not f.iv and (f.d > 0 ? z.c < f.bt : z.c > f.tp)
+                            f.iv := true
+                            fpNew += (k == 0 ? "London " : "NY ") + "IFVG " + (f.d > 0 ? "▼ " : "▲ ")
                     if fpH3.size() == 3
                         int  m1 = h15 ? m + int((fpT3.get(1) - b.t) / 60000) : nyM + int((fpT3.get(1) - time) / 60000)
                         int  k  = m1 >= 480 and m1 < 660 ? 0 : m1 >= fpYs and m1 < kzYe ? 1 : -1
@@ -1924,29 +1923,22 @@ if calcOK
                         float gpW = bu ? fpL3.get(2) - fpH3.get(0) : fpL3.get(0) - fpH3.get(2)
                         // V3.4 แรงพุ่ง: แท่งกลางกว้าง ≥ ช่วงเฉลี่ย · body ≥ 50% · ปิดทางเดียวกับ gap · gap ≥ fpMin × ช่วงเฉลี่ย
                         bool ds = not fpDsp or (not na(aR) and mR >= aR and math.abs(fpMc - fpMo) >= 0.5 * mR and (bu ? fpMc > fpMo : fpMc < fpMo) and gpW >= fpMin * aR)
-                        if k >= 0 and fpDy.get(k) != zI and (bu or be) and ds
+                        if k >= 0 and FP.get(math.max(k, 0)).dy != zI and (bu or be) and ds
                             float tp = bu ? fpL3.get(2) : fpL3.get(0)
                             float bt = bu ? fpH3.get(0) : fpH3.get(2)
-                            fpTp.set(k, tp)
-                            fpBt.set(k, bt)
-                            fpDr.set(k, bu ? 1 : -1)
-                            fpX.set(k, fpT3.get(0))
-                            fpDy.set(k, zI)
-                            fpCE.set(k, false)
-                            fpIv.set(k, false)
-                            fpUs.set(k, na)
+                            FP.set(k, Fp.new(tp, bt, bu ? 1 : -1, fpT3.get(0), zI))
                             fpNew += (k == 0 ? "London " : "NY ") + fpTf + (bu ? " ▲ " : " ▼ ") + f_m(bt) + "–" + f_m(tp) + " "
                     fpAr := na(fpAr) ? z.h - z.l : (fpAr * 13 + z.h - z.l) / 14
                     fpMo := z.o
                     fpMc := z.c
                 if not cE
-                    for k = 0 to 1
-                        if fpDy.get(k) == zI and na(fpUs.get(k))
-                            float ce = (fpTp.get(k) + fpBt.get(k)) / 2
+                    for f in FP
+                        if f.dy == zI and na(f.us)
+                            float ce = (f.tp + f.bt) / 2
                             if b.h >= ce and b.l <= ce
-                                fpCE.set(k, true)
-                            if fpIv.get(k) and (fpDr.get(k) > 0 ? b.h >= fpBt.get(k) : b.l <= fpTp.get(k))   // V3.8 IFVG ใช้ได้ครั้งเดียว · V4.7 ไส้แตะ = หายทันที (ไม่รอแท่งปิด)
-                                fpUs.set(k, b.t - b.t % 900000)
+                                f.ce := true
+                            if f.iv and (f.d > 0 ? b.h >= f.bt : b.l <= f.tp)   // V3.8 IFVG ใช้ได้ครั้งเดียว · V4.7 ไส้แตะ = หายทันที (ไม่รอแท่งปิด)
+                                f.us := b.t - b.t % 900000
                                 rtCh := true
         // ── SSMT ──
         if on and rcP
@@ -1967,7 +1959,7 @@ if calcOK
                         if not ev
                             f_side(sd > 0 ? y.hi : y.lo, x, sd, na(y.id) or ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
                         if f_ssChk(x, sd, tv)
-                            ssNew += f_lyNm(i) + (sd > 0 ? " ▼ " : " ▲ ")
+                            ssNew += x.nm + (sd > 0 ? " ▼ " : " ▲ ")
                             ssEv.set(i * 2 + (sd > 0 ? 0 : 1), sd * x.mx)
                             sgE.set(sd > 0 ? 0 : 1, b.t)
                         if x.st > 0 and x.pv
@@ -2056,23 +2048,26 @@ while ssNw.size() > 0
     else
         o.ln.delete()
 // V5.0.4 PSP ที่แสดง: คิดครั้งเดียวต่อแท่ง (PS ไม่เปลี่ยนหลังลูปหลัก)
-array<bool> paA = array.new<bool>(3, false)
-for i = 0 to 2
-    paA.set(i, psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(PS.get(i).x2) and PS.get(i).ok and (i == 2 ? PS.get(i).n <= (psAge == 0 ? 8 : math.min(psAge, 8)) : psAge == 0 or PS.get(i).n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr))   // V3.5 ห่างเกิน = ซ่อน
+array<bool> paA = array.new<bool>()
+for [i, q] in PS
+    paA.push(psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(q.x2) and q.ok and (i == 2 and (psAge == 0 or psAge > 8) ? q.n <= 8 : psAge == 0 or q.n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - q.p2) <= psFar * dAdr))   // V3.5 ห่างเกิน = ซ่อน
 f_pa(int i) => paA.get(i)
+float lsLv = lsI >= 0 and lsI < 6 ? f_e7Lv(lsI) : lsP   // เส้น ERL ที่กวาดล่าสุด
+array<bool> sE = array.from(sPDH, sPDL, sPWH, sPWL, sMonH, sMonL)
 // V2.5 PSP ที่เกิดใน NDOG / NWOG ที่ยังค้าง = โอกาสสูง (Bucko QT Gem: NWOG + PSP)
 f_psGp(int i) =>
     bool g = false
-    float p = PS.get(i).p2
+    Pp p = PS.get(i)
     for q in gp
-        if p >= q.b and p <= q.t and q.x <= PS.get(i).x2   // V2.6 gap ต้องมีอยู่ก่อน PSP เกิด
+        if p.p2 >= q.b and p.p2 <= q.t and q.x <= p.x2   // V2.6 gap ต้องมีอยู่ก่อน PSP เกิด
             g := true
     g
 // V3.2 ป้าย PSP: ซ้อน TF (PSP TF เล็กทิศเดียวกันที่จุดสุดเดียวกับ TF ใหญ่: H1←M15 · 6H←H1) · +SSMT ทิศเดียวกัน
 f_psTag(int i) =>
-    int d = PS.get(i).d
+    Pp  p = PS.get(i)
+    int d = p.d
     int j = i == 0 ? 1 : i == 2 ? 0 : -1
-    bool ly = j >= 0 and f_pa(j) and PS.get(j).d == d and PS.get(j).p2 == PS.get(i).p2   // จุดสุดเดียวกันทั้งสอง TF
+    bool ly = j >= 0 and f_pa(j) and PS.get(j).d == d and PS.get(j).p2 == p.p2   // จุดสุดเดียวกันทั้งสอง TF
     (ly ? " ซ้อน" + f_psNm(j) : "") + ((d > 0 and ssBu) or (d < 0 and ssBe) ? " +SSMT" : "")
 // V3.2 PSP กำลังเกิด (แท่ง H1 / M15 ที่ยังไม่ปิด · ทำจุดสุดใหม่และตอนนี้ปิดคนละสีกับคู่ · ยังไม่กรอง · Dashboard เท่านั้น ไม่แจ้งเตือน)
 f_pnd(int ms, float lw, float hi, bool on) =>
@@ -2147,7 +2142,7 @@ if csOn and recOK and barstate.isconfirmed and time > last_bar_time - 129600000 
     if dayChg and not nwS
         cs.st := 0
     if nwS and (cs.st == 0 or cs.s != lsD or (lsD > 0 ? high : -low) > cs.x)
-        cs := Cs.new(1, lsD, lsD * (lsI >= 0 and lsI < 6 ? f_e7Lv(lsI) : lsP))
+        cs := Cs.new(1, lsD, lsD * lsLv)
     if cs.st > 0
         int   s   = cs.s
         float mh  = s > 0 ? high : -low
@@ -2304,7 +2299,7 @@ f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
             if r.st > 0 and (r.ok or (r.st == 1 and r.pv))
                 n += r.ok ? 1 : 0
                 string q = i == 1 and int(r.uid / 10) == dId ? (r.qn == 1 ? "→Q3" : r.qn == 3 ? "→Q4" : "") : ""
-                t := f_j(t, (r.ok ? "✓ " : "… ") + (i == 0 ? "W" : i == 1 ? "วัน" : i == 2 ? "6ชม." : "90น.") + q + " " + (r.cU ? "C" : "") + (r.ext > -d * nz(r.tO, i == 0 ? wto : i == 1 ? tdo : sto) ? "T" : "") + (r.lF ? "L" : "") + (i == 2 and f_qtS(r, d) ? "★QT" : ""))
+                t := f_j(t, (r.ok ? "✓ " : "… ") + r.nm + q + " " + (r.cU ? "C" : "") + (r.ext > -d * nz(r.tO, i == 0 ? wto : i == 1 ? tdo : sto) ? "T" : "") + (r.lF ? "L" : "") + (i == 2 and f_qtS(r, d) ? "★QT" : ""))
     t + (n > 1 ? " ★" : "")
 f_psS(int d) =>   // PSP + 1st FVG ฝั่ง d
     string t = ""
@@ -2314,21 +2309,20 @@ f_psS(int d) =>   // PSP + 1st FVG ฝั่ง d
             t := f_j(t, "✓ " + f_psNm(i) + " " + f_pz(q.p2) + (f_psGp(i) ? " Gap" : "") + f_psTag(i))
         else if PN.get(i).d == d or (i < 2 and (i == 0 ? psPn0 : psPn1) == d)
             t := f_j(t, "⏳ " + f_psNm(i))
-        if i < 2 and fpDy.get(i % 2) == dId and fpDr.get(i % 2) * (fpIv.get(i % 2) ? -1 : 1) == d
+        Fp f = FP.get(i % 2)
+        if i < 2 and f.dy == dId and f.d * (f.iv ? -1 : 1) == d
             // V5.0.3 ✓ เฉพาะตอนราคาอยู่ที่กล่อง · IFVG ที่แตะแล้วนับต่อ 1 ชม.
             float tl = fLocK * nz(e7a, 0)
-            bool  at = close <= fpTp.get(i % 2) + tl and close >= fpBt.get(i % 2) - tl
-            int   ut = fpUs.get(i % 2)
-            if na(ut) or (at and ut >= tM - 3600000)
+            bool  at = close <= f.tp + tl and close >= f.bt - tl
+            if na(f.us) or (at and f.us >= tM - 3600000)
                 t := f_j(t, (at ? "✓" : "รอ") + " 1st FVG " + (i == 0 ? "LDN" : "NY"))
     t
 array<string> apT = array.new<string>()   // ▲ ① ② ④SSMT ④PSP · ▼ ① ② ④SSMT ④PSP
 f_ap(int d) =>
     bool   oI = otOK and otLg == d and close >= drOb and close <= drOt   // V5.0.3 อยู่ใน OTE ทิศเดียวกัน = โซน (ไม่ดูครึ่งกรอบ H4)
     string z  = f_j(f_pdAt(close, d, time, tM - 3600000), oI ? "OTE " + (otH1 ? "H1" : hiN) : "")
-    float  lv = lsI >= 0 and lsI < 6 ? f_e7Lv(lsI) : lsP
     apT.push(z == "" ? "ยังไม่ถึงโซน" : oI or d * close < d * (drOK ? (drH + drL) / 2 : tdo) ? "✓ " + z : "ผิดฝั่ง (" + (d > 0 ? "Premium)" : "Discount)"))
-    apT.push(lsD != -d or not (erT >= dayT) ? ((d > 0 ? erD : erU) >= dayT ? "รอกวาด" + (d > 0 ? "ล่าง" : "บน") + "ใหม่" : "ยังไม่กวาด" + (d > 0 ? "ล่าง" : "บน")) : lsQ <= 1 ? "รอยืนยัน " + lsN : lsQ == 2 or d * c15 > d * lv ? "✓ " + lsN + f_tw(erT) : "รอปิด" + (d > 0 ? "เหนือ " : "ใต้ ") + f_pz(lv))   // V3.7 กวาดแล้วราคากลับเข้าเส้น
+    apT.push(lsD != -d or not (erT >= dayT) ? ((d > 0 ? erD : erU) >= dayT ? "รอกวาด" + (d > 0 ? "ล่าง" : "บน") + "ใหม่" : "ยังไม่กวาด" + (d > 0 ? "ล่าง" : "บน")) : lsQ <= 1 ? "รอยืนยัน " + lsN : lsQ == 2 or d * c15 > d * lsLv ? "✓ " + lsN + f_tw(erT) : "รอปิด" + (d > 0 ? "เหนือ " : "ใต้ ") + f_pz(lv))   // V3.7 กวาดแล้วราคากลับเข้าเส้น
     apT.push(f_ssS(d))
     apT.push(f_psS(d))
     int o = apT.size() - 4
@@ -2424,14 +2418,18 @@ if barstate.isfirst
 f_adOk(float v, bool up) => na(dAdr) or na(v) ? true : up ? v <= tdL + dAdr : v >= tdH - dAdr   // V3.1 เป้าอยู่ในระยะ ADR ของวันนี้
 f_near(float y) => lvFar <= 0 or na(dAdr) or na(y) ? true : math.abs(y - close) <= lvFar * dAdr
 int xR = time + int(chS * 1000 * 12)   // ขอบขวากล่อง (12 แท่ง · ป้ายเส้นเริ่ม 19)
-// V4.0 ระยะของตัวที่ n ใกล้สุด · ไม่มี = −1
-f_nth(array<float> d, int n) =>
-    d.sort()
-    n > 0 and d.size() > 0 ? d.get(math.min(n, d.size()) - 1) : -1.0
+// V5.0.4 v อยู่ใน n ตัวที่ใกล้สุดของฝั่งตัวเองไหม (ระยะ + เหนือ · − ใต้ · ระยะเท่ากัน = นับด้วย)
+f_in(array<float> d, float v, int n) =>
+    int c = 0
+    for x in d
+        c += (x < 0) == (v < 0) and math.abs(x) < math.abs(v) ? 1 : 0
+    c < n
+f_zd(float t, float b) => b >= close ? b - close : math.min(t - close, -1e-9)   // ระยะถึงโซน (อยู่ในโซน = ฝั่งใต้ ระยะ 0)
 // V4.0 กล่อง / เส้นกลาง ชั่วคราว (สร้างใหม่ทุกรอบวาด)
 f_bx(int x, float t, float b, color c, int tr, color bc, string tx, string ha, string va) => tmpBx.push(box.new(x, t, xR, b, xloc = xloc.bar_time, bgcolor = color.new(c, tr), border_color = bc, text = tx, text_size = size.tiny, text_color = color.new(c, 30), text_halign = ha, text_valign = va))
-f_csLb(int x, float y, string t, string e, color c, bool dn) => tmpLb.push(label.new(x, y, t + f_m(y) + e, xloc = xloc.bar_time, style = dn ? label.style_label_upper_left : label.style_label_lower_left, color = #00000000, textcolor = c, size = size.tiny))
-f_cl(int x, float y, color c, string st) => tmpLn.push(line.new(x, y, xR, y, xloc = xloc.bar_time, color = c, style = st))
+f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) => tmpLb.push(label.new(x, y, t, xloc = xl, style = st, color = #00000000, textcolor = c, size = size.tiny))
+f_ln(int x1, float y1, int x2, float y2, color c, string st) => tmpLn.push(line.new(x1, y1, x2, y2, xloc = xloc.bar_time, color = c, style = st))
+f_cl(int x, float y, color c, string st) => f_ln(x, y, xR, y, c, st)
 // MSNR (A · V · RBS · SBR) และ QM แยกกลุ่ม: กลุ่มละ msN เส้นที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ + ที่ใช้แล้ววันนี้ (สูงสุด 4)
 f_msCut(bool qm, bool up) =>
     array<float> d = array.new<float>()
@@ -2474,50 +2472,39 @@ f_msPick() =>
 f_swV(Sw w) => w.f == 60 ? swH1 : swHi   // V2.8 แสดง Swing ตาม TF
 f_swPick() =>
     array<int> out = array.new<int>()
-    array<float> dU = array.new<float>()
-    array<float> dL = array.new<float>()
+    array<float> d = array.new<float>()
     for w in sw
         if na(w.s) and f_swV(w)
-            (w.k > 0 ? dU : dL).push(math.abs(w.p - close))
-    float cU = f_nth(dU, swN)
-    float cL = f_nth(dL, swN)
+            d.push(w.k * math.max(math.abs(w.p - close), 1e-9))
     int nS = 0
     for [i, w] in sw
         bool sx = not na(w.s)
-        bool ok = sx ? w.s >= dayT and nS < 4 : math.abs(w.p - close) <= (w.k > 0 ? cU : cL)
+        bool ok = sx ? w.s >= dayT and nS < 4 : f_in(d, w.k * math.max(math.abs(w.p - close), 1e-9), swN)
         if ok and out.size() < 12 and f_near(w.p) and f_swV(w)
             out.push(i)
             nS += sx ? 1 : 0
     out
 // โซน OB สดใกล้ราคา obN โซนเหนือ / ใต้ ต่อ TF
 f_obDraw(string tf) =>
-    array<float> dU = array.new<float>()
-    array<float> dL = array.new<float>()
+    array<float> d = array.new<float>()
     bool hd = obTc == "ลบ"
     for o in oz
         if o.f == tf and not (hd and not na(o.u))
-            (o.b >= close ? dU : dL).push(o.b >= close ? o.b - close : math.max(close - o.t, 0.0))
-    float cU = f_nth(dU, obN)
-    float cL = f_nth(dL, obN)
+            d.push(f_zd(o.t, o.b))
     for o in oz
-        if o.f == tf and not (hd and not na(o.u)) and (o.b >= close ? o.b - close <= cU : math.max(close - o.t, 0.0) <= cL)
+        if o.f == tf and not (hd and not na(o.u)) and f_in(d, f_zd(o.t, o.b), obN)
             color c = not na(o.u) ? color.gray : o.s ? color.red : color.green
             f_bx(o.x, o.t, o.b, c, 88, color.new(c, tf == "M15" ? 40 : 65), tf + (o.s ? " Supply OB" : " Demand OB") + (na(o.u) ? "" : " ✓"), text.align_right, text.align_center)
 // FVG ใกล้ราคา fvN โซนเหนือ / ใต้ ต่อ TF (ราคาอยู่ในโซน = แสดงเสมอ)
 f_fvDraw(string tf) =>
-    array<float> dU = array.new<float>()
-    array<float> dL = array.new<float>()
+    array<float> d = array.new<float>()
     for v in fv
-        if v.f == tf and not v.m
-            if v.b >= close
-                dU.push(v.b - close)
-            else if v.t <= close
-                dL.push(close - v.t)
-    float fr = lvFar <= 0 or na(dAdr) ? 1e300 : 2 * lvFar * dAdr   // V5.0 โซนเก่าที่ไกลเกิน 2 เท่าของระยะซ่อน = ไม่วาด (กราฟไม่ถูกบีบ)
-    float cU = math.min(f_nth(dU, fvN), fr)
-    float cL = math.min(f_nth(dL, fvN), fr)
+        if v.f == tf and not v.m and (v.b >= close or v.t <= close)
+            d.push(f_zd(v.t, v.b))
     for v in fv
-        if v.f == tf and not v.m and (v.b >= close ? v.b - close <= cU : v.t <= close ? close - v.t <= cL : true)
+        float z = f_zd(v.t, v.b)
+        // V5.0 โซนเก่าที่ไกลเกิน 2 เท่าของระยะซ่อน = ไม่วาด (กราฟไม่ถูกบีบ)
+        if v.f == tf and not v.m and (v.b < close and v.t > close or f_in(d, z, fvN) and (lvFar <= 0 or na(dAdr) or math.abs(z) <= 2 * lvFar * dAdr))
             color c = v.d > 0 ? cBu : cBe
             f_bx(v.x, v.t, v.b, c, tf != "H1" ? 84 : 90, color(na), "FVG " + tf + (v.s ? " ✓SSMT" : ""), text.align_right, text.align_bottom)
             f_cl(v.x, v.c, color.new(c, 40), line.style_dotted)
@@ -2543,9 +2530,9 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
     bool  dOK = not focus   // V3.1 โหมดโฟกัส: เหลือแค่ True Open
     bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and amD.ok   // V3.3 กรอบ Q1 · EQ DR · Asia เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
     bool  aAs = dOK and sesOn and chS <= 3600
-    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, dOK and pdOn, dOK and pdOn, dOK and pwOn, dOK and pwOn, dOK and adOn, dOK and adOn, dOK and monOn and monDone, dOK and monOn and monDone, dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
+    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, pdOn, pdOn, pwOn, pwOn, adOn, adOn, monOn and monDone, monOn and monDone, dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
     aY = array.from(wto, tdo, sto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, (drH + drL) / 2, amD.h1, amD.l1, asH, asL)
-    aT = array.from("TWO", "TDO", "TSO", "PDH" + (sPDH ? f_e7M(e7S.get(0).q, 1) : ""), "PDL" + (sPDL ? f_e7M(e7S.get(1).q, -1) : ""), "PWH" + (sPWH ? f_e7M(e7S.get(2).q, 1) : ""), "PWL" + (sPWL ? f_e7M(e7S.get(3).q, -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7S.get(4).q, 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7S.get(5).q, -1) : ""), "EQ DR " + hiN + "", "Q1 H" + (amD.sd == 1 or amD.sd == 2 ? " ✓" : ""), "Q1 L" + (amD.sd == -1 or amD.sd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
+    aT = array.from("TWO", "TDO", "TSO", "PDH", "PDL", "PWH", "PWL", "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์", "L จันทร์", "EQ DR " + hiN + "", "Q1 H" + (amD.sd == 1 or amD.sd == 2 ? " ✓" : ""), "Q1 L" + (amD.sd == -1 or amD.sd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
     aX = array.from(wtoT, tdoT, stoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, math.min(drHT, drLT), amD.t1, amD.t1, asT, asT)
     array<int> sp = swOn and not focus ? f_swPick() : array.new<int>()
@@ -2554,7 +2541,7 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
     float yHi = close
     float yLo = close
     for i = 0 to 15
-        if i > 2 and i < 11 and not f_near(aY.get(i))   // PDH/PDL · PWH/PWL · ADR · จันทร์ ไกลเกิน = ซ่อน
+        if i > 2 and i < 11 and (focus or not f_near(aY.get(i)))   // PDH/PDL · PWH/PWL · ADR · จันทร์ ไกลเกิน = ซ่อน
             aO.set(i, false)
         if aO.get(i) and not na(aY.get(i))
             yHi := math.max(yHi, aY.get(i))
@@ -2578,6 +2565,9 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
             on := aO.get(i)
             y  := aY.get(i)
             t  := aT.get(i)
+            int j = i < 7 ? i - 3 : i - 5   // 0–5 = PDH PDL PWH PWL จันทร์ H/L
+            if (i > 2 and i < 7 or i == 9 or i == 10) and sE.get(j)
+                t += f_e7M(e7S.get(j).q, 1 - j % 2 * 2)
             c  := aC.get(i)
             x  := aX.get(i)
             st := array.from(0, 3, 4, 5, 6).includes(i) ? st : array.from(2, 7, 8, 12, 13).includes(i) ? line.style_dotted : line.style_dashed
@@ -2617,7 +2607,7 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
         for r in sa
             if not na(r.ln) and (r.ok or (r.st == 1 and r.pv))
                 bool up = r.rM > 0
-                tmpLb.push(label.new(int(math.avg(r.ln.get_x1(), r.ln.get_x2())), math.avg(r.ln.get_y1(), r.ln.get_y2()), "SSMT " + r.nm + (not r.ok ? " …" : r.st > 0 ? " ✓" : ""), style = up ? label.style_label_down : label.style_label_up, color = #00000000, textcolor = color.new(not r.ok ? color.gray : up ? cBe : cBu, r.st > 0 ? 0 : 45), size = size.tiny))
+                f_tg(int(math.avg(r.ln.get_x1(), r.ln.get_x2())), math.avg(r.ln.get_y1(), r.ln.get_y2()), "SSMT " + r.nm + (not r.ok ? " …" : r.st > 0 ? " ✓" : ""), up ? label.style_label_down : label.style_label_up, color.new(not r.ok ? color.gray : up ? cBe : cBu, r.st > 0 ? 0 : 45), xloc.bar_index)
     if not focus
         f_v31Draw()
         if obOn and oz.size() > 0
@@ -2629,11 +2619,11 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
                 if i == 0 ? fvH1 : fvHi
                     f_fvDraw(i == 0 ? "H1" : hiN)
         if fpOn and h1OK
-            for k = 0 to 1
-                if fpDy.get(k) == dId and not na(fpX.get(k)) and na(fpUs.get(k))
-                    color fc = fpDr.get(k) * (fpIv.get(k) ? -1 : 1) > 0 ? cBu : cBe
-                    f_bx(fpX.get(k), fpTp.get(k), fpBt.get(k), fc, 82, color.new(fc, 40), "1st FVG " + (k == 0 ? "LDN " : "NY ") + fpTf + (fpCE.get(k) ? " ✓CE" : "") + (fpIv.get(k) ? " → IFVG" : ""), text.align_right, text.align_top)
-                    f_cl(fpX.get(k), (fpTp.get(k) + fpBt.get(k)) / 2, color.new(fc, 30), line.style_dotted)
+            for [k, f] in FP
+                if f.dy == dId and not na(f.x) and na(f.us)
+                    color fc = f.d * (f.iv ? -1 : 1) > 0 ? cBu : cBe
+                    f_bx(f.x, f.tp, f.bt, fc, 82, color.new(fc, 40), "1st FVG " + (k == 0 ? "LDN " : "NY ") + fpTf + (f.ce ? " ✓CE" : "") + (f.iv ? " → IFVG" : ""), text.align_right, text.align_top)
+                    f_cl(f.x, (f.tp + f.bt) / 2, color.new(fc, 30), line.style_dotted)
         if gpOn
             for g in gp
                 if not f_near(g.b)   // V5.0 gap เก่าที่ไกลเกิน = ซ่อน
@@ -2653,14 +2643,14 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
                 f_cl(cs.lT, cs.s * cs.lv, cc, cs.st > 1 ? line.style_solid : line.style_dashed)
             if enC2 and cs.st == 3 and csM <= cs.c
                 f_cl(cs.cT, cs.s * cs.c, color.orange, line.style_solid)
-                f_csLb(cs.cT, cs.s * cs.c, "C2" + ar + "SL ", cs.cN, color.orange, not sB)
+                f_tg(cs.cT, cs.s * cs.c, "C2" + ar + "SL " + f_m(cs.s * cs.c) + cs.cN, sB ? label.style_label_lower_left : label.style_label_upper_left, color.orange)
                 if ssLb and not na(cs.p1)
-                    tmpLn.push(line.new(cs.t1, cs.s * cs.p1, cs.cT, cs.s * cs.c, xloc = xloc.bar_time, color = psCol, width = 2))
-                    tmpLb.push(label.new(cs.t1, cs.s * cs.p1, "SMT", xloc = xloc.bar_time, style = sB ? label.style_label_lower_right : label.style_label_upper_right, color = #00000000, textcolor = psCol, size = size.tiny))
-        for i = 0 to 2
+                    f_ln(cs.t1, cs.s * cs.p1, cs.cT, cs.s * cs.c, psCol, line.style_solid)
+                    f_tg(cs.t1, cs.s * cs.p1, "SMT", sB ? label.style_label_lower_right : label.style_label_upper_right, psCol)
+        for [i, q] in PS
             if psLn and f_pa(i)
-                tmpLn.push(line.new(PS.get(i).x1, PS.get(i).p1, PS.get(i).x2, PS.get(i).p2, xloc = xloc.bar_time, color = psCol, width = 1))
-                tmpLb.push(label.new(PS.get(i).x2, PS.get(i).p2, "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), xloc = xloc.bar_time, style = PS.get(i).d > 0 ? label.style_label_up : label.style_label_down, color = #00000000, textcolor = psCol, size = size.tiny))
+                f_ln(q.x1, q.p1, q.x2, q.p2, psCol, line.style_solid)
+                f_tg(q.x2, q.p2, "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), q.d > 0 ? label.style_label_up : label.style_label_down, psCol)
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
 f_al(bool on, string t, string nm) => on and t != "" ? nm + ": " + t + "\n" : ""
@@ -2673,14 +2663,6 @@ if barstate.isrealtime and barstate.isconfirmed and recOK
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
 var array<line>  fcL = array.from(f_nl(line.style_solid), f_nl(line.style_solid), f_nl(line.style_dashed), f_nl(line.style_dashed))   // V3.1 โหมดโฟกัส
 var array<label> fcB = array.from(f_nb(), f_nb(), f_nb(), f_nb())
-f_fc(float euP, string euN0, float edP, string edN0, float iuP, string iuN, float idP, string idN) =>
-    // V3.1 (D) โหมดโฟกัส: ERL ▲▼ ที่ยังไม่ถูกกวาด + IRL ▲▼ ใกล้สุด
-    color cIr = color.new(#2962ff, 15)
-    array<float>  py = array.from(euP, edP, iuP, idP)
-    array<string> pn = array.from("ERL▲ " + euN0, "ERL▼ " + edN0, "IRL▲ " + iuN, "IRL▼ " + idN)
-    for k = 0 to 3
-        float y = py.get(k)
-        f_lv(fcL.get(k), fcB.get(k), focus, y, pn.get(k) + (f_adOk(y, k % 2 == 0) ? "" : " (เกิน ADR)"), k < 2 ? cEr : cIr, dayT)
 // แถว: h หัวข้อ · a ฝั่ง ▲ / b ฝั่ง ▼ · ca/cb สี · k 0 ปกติ 1 หัวบล็อก 2 ประโยคเต็มแถว (a) 3 ประโยคตัวหนา · t คำอธิบาย
 type Dr
     string h
@@ -2734,7 +2716,7 @@ else if (showDash or focus) and barstate.islast
     string sT = ""
     for i = 0 to 5
         if i < 2 ? pdOn : i < 4 ? pwOn : monOn
-            if not array.from(sPDH, sPDL, sPWH, sPWL, sMonH, sMonL).get(i)
+            if not sE.get(i)
                 eP.push(f_e7Lv(i))
                 eN.push(f_e7Nm(i))
             if nz(e7X.get(i)) >= dayT
@@ -2765,10 +2747,12 @@ else if (showDash or focus) and barstate.islast
         gT := f_j(gT, f_pt(n, ce), " · ", 40)
     [iuP, iuN, idP, idN] = f_ud(iP, iN)
     if focus
-        f_fc(euP, euN, edP, edN, iuP, iuN, idP, idN)
+        // V3.1 (D) ERL ▲▼ ที่ยังไม่ถูกกวาด + IRL ▲▼ ใกล้สุด
+        array<string> pn = array.from("ERL▲ " + euN, "ERL▼ " + edN, "IRL▲ " + iuN, "IRL▼ " + idN)
+        for [k, y] in array.from(euP, edP, iuP, idP)
+            f_lv(fcL.get(k), fcB.get(k), true, y, pn.get(k) + (f_adOk(y, k % 2 == 0) ? "" : " (เกิน ADR)"), k < 2 ? cEr : color.new(#2962ff, 15), dayT)
     // สตอรี่ ERL→IRL→ERL · V3.5 ทะลุและยังอยู่นอกเส้น = ERL ถัดไปทางเดิม · V3.7 PDH/PDL = ต่ออีกนิดแล้วมักกลับหาอีกฝั่ง · V4.3 ERL ที่ขวางก่อนถึง IRL = เป้าแรก
     bool   lsOK = lsD != 0 and erT >= dayT
-    float  lsLv = lsI >= 0 and lsI < 6 ? f_e7Lv(lsI) : lsP
     bool   lsBo = lsOK and lsQ == 3 and (na(liT) or lsI > 1) and lsD * c15 > lsD * lsLv   // V4.9 เส้นอื่นนอกจาก PDH/PDL: ยังอยู่นอกเส้น = ไปต่อทางที่ทะลุ แม้ย่อเติม IRL แล้ว
     bool   pdT  = lsOK and (lsI == 0 or lsI == 1) and not (lsD > 0 ? sPDL : sPDH)
     bool   up   = lsBo and not pdT ? lsD > 0 : lsD < 0
