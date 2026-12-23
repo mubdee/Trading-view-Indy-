@@ -2427,7 +2427,17 @@ f_in(array<float> d, float v, int n) =>
 f_zd(float t, float b) => b >= close ? b - close : math.min(t - close, -1e-9)   // ระยะถึงโซน (อยู่ในโซน = ฝั่งใต้ ระยะ 0)
 // V4.0 กล่อง / เส้นกลาง ชั่วคราว (สร้างใหม่ทุกรอบวาด)
 f_bx(int x, float t, float b, color c, int tr, color bc, string tx, string ha, string va) => tmpBx.push(box.new(x, t, xR, b, xloc = xloc.bar_time, bgcolor = color.new(c, tr), border_color = bc, text = tx, text_size = size.tiny, text_color = color.new(c, 30), text_halign = ha, text_valign = va))
-f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) => tmpLb.push(label.new(x, y, t, xloc = xl, style = st, color = #00000000, textcolor = c, size = size.tiny))
+// V5.0.4 ป้ายที่จุดสุดเดียวกัน (ราคาเท่ากัน) = รวมเป็นป้ายเดียว เช่น "SSMT 6ชม. · วัน ✓ · PSP M15"
+f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) =>
+    bool nw = true
+    for l in tmpLb
+        if l.get_y() == y
+            nw := false
+            l.set_text(l.get_text() + " · " + str.replace(t, "SSMT ", ""))
+            if str.endswith(t, "✓")
+                l.set_textcolor(c)
+    if nw
+        tmpLb.push(label.new(x, y, t, xloc = xl, style = st, color = #00000000, textcolor = c, size = size.tiny))
 f_tl(int x1, float y1, int x2, float y2, color c, string st) => tmpLn.push(line.new(x1, y1, x2, y2, xloc = xloc.bar_time, color = c, style = st))
 f_cl(int x, float y, color c, string st) => f_tl(x, y, xR, y, c, st)
 // MSNR (A · V · RBS · SBR) และ QM แยกกลุ่ม: กลุ่มละ msN เส้นที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ + ที่ใช้แล้ววันนี้ (สูงสุด 4)
@@ -2599,7 +2609,7 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
         tmpLn.pop().delete()
     while tmpLb.size() > 0
         tmpLb.pop().delete()
-    if ssLb   // V5.0.4 ป้ายกลางเส้น SSMT
+    if ssLb   // V5.0.4 ป้าย SSMT ที่จุดสุดปลายเส้น
         array<Smt> sa = ssHist.copy()
         for y in LY
             sa.push(y.be)
@@ -2607,7 +2617,7 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
         for r in sa
             if not na(r.ln) and (r.ok or (r.st == 1 and r.pv))
                 bool up = r.rM > 0
-                f_tg(int(math.avg(r.ln.get_x1(), r.ln.get_x2())), math.avg(r.ln.get_y1(), r.ln.get_y2()), "SSMT " + r.nm + (not r.ok ? " …" : r.st > 0 ? " ✓" : ""), up ? label.style_label_down : label.style_label_up, color.new(not r.ok ? color.gray : up ? cBe : cBu, r.st > 0 ? 0 : 45), xloc.bar_index)
+                f_tg(r.ln.get_x2(), r.ln.get_y2(), "SSMT " + r.nm + (not r.ok ? " …" : r.st > 0 ? " ✓" : ""), up ? label.style_label_down : label.style_label_up, color.new(not r.ok ? color.gray : up ? cBe : cBu, r.st > 0 ? 0 : 45), xloc.bar_index)
     if not focus
         f_v31Draw()
         if obOn and oz.size() > 0
