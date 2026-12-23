@@ -405,22 +405,12 @@ type Ly
 // SSMT ที่จบรอบแล้ว: เก็บเส้นไว้ดูย้อนหลัง (เก่าสุดถูกลบเมื่อเกินจำนวน)
 f_lyNm(int i) => i == 0 ? "สัปดาห์" : i == 1 ? "วัน" : i == 2 ? "6 ชม." : "90 น."
 var array<Smt> ssHist = array.new<Smt>()
-// V5.0.4 kl = เคย ✓ แล้วเสียก่อนหมดอายุ → เส้นจาง (ปิด ssOld = ลบแบบเดิม)
-f_ssEnd(Smt r, bool kl = false) =>
-    if not na(r.ln)
-        if r.ok and (not kl or ssOld)
-            if kl
-                r.ln.set_color(color.new(r.rM > 0 ? cBe : cBu, 65))
-            ssHist.push(r.copy())
-            while ssHist.size() > ssKeep
-                Smt o = ssHist.shift()
-                o.ln.delete()
-        else
-            r.ln.delete()
-    r.ln := na
+array<Smt> ssNw = array.new<Smt>()   // V5.0.4 จบในแท่งนี้ (จัดการเส้นที่จุดเดียวหลังลูปหลัก)
 f_ssKl(Smt r) =>
     r.st := 0
-    f_ssEnd(r, true)
+    if not na(r.ln)
+        ssNw.push(r.copy())
+    r.ln := na
 f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
     int   t15 = b.t - b.t % 900000
     float mh  = rb ? math.max(s * b.o, s * b.c) : s > 0 ? b.h : -b.l
@@ -441,8 +431,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
             else if r.st == 2
                 r.left := r.left - 1
                 if r.left <= 0
-                    r.st := 0
-                    f_ssEnd(r)
+                    f_ssKl(r)
         else
             if mh > d.m
                 d.m  := mh
@@ -464,7 +453,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
         if not na(d.mP) and not na(d.pP) and not na(d.p) and not na(pHo)   // V2.6: เกิด SSMT ใหม่ได้เฉพาะแท่งที่คู่มีข้อมูลเวลาเดียวกัน
             bool sv = (d.m > d.mP) != (d.p > d.pP)
             if sv and (r.st == 0 or (r.uid != uid and not r.ok and not (roll and r.st == 2 and not r.dn)))   // V3.1 Q ปิดแท่งนี้: ให้ตัวเดิมได้ตัดสินยืนยันก่อน · V3.9 ตัวที่ยืนยัน ✓ แล้วไม่ถูกตัวใหม่ทับ (อยู่จนหมดอายุ/เสีย)
-                f_ssEnd(r)
+                f_ssKl(r)
                 r.st     := 1
                 r.uid    := uid
                 r.rM     := d.mP
@@ -1093,8 +1082,6 @@ if chS <= 3600 and not liteM1
             p6c := pC
     s6c := close
 string psNew = ""
-f_pa(int i) =>
-    psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(PS.get(i).x2) and PS.get(i).ok and (i == 2 ? PS.get(i).n <= (psAge == 0 ? 8 : math.min(psAge, 8)) : psAge == 0 or PS.get(i).n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr)   // V3.5 ห่างเกิน = ซ่อน
 
 // ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
 var float monH = na
@@ -1568,6 +1555,7 @@ var float hH   = na   // สูง / ต่ำ / เวลาเริ่ม ข
 var float hL   = na
 var bool  ssBe = false
 var bool  ssBu = false
+var float ssSg = 0.0   // V5.0.4 ลายเซ็น SSMT ที่เห็นบนกราฟ (จุดสุด · สถานะ)
 f_ev(array<Hb> a, int i, int t) => i < a.size() and a.get(i).t0 <= t ? a.get(i) : na   // แท่ง TF ใหญ่ที่ปิดก่อนเวลา t (ตอนเล่นประวัติ)
 bool st0 = calcOK and not calcOK[1]
 array<Hb> hq = array.new<Hb>()
@@ -1967,6 +1955,7 @@ if calcOK
                 f_c15(b)
             ssBe := false
             ssBu := false
+            ssSg := 0.0
             for y in LY
                 int i = y.i
                 if i >= 0
@@ -1981,6 +1970,8 @@ if calcOK
                             ssNew += f_lyNm(i) + (sd > 0 ? " ▼ " : " ▲ ")
                             ssEv.set(i * 2 + (sd > 0 ? 0 : 1), sd * x.mx)
                             sgE.set(sd > 0 ? 0 : 1, b.t)
+                        if x.st > 0 and x.pv
+                            ssSg += x.ext * (x.ok ? 3 : 1) * (i + 1)
                         if x.st > 0 and x.ok
                             ssBe := ssBe or sd > 0
                             ssBu := ssBu or sd < 0
@@ -2052,6 +2043,23 @@ else
 int   dpK  = dpOn and chS <= 3600 ? dpK0 : 0
 int   dpDr = dpOn and chS <= 3600 ? dpD0 : 0
 
+// V5.0.4 SSMT ที่จบ: เคย ✓ แล้วหมดอายุ = เก็บเส้น · เคย ✓ แล้วเสีย = เส้นจาง (ปิด ssOld = ลบ) · ไม่เคย ✓ = ลบ
+while ssNw.size() > 0
+    Smt o = ssNw.shift()
+    if o.ok and (o.left <= 0 or ssOld)
+        if o.left > 0
+            o.ln.set_color(color.new(o.rM > 0 ? cBe : cBu, 65))
+        ssHist.push(o)
+        if ssHist.size() > ssKeep
+            o := ssHist.shift()
+            o.ln.delete()
+    else
+        o.ln.delete()
+// V5.0.4 PSP ที่แสดง: คิดครั้งเดียวต่อแท่ง (PS ไม่เปลี่ยนหลังลูปหลัก)
+array<bool> paA = array.new<bool>(3, false)
+for i = 0 to 2
+    paA.set(i, psOn and (i == 0 ? psH1 : i == 1 ? psM15 : psH6) and not na(PS.get(i).x2) and PS.get(i).ok and (i == 2 ? PS.get(i).n <= (psAge == 0 ? 8 : math.min(psAge, 8)) : psAge == 0 or PS.get(i).n <= psAge) and (psFar <= 0 or na(dAdr) or math.abs(close - PS.get(i).p2) <= psFar * dAdr))   // V3.5 ห่างเกิน = ซ่อน
+f_pa(int i) => paA.get(i)
 // V2.5 PSP ที่เกิดใน NDOG / NWOG ที่ยังค้าง = โอกาสสูง (Bucko QT Gem: NWOG + PSP)
 f_psGp(int i) =>
     bool g = false
@@ -2522,12 +2530,7 @@ f_v31Draw() =>
 // V4.7 ⑧ ในแท่งที่ยังไม่ปิด: ไส้แตะ FVG · เลย C2 · จุดสุดใหม่ = ซ่อนทันที (สถานะจริงอัปเดตตอนแท่งปิด)
 float csM = cs.s > 0 ? high : -low
 bool  csV = csOn and cs.st > 0 and (cs.sm > 0 or not enSm) and csM <= cs.x
-// V5.0.4 SSMT เปลี่ยนในแท่งนี้ (เกิด · ✓ · จบ · จุดสุดขยับ) = วาดป้ายใหม่ทันที
-f_ssSg(Smt r) => r.st > 0 and (r.ok or r.pv) ? r.ext * (r.ok ? 2 : 1) : 0.0
-float ssSg = 0.0
-for y in LY
-    ssSg += f_ssSg(y.be) * 3 + f_ssSg(y.bu)
-bool ssCh = ssSg != ssSg[1]
+bool ssCh = ssSg != ssSg[1]   // V5.0.4 SSMT เปลี่ยนในแท่งนี้ (เกิด · ✓ · จบ · จุดสุดขยับ) = วาดป้ายใหม่ทันที
 if barstate.islast
     rtCh := rtCh or (ssLb and ssCh) or h1New or h4New or fpNew != "" or erlTxt != "" or (cs.st > 0 and (csM > cs.x or (cs.st == 3 and csM > cs.c)))
     for g in cg
@@ -2540,7 +2543,7 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
     bool  dOK = not focus   // V3.1 โหมดโฟกัส: เหลือแค่ True Open
     bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and amD.ok   // V3.3 กรอบ Q1 · EQ DR · Asia เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
     bool  aAs = dOK and sesOn and chS <= 3600
-    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, dOK and pdOn and f_near(dPH), dOK and pdOn and f_near(dPL), dOK and pwOn and f_near(dPWH), dOK and pwOn and f_near(dPWL), dOK and adOn and f_near(adTop), dOK and adOn and f_near(adBot), dOK and monOn and monDone and f_near(monH), dOK and monOn and monDone and f_near(monL), dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
+    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, dOK and pdOn, dOK and pdOn, dOK and pwOn, dOK and pwOn, dOK and adOn, dOK and adOn, dOK and monOn and monDone, dOK and monOn and monDone, dOK and drOK, aQ1, aQ1, aAs and not na(asT), aAs and not na(asT))
     aY = array.from(wto, tdo, sto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, (drH + drL) / 2, amD.h1, amD.l1, asH, asL)
     aT = array.from("TWO", "TDO", "TSO", "PDH" + (sPDH ? f_e7M(e7S.get(0).q, 1) : ""), "PDL" + (sPDL ? f_e7M(e7S.get(1).q, -1) : ""), "PWH" + (sPWH ? f_e7M(e7S.get(2).q, 1) : ""), "PWL" + (sPWL ? f_e7M(e7S.get(3).q, -1) : ""), "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์" + (sMonH ? f_e7M(e7S.get(4).q, 1) : ""), "L จันทร์" + (sMonL ? f_e7M(e7S.get(5).q, -1) : ""), "EQ DR " + hiN + "", "Q1 H" + (amD.sd == 1 or amD.sd == 2 ? " ✓" : ""), "Q1 L" + (amD.sd == -1 or amD.sd == 2 ? " ✓" : ""), "Asia H" + (asHs ? " ✓" : ""), "Asia L" + (asLs ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50), color.new(color.gray, 20), color.new(color.gray, 20))
@@ -2551,6 +2554,8 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
     float yHi = close
     float yLo = close
     for i = 0 to 15
+        if i > 2 and i < 11 and not f_near(aY.get(i))   // PDH/PDL · PWH/PWL · ADR · จันทร์ ไกลเกิน = ซ่อน
+            aO.set(i, false)
         if aO.get(i) and not na(aY.get(i))
             yHi := math.max(yHi, aY.get(i))
             yLo := math.min(yLo, aY.get(i))
