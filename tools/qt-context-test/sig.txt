@@ -1,9 +1,8 @@
 // ===== TEST SIG =====
-int GR = input.int(0, "GR")
 B(bool b) => b ? 1.0 : 0.0
 I(int t) => nz((t - 1790000000000) / 60000.0, 7.0)
 F(float x) => nz(x, 0.37)
-g_ss(Smt r) => r.st == 0 ? 0.0 : r.st + 3 * B(r.ok) + 5 * B(r.pv) + 11 * B(r.cU) + 13 * B(r.lF) + 17 * B(r.dn) + 19 * B(r.pF) + F(r.mx) * 1.1 + F(r.px) * 1.3 + F(r.rM) * 1.7 + F(r.rP) * 1.9 + F(r.ext) * 2.3 + F(r.cisd) * 2.9 + F(r.eB) * 3.1 + I(r.e15) * 0.01 + r.left * 7 + nz(r.qn) * 23 + nz(r.uid) * 0.1 + F(r.tO) * 0.7
+g_ss(Smt r) => r.st == 0 ? 0.0 : r.st + 3 * B(r.ok) + 5 * B(r.pv) + 11 * B(r.cU) + 13 * B(r.lF) + 19 * B(r.pF) + F(r.mx) * 1.1 + F(r.px) * 1.3 + F(r.rM) * 1.7 + F(r.rP) * 1.9 + F(r.ext) * 2.3 + F(r.cisd) * 2.9 + F(r.eB) * 3.1 + I(r.e15) * 0.01 + r.left * 7 + nz(r.qn) * 23 + nz(r.uid) * 0.1 + F(r.tO) * 0.7
 g_sd(Sd d) => F(d.m) * 1.1 + F(d.p) * 1.3 + F(d.mP) * 1.7 + F(d.pP) * 1.9 + nz(d.xB) * 0.1 + nz(d.xBP) * 0.3 + I(d.e15) * 0.01 + F(d.x15) * 2.3
 g_pp(Pp q) => q.d * 3 + F(q.p1) * 1.1 + I(q.x1) * 0.01 + F(q.p2) * 1.3 + I(q.x2) * 0.03 + 5 * B(q.ok) + q.n * 7 + 11 * B(q.lc)
 g_am(Am m) => nz(m.pc) * 0.1 + 3 * B(m.ok) + F(m.h1) * 1.1 + F(m.l1) * 1.3 + F(m.h2) * 1.7 + F(m.l2) * 1.9 + I(m.t1) * 0.01 + m.sd * 5 + m.s3 * 7 + 11 * B(m.rt) + 13 * B(m.dn)
@@ -17,7 +16,7 @@ float S4 = 0.0
 float S5 = 0.0
 float S6 = 0.0
 float S7 = 0.0
-if calcOK and GR == 0
+if calcOK
     for [i, y] in LY
         S0 += (i + 1) * (g_ss(y.be) + 1.5 * g_ss(y.bu)) + nz(y.id) * 0.1
         S1 += (i + 1) * (g_sd(y.hi) + 1.5 * g_sd(y.lo))
@@ -25,8 +24,8 @@ if calcOK and GR == 0
     for i = 0 to 2
         S2 += (i + 1) * (g_pp(PS.get(i)) + 1.5 * g_pp(PN.get(i)) + 1.7 * g_pp(PV.get(i)) + 0.3 * B(psChk.get(i)) + 0.7 * B(f_pa(i)))
     S2 += psPn0 * 3 + psPn1 * 5
-    S3 := F(@0@) * 1.1 + F(@1@) * 1.3 + F(@2@) * 1.7 + F(@3@) * 1.9 + F(@4@) * 2.3 + F(@5@) * 2.9 + F(@6@) * 3.1 + F(@7@) * 3.7 + I(@8@) * 0.01 + 3 * B(@9@) + 5 * B(@10@) + F(wto) * 0.1 + F(tdo) * 0.3 + F(sto) * 0.7 + I(wtoT) * 0.001 + I(tdoT) * 0.003 + I(stoT) * 0.007 + F(toP.get(0)) * 0.11 + F(toP.get(1)) * 0.13 + F(toP.get(2)) * 0.17 + F(tdH) * 0.19 + F(tdL) * 0.23 + I(dayT) * 0.002
-    S4 := g_am(@11@) + 1.5 * g_am(@12@) + 1.7 * g_lg(gR) + 1.9 * g_lg(gO) + F(drOt) + F(drOb) + F(ot7) + amX
+    S3 := F(se.aH) * 1.1 + F(se.aL) * 1.3 + F(se.aO) * 1.7 + F(se.aC) * 1.9 + F(se.lH) * 2.3 + F(se.lL) * 2.9 + F(se.nH) * 3.1 + F(se.nL) * 3.7 + I(se.aT) * 0.01 + 3 * B(se.hs) + 5 * B(se.ls) + F(wto) * 0.1 + F(tdo) * 0.3 + F(sto) * 0.7 + I(wtoT) * 0.001 + I(tdoT) * 0.003 + I(stoT) * 0.007 + F(toP.get(0)) * 0.11 + F(toP.get(1)) * 0.13 + F(toP.get(2)) * 0.17 + F(tdH) * 0.19 + F(tdL) * 0.23 + I(dayT) * 0.002
+    S4 := g_am(AM.get(0)) + 1.5 * g_am(AM.get(1)) + 1.7 * g_lg(gR) + 1.9 * g_lg(gO) + F(drOt) + F(drOb) + F(ot7) + amX
     for [i, f] in FP
         S5 += (i + 1) * (F(f.tp) * 1.1 + F(f.bt) * 1.3 + f.d * 3 + I(f.x) * 0.01 + f.dy * 5 + 7 * B(f.ce) + 11 * B(f.iv) + I(f.us) * 0.03)
     S5 += F(fpAr) + F(monH) * 0.1 + F(monL) * 0.3 + I(monX) * 0.001 + 3 * B(monDone) + F(aftH) * 0.7 + F(aftL) * 0.11 + B(sPDH) + 2 * B(sPDL) + 4 * B(sPWH) + 8 * B(sPWL) + 16 * B(sMonH) + 32 * B(sMonL) + I(pdhX) * 0.01 + I(pdlX) * 0.03
@@ -34,23 +33,66 @@ if calcOK and GR == 0
     for [i, g] in cg
         S6 += (i + 1) * (F(g.n) + 1.1 * F(g.f) + 1.3 * F(g.pn) + 1.7 * F(g.pf) + g.l * 3 + g.pl * 5)
     S7 := g_tx(psNew) + 100 * g_tx(ssNew) + 10000 * g_tx(fpNew) + 1000000 * g_tx(c2New) + 100000000 * g_tx(ctxTx) + ctxD * 0.1 + I(ctxT) * 0.00001
-if calcOK and GR == 1
+float Z0 = 0.0
+float Z1 = 0.0
+float Z2 = 0.0
+float Z3 = 0.0
+float Z4 = 0.0
+float Z5 = 0.0
+float Z6 = 0.0
+float Z7 = 0.0
+if calcOK
     for [i, m] in ml
-        S0 += (i + 1) * (m.p + m.k * 3 + I(m.t) * 0.01 + m.f * 0.1 + I(m.u) * 0.03 + I(m.c) * 0.05)
+        Z0 += (i + 1) * (m.p + m.k * 3 + I(m.t) * 0.01 + m.f * 0.1 + I(m.u) * 0.03 + I(m.c) * 0.05)
     for [i, w] in sw
-        S1 += (i + 1) * (w.p + w.k * 3 + w.f * 0.1 + I(w.t) * 0.01 + 5 * B(w.eq) + I(w.s) * 0.03 + w.m.q * 7 + w.m.x * 1.3 + w.m.ni * 11 + w.m.no * 13)
+        Z1 += (i + 1) * (w.p + w.k * 3 + w.f * 0.1 + I(w.t) * 0.01 + 5 * B(w.eq) + I(w.s) * 0.03 + w.m.q * 7 + w.m.x * 1.3 + w.m.ni * 11 + w.m.no * 13)
     for [i, v] in fv
-        S2 += (i + 1) * (v.t + v.b * 1.3 + v.d * 3 + I(v.x) * 0.01 + 5 * B(v.m) + F(v.c) * 1.7 + 7 * B(v.s) + I(v.u) * 0.03)
+        Z2 += (i + 1) * (v.t + v.b * 1.3 + v.d * 3 + I(v.x) * 0.01 + 5 * B(v.m) + F(v.c) * 1.7 + 7 * B(v.s) + I(v.u) * 0.03)
     for [i, g] in gp
-        S2 += (i + 1) * (g.t * 0.1 + g.b * 0.3 + g.k + g.d * 2 + I(g.x) * 0.001)
+        Z2 += (i + 1) * (g.t * 0.1 + g.b * 0.3 + g.k + g.d * 2 + I(g.x) * 0.001)
     for [i, o] in oz
-        S3 += (i + 1) * (o.t + o.b * 1.3 + 3 * B(o.s) + I(o.x) * 0.01 + I(o.c) * 0.03 + I(o.u) * 0.05)
+        Z3 += (i + 1) * (o.t + o.b * 1.3 + 3 * B(o.s) + I(o.x) * 0.01 + I(o.c) * 0.03 + I(o.u) * 0.05)
     for i = 0 to 5
-        S4 += (i + 1) * (e7S.get(i).q * 3 + e7S.get(i).x * 1.1 + e7S.get(i).ni * 5 + e7S.get(i).no * 7 + F(e7L.get(i)) * 1.3 + I(e7X.get(i)) * 0.01)
-    S4 += swS.size() * 1000
-    S5 := lsD * 3 + lsI * 5 + F(lsP) * 1.1 + I(erT) * 0.01 + I(erU) * 0.03 + I(erD) * 0.05 + I(liT) * 0.07 + lsQ * 7 + g_tx(lsN) * 11 + g_tx(liN) * 13 + F(lsLv) * 1.3 + F(c15) * 1.7
-    S6 := g_tx(erlTxt) + 1000 * g_tx(irlTxt) + 1000000 * g_tx(e7Txt) + F(e7a) * 0.001 + I(swE.get(0)) * 0.00001 + I(swE.get(1)) * 0.00003 + I(sgE.get(0)) * 0.00005 + I(sgE.get(1)) * 0.00007
-    S7 := bxD.size() + 100 * bxS.size() + (bxD.size() > 0 ? F(bxD.last().get_top()) + 1.3 * F(bxD.last().get_bottom()) + I(int(bxD.last().get_left())) * 0.01 : 0) + (bxS.size() > 0 ? 1.7 * F(bxS.last().get_top()) + 1.9 * F(bxS.last().get_bottom()) + I(int(bxS.last().get_left())) * 0.03 : 0) + F(atC) * 0.1 + F(lvTolV) + 3 * B(kzO) + 5 * B(trUp) + 7 * B(trDn)
+        Z4 += (i + 1) * (e7S.get(i).q * 3 + e7S.get(i).x * 1.1 + e7S.get(i).ni * 5 + e7S.get(i).no * 7 + F(e7L.get(i)) * 1.3 + I(e7X.get(i)) * 0.01)
+    Z4 += swS.size() * 1000
+    Z5 := lsD * 3 + lsI * 5 + F(lsP) * 1.1 + I(erT) * 0.01 + I(erU) * 0.03 + I(erD) * 0.05 + I(liT) * 0.07 + lsQ * 7 + g_tx(lsN) * 11 + g_tx(liN) * 13 + F(lsLv) * 1.3 + F(c15) * 1.7
+    Z6 := g_tx(erlTxt) + 1000 * g_tx(irlTxt) + 1000000 * g_tx(e7Txt) + F(e7a) * 0.001 + I(swE.get(0)) * 0.00001 + I(swE.get(1)) * 0.00003 + I(sgE.get(0)) * 0.00005 + I(sgE.get(1)) * 0.00007
+    Z7 := bxD.size() + 100 * bxS.size() + (bxD.size() > 0 ? F(bxD.last().get_top()) + 1.3 * F(bxD.last().get_bottom()) + I(int(bxD.last().get_left())) * 0.01 : 0) + (bxS.size() > 0 ? 1.7 * F(bxS.last().get_top()) + 1.9 * F(bxS.last().get_bottom()) + I(int(bxS.last().get_left())) * 0.03 : 0) + F(atC) * 0.1 + F(lvTolV) + 3 * B(kzO) + 5 * B(trUp) + 7 * B(trDn)
+// ── เหตุการณ์ (อ่านจากป้ายที่แท่งสุดท้าย): SSMT เปลี่ยนสถานะ · เส้นที่จบ · FVG ✓SSMT · PSP
+var array<string> EV = array.new<string>()
+var array<string> EP = array.new<string>(8, "")
+var int EH = 0
+var int EF = 0
+if calcOK
+    string tt = str.format_time(time, "ddHHmm", "Asia/Bangkok") + "|"
+    for [i, y] in LY
+        for sd = -1 to 1 by 2
+            Smt r = sd > 0 ? y.be : y.bu
+            string e = r.st == 0 or not r.pv ? "" : str.tostring(i) + (sd > 0 ? "v" : "^") + str.tostring(r.st) + (r.ok ? "K" : "p") + (r.ext > sd * nz(r.tO, 1e9 * sd) ? "T" : "") + (r.lF ? "L" : "") + str.tostring(sd * r.rM)
+            int k = i * 2 + (sd > 0 ? 0 : 1)
+            if e != EP.get(k)
+                EV.push(tt + (e == "" ? "x" + str.tostring(k) : e + "|" + str.tostring(sd * r.ext)))
+                EP.set(k, e)
+    if ssHist.size() != EH and ssHist.size() > 0
+        Smt o = ssHist.last()
+        EV.push(tt + "H" + o.nm + (o.rM > 0 ? "v" : "^") + str.tostring(o.left) + "|" + str.tostring(o.ln.get_y2()))
+    EH := ssHist.size()
+    int n = 0
+    string ft = ""
+    for v in fv
+        if v.s
+            n += 1
+            ft += v.f + str.tostring(v.t) + "-" + str.tostring(v.b) + " "
+    if n != EF
+        EV.push(tt + "F" + ft)
+    EF := n
+    if ssNew != ""
+        EV.push(tt + "S" + ssNew)
+    if psNew != ""
+        EV.push(tt + "P" + psNew)
+if barstate.islast and EV.size() > 0
+    for i = 0 to EV.size() - 1 by 40
+        label.new(bar_index, high, "EV" + str.tostring(1000 + i) + "\n" + array.join(EV.slice(i, math.min(i + 40, EV.size())), "\n"))
 plot(S0, "S0", display = display.none)
 plot(S1, "S1", display = display.none)
 plot(S2, "S2", display = display.none)
@@ -59,3 +101,11 @@ plot(S4, "S4", display = display.none)
 plot(S5, "S5", display = display.none)
 plot(S6, "S6", display = display.none)
 plot(S7, "S7", display = display.none)
+plot(Z0, "Z0", display = display.none)
+plot(Z1, "Z1", display = display.none)
+plot(Z2, "Z2", display = display.none)
+plot(Z3, "Z3", display = display.none)
+plot(Z4, "Z4", display = display.none)
+plot(Z5, "Z5", display = display.none)
+plot(Z6, "Z6", display = display.none)
+plot(Z7, "Z7", display = display.none)
