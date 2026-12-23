@@ -2428,8 +2428,8 @@ f_zd(float t, float b) => b >= close ? b - close : math.min(t - close, -1e-9)   
 // V4.0 กล่อง / เส้นกลาง ชั่วคราว (สร้างใหม่ทุกรอบวาด)
 f_bx(int x, float t, float b, color c, int tr, color bc, string tx, string ha, string va) => tmpBx.push(box.new(x, t, xR, b, xloc = xloc.bar_time, bgcolor = color.new(c, tr), border_color = bc, text = tx, text_size = size.tiny, text_color = color.new(c, 30), text_halign = ha, text_valign = va))
 f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) => tmpLb.push(label.new(x, y, t, xloc = xl, style = st, color = #00000000, textcolor = c, size = size.tiny))
-f_ln(int x1, float y1, int x2, float y2, color c, string st) => tmpLn.push(line.new(x1, y1, x2, y2, xloc = xloc.bar_time, color = c, style = st))
-f_cl(int x, float y, color c, string st) => f_ln(x, y, xR, y, c, st)
+f_tl(int x1, float y1, int x2, float y2, color c, string st) => tmpLn.push(line.new(x1, y1, x2, y2, xloc = xloc.bar_time, color = c, style = st))
+f_cl(int x, float y, color c, string st) => f_tl(x, y, xR, y, c, st)
 // MSNR (A · V · RBS · SBR) และ QM แยกกลุ่ม: กลุ่มละ msN เส้นที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ + ที่ใช้แล้ววันนี้ (สูงสุด 4)
 f_msCut(bool qm, bool up) =>
     array<float> d = array.new<float>()
@@ -2645,11 +2645,11 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
                 f_cl(cs.cT, cs.s * cs.c, color.orange, line.style_solid)
                 f_tg(cs.cT, cs.s * cs.c, "C2" + ar + "SL " + f_m(cs.s * cs.c) + cs.cN, sB ? label.style_label_lower_left : label.style_label_upper_left, color.orange)
                 if ssLb and not na(cs.p1)
-                    f_ln(cs.t1, cs.s * cs.p1, cs.cT, cs.s * cs.c, psCol, line.style_solid)
+                    f_tl(cs.t1, cs.s * cs.p1, cs.cT, cs.s * cs.c, psCol, line.style_solid)
                     f_tg(cs.t1, cs.s * cs.p1, "SMT", sB ? label.style_label_lower_right : label.style_label_upper_right, psCol)
         for [i, q] in PS
             if psLn and f_pa(i)
-                f_ln(q.x1, q.p1, q.x2, q.p2, psCol, line.style_solid)
+                f_tl(q.x1, q.p1, q.x2, q.p2, psCol, line.style_solid)
                 f_tg(q.x2, q.p2, "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), q.d > 0 ? label.style_label_up : label.style_label_down, psCol)
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
