@@ -2322,7 +2322,7 @@ f_ap(int d) =>
     bool   oI = otOK and otLg == d and close >= drOb and close <= drOt   // V5.0.3 อยู่ใน OTE ทิศเดียวกัน = โซน (ไม่ดูครึ่งกรอบ H4)
     string z  = f_j(f_pdAt(close, d, time, tM - 3600000), oI ? "OTE " + (otH1 ? "H1" : hiN) : "")
     apT.push(z == "" ? "ยังไม่ถึงโซน" : oI or d * close < d * (drOK ? (drH + drL) / 2 : tdo) ? "✓ " + z : "ผิดฝั่ง (" + (d > 0 ? "Premium)" : "Discount)"))
-    apT.push(lsD != -d or not (erT >= dayT) ? ((d > 0 ? erD : erU) >= dayT ? "รอกวาด" + (d > 0 ? "ล่าง" : "บน") + "ใหม่" : "ยังไม่กวาด" + (d > 0 ? "ล่าง" : "บน")) : lsQ <= 1 ? "รอยืนยัน " + lsN : lsQ == 2 or d * c15 > d * lsLv ? "✓ " + lsN + f_tw(erT) : "รอปิด" + (d > 0 ? "เหนือ " : "ใต้ ") + f_pz(lv))   // V3.7 กวาดแล้วราคากลับเข้าเส้น
+    apT.push(lsD != -d or not (erT >= dayT) ? ((d > 0 ? erD : erU) >= dayT ? "รอกวาด" + (d > 0 ? "ล่าง" : "บน") + "ใหม่" : "ยังไม่กวาด" + (d > 0 ? "ล่าง" : "บน")) : lsQ <= 1 ? "รอยืนยัน " + lsN : lsQ == 2 or d * c15 > d * lsLv ? "✓ " + lsN + f_tw(erT) : "รอปิด" + (d > 0 ? "เหนือ " : "ใต้ ") + f_pz(lsLv))   // V3.7 กวาดแล้วราคากลับเข้าเส้น
     apT.push(f_ssS(d))
     apT.push(f_psS(d))
     int o = apT.size() - 4
