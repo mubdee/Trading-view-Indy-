@@ -2085,7 +2085,7 @@ if csOn and recOK and barstate.isconfirmed and qz.d != 0 and not na(qz.u)
 Am amD = AM.get(0)
 f_amTx(Am a, int q) =>   // V4.7 สั้นลง · "?" = ยังไม่ปิดกลับเข้ากรอบที่กวาด
     string m = a.k == 3 ? (math.abs(a.sd) == 1 ? "AMDX · Q3 " + (a.dn ? "✓ · " : "✗ · ") : "") : math.abs(a.s) != 1 ? "" : a.k == 1 ? "AMDX · " : "XAMD · "
-    not a.ok ? "รอรอบใหม่" : q == 0 ? "รอ Q2" : m + (a.s == 0 ? "รอ Q" + str.tostring(a.k + 1) + " กวาด Q" + str.tostring(a.k) : a.s == 2 ? "Q" + str.tostring(a.k + 1) + " กวาดสองฝั่ง" : "Q" + str.tostring(math.min(a.k + 2, 4)) + " คาด " + (a.s > 0 ? "▼" : "▲") + (not a.rt ? "?" : a.dn and a.k < 3 ? " ✓" : ""))
+    not a.ok ? "รอรอบใหม่" : q * a.k == 0 ? "รอ Q2" : m + (a.s == 0 ? "รอ Q" + str.tostring(a.k + 1) + " กวาด Q" + str.tostring(a.k) : a.s == 2 ? "Q" + str.tostring(a.k + 1) + " กวาดสองฝั่ง" : "Q" + str.tostring(math.min(a.k + 2, 4)) + " คาด " + (a.s > 0 ? "▼" : "▲") + (not a.rt ? "?" : a.dn and a.k < 3 ? " ✓" : ""))
 int amX   = f_amX(amD)
 // V4.3 ★QT = SSMT 6 ชม. ยืนยันใน Q2–Q4 ของวันนี้ ทิศเดียวกับรอบวัน
 f_qtS(Smt r, int d) => amX == d and r.st > 0 and r.ok and int(r.uid / 100) == dId and int(r.uid / 10) % 10 > 0   // ทิศที่คาดหลัง manipulation ของวัน
@@ -2161,10 +2161,11 @@ f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
     t + (n > 1 ? " ★" : "")
 f_qn(int k, bool dy) => dy ? array.from("Asia", "London", "NY AM").get(math.max(k, 1) - 1) : "Q" + str.tostring(math.max(k, 1))   // ชื่อกรอบที่ใช้
 f_wy(Am a, int q, int d, bool dy) =>   // ยังไม่มีฝั่ง / ยังไม่กวาด: รออะไร
-    float  h = q == 0 ? a.h1 : a.H
-    float  l = q == 0 ? a.l1 : a.L
+    bool   f = q * a.k == 0   // ยังอยู่ Q1 (หรือขึ้น Q2 แล้วแต่ยังไม่มีแท่ง)
+    float  h = f ? a.h1 : a.H
+    float  l = f ? a.l1 : a.L
     string v = (d > 0 ? "" : "\nไฮ " + f_pz(h)) + (d < 0 ? "" : (d > 0 ? "\n" : " / ") + "โลว์ " + f_pz(l))
-    not a.ok ? "รอรอบใหม่" : q == 0 ? "รอ " + (dy ? "London " + f_nm(360) : "Q2 " + f_nm(apD * 360 + 90)) + v : a.s == 2 ? "กวาดกรอบ " + f_qn(a.k, dy) + " สองฝั่ง\n" + (q == 3 ? "งด รอรอบใหม่" : "รอ Q" + str.tostring(q + 2) + " " + f_nm(dy ? 360 * (q + 1) : apD * 360 + 90 * (q + 1))) : a.s != 0 ? "" : "รอกวาดกรอบ " + f_qn(a.k, dy) + v
+    not a.ok ? "รอรอบใหม่" : f ? "รอ " + (dy ? "London " + f_nm(360) : "Q2 " + f_nm(apD * 360 + 90)) + v : a.s == 2 ? "กวาดกรอบ " + f_qn(a.k, dy) + " สองฝั่ง\n" + (q == 3 ? "งด รอรอบใหม่" : "รอ Q" + str.tostring(q + 2) + " " + f_nm(dy ? 360 * (q + 1) : apD * 360 + 90 * (q + 1))) : a.s != 0 ? "" : "รอกวาดกรอบ " + f_qn(a.k, dy) + v
 array<string> ssT = array.from("", "")   // SSMT ▲ · ▼
 array<string> apT = array.new<string>()   // ① ② ③ ④ ⑤ ★
 int apS = 0   // ฝั่ง (รอบวัน) · คะแนนสด (✓ + ⏳) · ยืนยัน (✓) · รหัสโซน (แจ้งครั้งเดียวต่อโซน)
