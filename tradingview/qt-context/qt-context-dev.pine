@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
-indicator("QT CONTEXT V5.0.7", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
+indicator("QT CONTEXT V5.0.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 max_bars_back(time, 5000)   // V5.0.6 เส้น / ป้าย SSMT อ้างแท่งเก่า (xloc.bar_index): ไม่ตั้ง = แท่งสดใหม่ error ทั้งตัว
@@ -981,7 +981,7 @@ var array<Pp> PV = array.from(Pp.new(), Pp.new(), Pp.new())   // ตัวเด
 var array<bool> psChk = array.new<bool>(3, true)    // false = เพิ่งขึ้น รอเช็กตัวกรอง
 f_psMs(int i) => i == 0 ? 3600000 : i == 1 ? 900000 : 21600000
 f_psNm(int i) => i == 0 ? "H1" : i == 1 ? "M15" : "6H"
-f_psTx(int i, Pp q) => f_psNm(i) + (q.d > 0 ? " ▲ " : " ▼ ") + f_m(q.p2) + " "
+f_psTx(int i, Pp q) => f_psNm(i) + (q.d > 0 ? " ▲ " : " ▼ ") + f_m(q.p2) + " ¦"   // ¦ = คั่นรายการ (alert ตัดซ้ำทีละรายการ)
 f_psPut(int i, Pp n) =>
     if psChk.get(i)
         PV.set(i, PS.get(i).copy())
@@ -1891,10 +1891,10 @@ if calcOK
                         Sd  g = sd > 0 ? y.hi : y.lo
                         // V5.0.7 แท่งแรกของช่วงคำนวณไม่ป้อน → จุดสุดของ Q แรก (ไม่ครบ) เป็น na = ไม่ใช้เทียบ · แท่งที่ไม่มีอะไรเปลี่ยน = ไม่เรียก (เบา)
                         bool nv = not ev and not na(y.id) and (ui != y.id or (sd > 0 ? b.h : -b.l) > g.m or (sd > 0 ? b.ph : -b.pl) > g.p or na(g.p) or ((x.st == 0 or (x.uid != ui and not x.ok)) and (g.m > g.mP) != (g.p > g.pP))) and f_side(g, x, sd, ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
+                        if nv   // V5.0.8 ก่อน f_ssChk (ตัวใหม่เกิดทับในแท่งเดียวกันได้ → ข้อความต้องเป็นของตัวที่ ✓)
+                            ssNew += x.nm + x.fg + (sd > 0 ? " ▼ ¦" : " ▲ ¦")
                         if x.st == 1   // V5.0.6 หลัง Q ปิดไม่คิดซ้ำ (True Open ของป้าย T = ของตอนที่ SSMT เกิด)
                             f_ssChk(x, sd, tv, i == 1 ? hiN : i == 2 ? "H1" : "")
-                        if nv
-                            ssNew += x.nm + (x.ok ? x.fg : "") + (sd > 0 ? " ▼ " : " ▲ ")
                             sgE.set(sd > 0 ? 0 : 1, b.t)
                         if x.st > 0 and x.pv
                             ssSg += x.ext * (x.ok ? 3 : 1) * (i + 1)
@@ -2579,18 +2579,26 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
                 f_tg(q.x2, q.p2, "PSP " + f_psNm(i) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), q.d > 0 ? label.style_label_up : label.style_label_down, psCol)
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
-f_al(bool on, string t, string nm) => on and t != "" ? nm + ": " + t + "\n" : ""
+// V5.0.8 จำทีละรายการว่าแจ้งไปแล้วในแท่งนี้ (ข้อมูลคู่เทียบ H1 / M15 มาไม่พร้อมกันได้ · แท่งปิดถูกคำนวณซ้ำ) → รายการเดิมไม่แจ้งซ้ำ
+varip array<string> alA = array.new<string>()
+f_al(bool on, string t, string nm) =>
+    string r = ""
+    if on and t != ""
+        for x in str.split(t, "¦")
+            if x != "" and not alA.includes(nm + x)
+                alA.push(nm + x)
+                r += x
+    r != "" ? nm + ": " + r + "\n" : ""
 // V5.0.6 SSMT ✓ / PSP รู้ผลจากแท่งที่ปิดแล้ว → แจ้งทันที (ครั้งเดียวต่อแท่ง) · ที่เหลือแจ้งตอนแท่งกราฟปิด
-varip string alT = ""
 if barstate.isrealtime and recOK and barstate.isnew
-    alT := ""
-if barstate.isrealtime and recOK and (pairBar or barstate.isconfirmed)   // V5.0.7 รอคู่เทียบมีราคาแท่งนี้ก่อน (1–2 tick) → PSP H1 + M15 ออกในข้อความเดียว
-    string aq = f_al(alSs, ssNew, "SSMT ใหม่") + f_al(alPs, psNew, "PSP ใหม่")
-    if barstate.isconfirmed   // แท่งปิด TradingView คำนวณซ้ำได้ → ตัดข้อความที่แจ้งไปแล้วเสมอ
-        aq += f_al(alErl and e7On, e7Txt, "ERL") + f_al(alErl and not e7On, erlTxt, "กวาด ERL") + f_al(alFp, fpNew, "1st FVG") + f_al(alIrl, irlTxt, "เข้า IRL") + f_al(alCtx, apNew, "A+ ครบ 4 ด้าน") + f_al(alCtx, ctxTx, "⚑ บริบทครบ") + f_al(alC2, c2New, "C2 " + obTfC)
-    string am = str.replace(aq, alT, "")
+    alA.clear()
+// V5.0.8 รอคู่เทียบครบทุก TF ที่เพิ่งปิด (แท่งกราฟ · H1 · M15 มาห่างกันได้ 1–3 tick) → PSP H1 + M15 ออกในข้อความเดียว · ไม่มาเลย = แจ้งตอนแท่งปิด
+bool pairRd = pairBar and (not h1New or pH1t == u1.t) and (e7Lt or not m15New or pM15t == u15.t)
+if barstate.isrealtime and recOK and (pairRd or barstate.isconfirmed)
+    string am = f_al(alSs, ssNew, "SSMT ใหม่") + f_al(alPs, psNew, "PSP ใหม่")
+    if barstate.isconfirmed
+        am += f_al(alErl and e7On, e7Txt, "ERL") + f_al(alErl and not e7On, erlTxt, "กวาด ERL") + f_al(alFp, fpNew, "1st FVG") + f_al(alIrl, irlTxt, "เข้า IRL") + f_al(alCtx, apNew, "A+ ครบ 4 ด้าน") + f_al(alCtx, ctxTx, "⚑ บริบทครบ") + f_al(alC2, c2New, "C2 " + obTfC)
     if am != ""
-        alT := aq
         alert("QT CONTEXT " + tkr + "\n" + am + f_th(time) + " ไทย", alert.freq_all)
 
 // ═══════════════════════════ DASHBOARD V4.8 (ระดับราคา = ประโยคแบบ 4.6 · เช็กลิสต์ A+ · รอบ QT · เต็ม / ย่อ) ═══════════════════════════
