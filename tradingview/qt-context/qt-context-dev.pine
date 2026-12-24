@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
-indicator("QT CONTEXT V5.1", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
+indicator("QT CONTEXT V5.2", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 max_bars_back(time, 5000)   // V5.0.6 เส้น / ป้าย SSMT อ้างแท่งเก่า (xloc.bar_index): ไม่ตั้ง = แท่งสดใหม่ error ทั้งตัว
@@ -148,7 +148,7 @@ alIrl = input.bool(true, "เข้า IRL", inline = "a1", group = G7)
 alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7, tooltip = "SSMT ✓ และ PSP แจ้งทันทีที่รู้ผล (Q / ชั่วโมง / M15 ปิด) ไม่รอแท่งกราฟปิด · อย่างอื่นแจ้งตอนแท่งกราฟปิด")
 alPs  = input.bool(true, "PSP ใหม่", inline = "a2", group = G7)
 alFp  = input.bool(true, "1st FVG ใหม่", inline = "a3", group = G7)
-alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "กวาด ERL จริง (✓) ใน killzone (Asia · London · NY AM ถึง 1 ชม. หลังจบ) + SSMT ยืนยัน หรือ PSP ทิศเดียวกัน ห่างกันไม่เกิน ctxW นาที + A+ ฝั่งนั้น ≥ 4/5 · แจ้งครั้งเดียวต่อชุด · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤) · บริบท ไม่ใช่จุดเข้า")
+alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "กวาด ERL จริง (✓) ใน killzone (Asia · London · NY AM ถึง 1 ชม. หลังจบ) + SSMT ยืนยัน หรือ PSP ทิศเดียวกัน ห่างกันไม่เกิน ctxW นาที + A+ ฝั่งนั้นยืนยัน ≥ 4/5 · แจ้งครั้งเดียวต่อชุด · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤) · บริบท ไม่ใช่จุดเข้า")
 ctxW  = input.int(120, "บริบทครบ: SSMT/PSP ห่างจากกวาด ERL ไม่เกิน (นาที)", minval = 15, maxval = 720, group = G7)
 focus  = input.bool(false, "โหมดโฟกัส: กราฟแสดงแค่ True Open · ERL/IRL ใกล้สุดฝั่งละ 1 · SSMT · กล่อง Q วัน", group = G7, tooltip = "V3.1: ซ่อน OB · MSNR/QM · Swing · FVG · Gap · PSP · Asia · ADR · กล่อง 90 น. · AMD · Dealing Range บนกราฟ (Dashboard/Alert ยังคำนวณครบ)")
 dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "เต็ม = ระดับราคา · เช็กลิสต์ A+ · รอบ QT\nย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · A+ · รออะไร · รอบ QT")
@@ -1421,6 +1421,12 @@ type Qz
     int    t1
 var Qz qz = Qz.new()
 bool   qzT = false   // ราคาเข้าโซนในแท่งนี้
+f_qzN(float x, float l, float xb) =>   // ขอบใน: l เส้นที่ถูกกวาด · xb เนื้อแท่ง M15 ที่ทำไส้สุด · x ไส้สุด (ค่า "หัน")
+    float w = nz(e7a, 0)
+    float n = math.max(l, xb)
+    n := qzCap and x - n > qzCapK * w ? (n + x) / 2 : n
+    math.min(n, x - 0.1 * w)   // ไส้สั้นมาก = กว้างอย่างน้อย 0.1 ATR M15
+var Bx mF = na   // V5.2 แท่ง M15 ที่กำลังเกิด (เช็กลิสต์เรียลไทม์)
 f_qzS(Qz q) => f_pz(q.d > 0 ? -q.x : q.n) + "–" + f_pz(q.d > 0 ? -q.n : q.x)
 // Dealing Range: swing high / low H4 ล่าสุดที่ยืนยันแล้ว (ไส้) · กราฟ D = D
 // OTE ตามหลัก ICT (V4.4): ขา H1 ล่าสุดที่ทุบโครงสร้าง (ขาขึ้นทำ high เหนือ swing high ก่อนหน้า / ขาลงทำ low ใต้ swing low ก่อนหน้า)
@@ -1569,6 +1575,13 @@ if calcOK
                 tdL  := math.min(tdL, hL)
                 dayT := lB
         if on and not ev
+            if not hs
+                int k = b.t - b.t % 900000
+                if na(mF) or k != mF.t
+                    mF := Bx.new(b.o, b.h, b.l, b.c, k)
+                else
+                    mF.h := math.max(mF.h, b.h)
+                    mF.l := math.min(mF.l, b.l)
             // ── วันใหม่ ──
             bool rz = false
             if nD
@@ -1831,10 +1844,7 @@ if calcOK
                         qz   := Qz.new()
                         rtCh := true
                     if dD != 0 and d6 == dD and (a.sd == 0 or zD < 3) and (qz.d == 0 or qz.x != h.x)   // AMDX ใช้ถึง Q3 · XAMD ถึง Q4
-                        float w = nz(e7a, 0)
-                        float n = math.max(-dD * (h.sd != 0 ? (dD < 0 ? h.h1 : h.l1) : dD < 0 ? h.h2 : h.l2), h.xb)
-                        n    := qzCap and h.x - n > qzCapK * w ? (n + h.x) / 2 : n
-                        qz   := Qz.new(dD, h.x, math.min(n, h.x - 0.1 * w), h.xt)   // ไส้สั้นมาก = กว้างอย่างน้อย 0.1 ATR M15
+                        qz   := Qz.new(dD, h.x, f_qzN(h.x, -dD * (h.sd != 0 ? (dD < 0 ? h.h1 : h.l1) : dD < 0 ? h.h2 : h.l2), h.xb), h.xt)
                         rtCh := true
                 else if qz.d != 0 and na(qz.u) and (qz.d < 0 ? b.h : -b.l) >= qz.n
                     qz.u := b.t - b.t % 900000
@@ -2111,10 +2121,13 @@ f_ctx() =>
                 cT := time
     [cD, cT]
 [ctxD, ctxT] = f_ctx()
+// V5.2 ฝั่งเดียว (รอบวันเป็นตัวเลือก) + เรียลไทม์: ⏳ เงื่อนไขครบ ณ ราคาตอนนี้ นับคะแนน แต่แท่ง / Q ยังไม่ปิด · ✓ ปิดแล้ว
 // V5.1 A+ 5 ข้อแบบ QT (แท่งล่าสุด): ① True Open ② รอบวัน = ทิศ ③ รอบ 6 ชม. = โซนแคบ ④ SSMT ⑤ PSP ที่ขอบโซน · ★ เสริม (ไม่นับ)
 // V4.7 คืนข้อความรายข้อ: ขึ้นต้น ✓ = ผ่าน · "รอ…" = ต้องรออะไร
 f_tw(int t) => na(t) ? "" : str.format_time(t - t % 900000, t >= dayT ? " HH:mm" : " dd/MM", "Asia/Bangkok")
 f_j(string a, string b, string sp = " · ", int n = 22) => a == "" or b == "" ? a + b : a + (str.length(a + b) > (str.contains(a, "\n") ? n * 2 : n) ? "\n" : sp) + b   // ยาวเกิน n ตัวอักษร = ขึ้นบรรทัดใหม่
+int apD = int(nyR / 360)   // Q วัน · Q 6 ชม. ตอนนี้
+int apQ = int(nyR % 360 / 90)
 f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
     string t = ""
     int    n = 0
@@ -2124,77 +2137,105 @@ f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
             if r.st > 0 and (r.ok or (r.st == 1 and r.pv))
                 n += r.ok ? 1 : 0
                 string q = i == 1 and int(r.uid / 10) == dId ? (r.qn == 1 ? "→Q3" : r.qn == 3 ? "→Q4" : "") : ""
-                t := f_j(t, (not r.ok ? "… " : i % 3 == 0 ? "• " : "✓ ") + r.nm + q + " " + (r.ext > -d * nz(r.tO, i == 0 ? wto : i == 1 ? tdo : sto) ? "T" : "") + (r.lF ? "L" : "") + (i == 2 and f_qtS(r, d) ? "★QT" : ""))
+                t := f_j(t, (i % 3 == 0 ? "• " : r.ok ? "✓ " : "⏳ ") + r.nm + q + " " + (r.ext > -d * nz(r.tO, i == 0 ? wto : i == 1 ? tdo : sto) ? "T" : "") + (r.lF ? "L" : "") + (i == 2 and f_qtS(r, d) ? "★QT" : "") + (r.ok or i % 3 == 0 ? "" : "\nรอ Q ปิด " + f_nm(360 * apD + (i == 1 ? 360 : 90 * (apQ + 1)))))
     t + (n > 1 ? " ★" : "")
-int apD = int(nyR / 360)   // Q วัน · Q 6 ชม. ตอนนี้
-int apQ = int(nyR % 360 / 90)
-f_amS(Am a, int q, int d, bool dy) =>   // V5.1 รอบวัน / 6 ชม. ฝั่ง d อยู่ขั้นไหน
+f_stg(Am a, int d) =>   // [เส้นที่ถูกกวาด (หัน), ขั้น: 0 ยังไม่ใช่ / ราคาอยู่นอกกรอบ · 1 ราคากลับเข้ากรอบแล้ว รอ M15 ปิด · 2 M15 ปิดกลับแล้ว]
+    float hi = a.sd != 0 ? a.h1 : a.h2
+    float lo = a.sd != 0 ? a.l1 : a.l2
+    [d < 0 ? hi : -lo, f_amX(a) != d ? 0 : a.rt and -d * close <= a.x ? 2 : close < hi and close > lo ? 1 : 0]
+f_wy(Am a, int q, int d, int c, string n0, string n1, string n2) =>   // ยังไม่มีฝั่ง / ยังไม่กวาด: รออะไร
     int    x = a.sd != 0 ? a.sd : a.s3
-    bool   o = a.sd != 0 or q == 1   // เทียบกรอบ Q1 (ไม่งั้น Q2)
-    string l = d > 0 ? "โลว์ " : "ไฮ "
-    float  v = o ? (d > 0 ? a.l1 : a.h1) : d > 0 ? a.l2 : a.h2
-    string n = l + (dy ? (o ? "Asia " : "London ") : o ? "Q1 " : "Q2 ") + f_pz(v)
-    not a.ok ? "รอรอบใหม่" : q == 0 ? "รอ " + (dy ? "London " : "Q2 ") + f_nm(dy ? 360 : apD * 360 + 90) : x == 2 ? "กวาดสองฝั่ง → งด" : x == 0 ? (q == 3 ? "ไม่กวาด" : "รอกวาด" + n) : x == d ? (dy ? "วันไปทาง " : "6 ชม. ไปทาง ") + (d > 0 ? "▼" : "▲") : not a.rt ? "รอปิด" + (d > 0 ? "เหนือ " : "ใต้ ") + f_pz(v) : dy and a.sd != 0 and q == 3 ? "จบช่วง (Q4 = X)" : "✓ กวาด" + n
-f_psS(int d) =>   // V5.1 PSP ที่ขอบนอกของโซน · นอกโซน = บอกไว้ ไม่นับ
-    string t = qz.d == d and qz.ps != "" ? "✓ " + qz.ps : ""
-    if t == ""
-        for i = 0 to 2
-            if f_pa(i) and PS.get(i).d == d
-                t := f_j(t, f_psNm(i) + " " + f_pz(PS.get(i).p2) + " นอกโซน")
-            else if PN.get(i).d == d or (i < 2 and (i == 0 ? psPn0 : psPn1) == d)
-                t := f_j(t, "⏳ " + f_psNm(i))
-    t
-f_str(int d) =>   // ★ โซนแคบทับโซน TF ใหญ่ / OTE · กวาด PDH/PDL วันนี้ · Q ตรงกัน
-    string t = ""
-    if qz.d == d
-        float  y = -d * (qz.x + qz.n) / 2
-        string z = f_pdAt(y, d, qz.t)
-        t := z == "" ? "" : array.first(str.split(z, "\n"))
-        t := f_j(t, otOK and otLg == d and y >= drOb and y <= drOt ? "OTE" : "")
-        t := f_j(t, d > 0 ? (sPDL ? "กวาด PDL" : "") : sPDH ? "กวาด PDH" : "")
-        t := f_j(t, apD == apQ ? "⚡Q" + str.tostring(apD + 1) + " ตรงกัน" : "")
-    t
-array<string> apT = array.new<string>()   // ▲ ① ② ③ ④ ⑤ ★ · ▼ ① ② ③ ④ ⑤ ★
-f_ap(int d) =>
-    int  n = f_toN(close, d)
-    bool l = false
-    for i = 1 to 2   // ① ล็อกค่าตอน SSMT เกิด (ราคาวิ่งข้าม True Open ไปทางเป้าแล้วไม่ดับ)
-        if f_lyOk(i)
-            Smt r = d > 0 ? LY.get(i).bu : LY.get(i).be
-            if r.st > 0 and (r.ok or r.pv) and r.tN > n
-                n := r.tN
-                l := true
-    string a = f_amS(amD, apD, d, true)
-    bool   z = qz.d == d
-    int    o = apT.size()
-    apT.push((n > 1 ? "✓ " : "") + (d > 0 ? "ใต้ " : "เหนือ ") + str.tostring(n) + " เส้น" + (l ? " (ตอน SSMT)" : ""))
-    apT.push(a)
-    apT.push(z ? "✓ " + f_qzS(qz) + "\n" + (-d * close >= qz.n ? "ราคาอยู่ในโซน" : na(qz.u) ? "รอราคากลับ" : "แตะแล้ว" + f_tw(qz.u)) : not str.contains(a, "✓") ? "รอรอบวัน" : str.replace(f_amS(AM.get(1), apQ, d, false), "✓ ", ""))
-    apT.push(f_ssS(d))
-    apT.push(f_psS(d))
-    int c = 0
-    for i = o to o + 4
-        c += str.contains(apT.get(i), "✓") ? 1 : 0
-    apT.push(f_str(d))
-    c
-int    apB = 0
-int    apS = 0
-string apNew = ""
-var int apPB = 0
-var int apPS = 0
+    float  h = q < 2 ? a.h1 : a.h2
+    float  l = q < 2 ? a.l1 : a.l2
+    string v = (d > 0 ? "" : "\nไฮ " + f_pz(h)) + (d < 0 ? "" : (d > 0 ? "\n" : " / ") + "โลว์ " + f_pz(l))
+    not a.ok ? "รอรอบใหม่" : q == 0 ? "รอ " + n0 + f_nm(c) + v : x == 2 ? "กวาดสองฝั่ง → งด" : x != 0 ? "" : q == 3 ? "ไม่กวาดกรอบรอบนี้" : "รอกวาดกรอบ " + (q == 1 ? n1 : n2) + v
+string apM = barstate.islast or barstate.islastconfirmedhistory ? "\nรอ M15 ปิด " + f_th(tM + 900000) : ""
+array<string> apT = array.new<string>()   // ① ② ③ ④ ⑤ ★
+int apS = 0   // ฝั่ง (รอบวัน) · คะแนนสด (✓ + ⏳) · ยืนยัน (✓) · รหัสโซน (แจ้งครั้งเดียวต่อโซน)
+int apL = 0
+int apC = 0
+int apK = 0
+varip int apLk = 0
+varip int apCk = 0
 if (barstate.islast or barstate.islastconfirmedhistory) and recOK and chS <= 3600 and not liteM1
-    for d = 1 to -1 by 2
-        int n = f_ap(d)
-        if d > 0
-            apB := n
-        else
-            apS := n
-    if barstate.isconfirmed
-        apNew := (apB == 5 and apPB < 5 ? "▲ " : "") + (apS == 5 and apPS < 5 ? "▼ " : "")
-        apPB := apB
-        apPS := apS
-// V5.0.3 ⚑ บริบทครบ = กวาดจริง + SSMT/PSP ที่ยังไม่จบ + A+ ฝั่งนั้น ≥ 4/5 · แจ้งครั้งเดียวต่อชุด
-int  cxN = ctxD > 0 ? apB : apS
+    apS := amD.sd != 0 and apD > 2 ? 0 : f_amX(amD)   // AMDX ใช้ถึง Q3 · XAMD ถึง Q4
+    int d = apS
+    if d == 0
+        string w = f_wy(amD, apD, 0, 360, "London ", "Asia", "London")
+        apT := array.from("เหนือ " + str.tostring(f_toN(close, -1)) + " · ใต้ " + str.tostring(f_toN(close, 1)), w == "" ? "จบช่วง (Q4 = X)\nรอรอบใหม่ " + f_nm(1440) : w, "", "", "", "")
+    else
+        string ba = d > 0 ? "โลว์ " : "ไฮ "
+        string bk = d > 0 ? "เหนือ " : "ใต้ "
+        // ① ราคาตอนนี้ (สด) · ราคาปิด M15 ล่าสุด (ยืนยัน) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด
+        int n = f_toN(close, d)
+        int m = math.min(n, f_toN(c15, d))
+        for i = 1 to 2
+            if f_lyOk(i)
+                Smt r = d > 0 ? LY.get(i).bu : LY.get(i).be
+                if r.st > 0 and (r.ok or r.pv)
+                    n := math.max(n, r.tN)
+                    m := r.ok ? math.max(m, r.tN) : m
+        apT.push((m > 1 ? "✓ " : n > 1 ? "⏳ " : "") + (d > 0 ? "ใต้ " : "เหนือ ") + str.tostring(n) + " เส้น")
+        // ② รอบวัน
+        [vD, gD] = f_stg(amD, d)
+        string nD = "กวาด" + ba + (amD.sd != 0 ? "Asia " : "London ") + f_pz(-d * vD)
+        apT.push(gD == 2 ? "✓ " + nD : gD == 1 ? "⏳ " + nD + apM : nD + "\n" + (amD.rt ? "ราคาเลยไส้สุด " + f_pz(-d * amD.x) : "รอราคากลับ" + bk + f_pz(-d * vD)))
+        // ③ โซน 6 ชม.: ยืนยันแล้ว = qz · สด = ไส้สุดรวมแท่ง M15 ที่กำลังเกิด
+        Am h = AM.get(1)
+        [v6, g6] = f_stg(h, d)
+        float fe = d < 0 ? mF.h : -mF.l
+        float c  = -d * close
+        Qz    z  = na
+        int   g  = 0
+        if qz.d == d and c <= qz.x and not (fe > qz.x and f_amX(h) == d)
+            g := 2
+            z := qz
+        else if gD > 0 and g6 > 0
+            bool nw = fe > nz(h.x, -1e300)   // ไส้สุดอยู่ในแท่ง M15 ที่กำลังเกิด
+            g := 1
+            z := Qz.new(d, nw ? fe : h.x, 0.0, nw ? mF.t : h.xt)
+            z.n := f_qzN(z.x, v6, nw ? math.max(-d * mF.o, c) : h.xb)
+        string w6 = f_wy(h, apQ, d, apD * 360 + 90, "Q2 ", "Q1", "Q2")
+        apT.push(g == 2 ? "✓ " + f_qzS(z) + "\n" + (c >= z.n ? "ราคาอยู่ในโซน" : na(z.u) ? "รอราคากลับ" : "แตะแล้ว" + f_tw(z.u)) : g == 1 ? "⏳ " + f_qzS(z) + apM : gD == 0 ? "รอรอบวัน" : w6 != "" ? w6 : f_amX(h) != d ? "6 ชม. ไปทาง " + (d > 0 ? "▼" : "▲") : "กวาดแล้ว รอราคากลับ" + bk + f_pz(-d * v6))
+        // ④ SSMT
+        apT.push(f_ssS(d))
+        // ⑤ PSP ที่ขอบนอกของโซน · นอกโซน = บอกไว้ ไม่นับ
+        string p = g == 2 and z.ps != "" ? "✓ " + z.ps : ""
+        string o = ""
+        if p == ""
+            for i = 0 to 2
+                Pp a = PS.get(i)
+                Pp b = PN.get(i)
+                int k = i == 0 ? 3600000 : 900000
+                if f_pa(i) and a.d == d
+                    if g > 0 and -d * a.p2 >= z.n and -d * a.p2 <= z.x
+                        p := f_j(p, "✓ " + f_psNm(i) + " " + f_pz(a.p2))
+                    else
+                        o := f_j(o, f_psNm(i) + " " + f_pz(a.p2) + " นอกโซน")
+                if g > 0 and b.d == d and -d * b.p2 >= z.n and -d * b.p2 <= z.x
+                    p := f_j(p, "⏳ " + f_psNm(i) + " " + f_pz(b.p2))
+                else if g > 0 and i < 2 and (i == 0 ? psPn0 : psPn1) == d and z.t >= time - time % k
+                    p := f_j(p, "⏳ " + f_psNm(i) + " กำลังเกิด")
+        apT.push(p == "" ? o : p)
+        for t in apT
+            apC += str.contains(t, "✓") ? 1 : 0
+            apL += str.contains(t, "✓") or str.contains(t, "⏳") ? 1 : 0
+        // ★ เสริม (ไม่นับ): โซนทับโซน TF ใหญ่ / OTE · กวาด PDH/PDL วันนี้ · Q ตรงกัน
+        string t = ""
+        if g > 0
+            float  y = -d * (z.x + z.n) / 2
+            string q = f_pdAt(y, d, z.t)
+            t := q == "" ? "" : array.first(str.split(q, "\n"))
+            t := f_j(t, otOK and otLg == d and y >= drOb and y <= drOt ? "OTE" : "")
+            t := f_j(t, d > 0 ? (sPDL ? "กวาด PDL" : "") : sPDH ? "กวาด PDH" : "")
+            t := f_j(t, apD == apQ ? "⚡Q" + str.tostring(apD + 1) + " ตรงกัน" : "")
+            apK := dId * 100 + int((z.t - nyD0 + 21600000) / 21600000) * 10 + (d > 0 ? 1 : 2)
+        apT.push(t)
+    if barstate.islastconfirmedhistory   // ครบอยู่แล้วตอนโหลด = ไม่แจ้งซ้ำ
+        apLk := apL == 5 ? apK : 0
+        apCk := apC == 5 ? apK : 0
+// V5.0.3 ⚑ บริบทครบ = กวาดจริง + SSMT/PSP ที่ยังไม่จบ + A+ ฝั่งนั้นยืนยัน ≥ 4/5 · แจ้งครั้งเดียวต่อชุด
+int  cxN = ctxD == apS ? apC : 0
 bool cxO = ctxT >= dayT and cxN >= 4 and f_alv(ctxD)
 string ctxTx = ""
 var int cxA = 0
@@ -2516,9 +2557,13 @@ if barstate.isrealtime and recOK and (pairRd or barstate.isconfirmed)
     string am = f_al(alSs, ssNew, "SSMT ใหม่") + f_al(alPs, psNew, "PSP ใหม่")
     if qzT and qz.d != 0   // V5.1 เข้าโซนแคบ = แจ้งทันที
         string qa = f_al(alQz, (qz.d > 0 ? "▲ " : "▼ ") + f_qzS(qz) + " ", "เข้าโซนแคบ")
-        am += qa == "" ? "" : qa + "A+ " + str.tostring(qz.d > 0 ? apB : apS) + "/5\n"
+        am += qa == "" ? "" : qa + (apS == qz.d ? "A+ " + str.tostring(apL) + "/5 · ยืนยัน " + str.tostring(apC) + "\n" : "")
+    if alCtx and apL == 5 and apK != (apC == 5 ? apCk : apLk)   // V5.2 ครบ 5/5: กำลังเกิด · ยืนยัน อย่างละครั้งต่อโซน
+        am += "A+ 5/5 " + (apS > 0 ? "▲ " : "▼ ") + (apC == 5 ? "ยืนยันครบ" : "กำลังเกิด (ยืนยัน " + str.tostring(apC) + ")") + "\n"
+        apLk := apK
+        apCk := apC == 5 ? apK : apCk
     if barstate.isconfirmed
-        am += f_al(alErl and e7On, e7Txt, "ERL") + f_al(alErl and not e7On, erlTxt, "กวาด ERL") + f_al(alFp, fpNew, "1st FVG") + f_al(alIrl, irlTxt, "เข้า IRL") + f_al(alCtx, apNew, "A+ ครบ 5 ข้อ") + f_al(alCtx, ctxTx, "⚑ บริบทครบ") + f_al(alC2 and csV, c2New, "C2 " + obTfC)
+        am += f_al(alErl and e7On, e7Txt, "ERL") + f_al(alErl and not e7On, erlTxt, "กวาด ERL") + f_al(alFp, fpNew, "1st FVG") + f_al(alIrl, irlTxt, "เข้า IRL") + f_al(alCtx, ctxTx, "⚑ บริบทครบ") + f_al(alC2 and csV, c2New, "C2 " + obTfC)
     if am != ""
         alert("QT CONTEXT " + tkr + "\n" + am + f_th(time) + " ไทย", alert.freq_all)
 
@@ -2541,7 +2586,7 @@ var color gc = color.new(chart.fg_color, 40)
 var color tU = f_tc(cBu)
 var color tD = f_tc(cBe)
 f_dc(int d) => d > 0 ? tU : d < 0 ? tD : nc
-f_cs(string s, color c) => str.contains(s, "✓") ? c : str.startswith(s, "รอ") ? f_tc(color.orange) : gc
+f_cs(string s) => str.contains(s, "✓") ? tU : str.contains(s, "⏳") ? f_tc(color.orange) : gc
 f_ca(string s) => str.contains(s, "▲") ? tU : str.contains(s, "▼") ? tD : nc
 f_or(string s) => s == "" ? "—" : s
 f_rw(string h, string a, string b, color ca, color cb, string t, int k = 0) => DR.push(Dr.new(h, a, b, ca, cb, k, t))
@@ -2668,26 +2713,23 @@ else if (showDash or focus) and barstate.islast
                 a += close > v ? 1 : 0
         int stoK = chS <= 3600 ? f_sto(sto, tdo) : f_sto(tdo, wto)   // V2.5 เหนือ/ใต้ True Open 2 ชั้น
         f_sn("True Open", "เหนือ " + str.tostring(a) + " · ใต้ " + str.tostring(n - a) + " (จาก " + str.tostring(n) + " เส้น)" + (stoK > 0 ? "\nPremium สุดขั้ว (STO)" : stoK < 0 ? "\nDiscount สุดขั้ว (STO)" : ""), nc, "ราคาอยู่เหนือ / ใต้ True Open กี่เส้น · TWO สัปดาห์ · TDO วัน · TSO session\nSTO = เหนือ/ใต้ True Open 2 ชั้นที่เรียงกัน")
-    f_hd(full ? "เช็กลิสต์ A+" : "A+", apOn ? "▲ ซื้อ " + str.tostring(apB) + "/5" : liteM1 ? "ปิดบน M1" : "ใช้กราฟ M5–H1", apOn ? "▼ ขาย " + str.tostring(apS) + "/5" : "")
+    f_rw(full ? "เช็กลิสต์ A+" : "A+", not apOn ? (liteM1 ? "ปิดบน M1" : "ใช้กราฟ M5–H1") : apS == 0 ? "ยังไม่มีทิศ" : (apS > 0 ? "▲ ซื้อ " : "▼ ขาย ") + str.tostring(apL) + "/5", apS == 0 ? "" : "ยืนยัน " + str.tostring(apC), f_dc(apS), apC == apL ? tU : f_tc(color.orange), "ฝั่งเดียวตามรอบวัน · ✓ ปิดแล้ว · ⏳ กำลังเกิด (ครบ ณ ราคาตอนนี้ แต่แท่ง / Q ยังไม่ปิด = หายได้) · ตัวแรก = ✓ + ⏳", 1)
     if full
         if apOn
             for k = 0 to 5
                 string a = apT.get(k)
-                string b = apT.get(k + 6)
-                if k < 5 or a + b != ""
-                    f_rw(array.from("① True Open", "② รอบวัน", "③ โซน 6 ชม.", "④ SSMT", "⑤ PSP ที่โซน", "★ เสริม").get(k), f_or(a), f_or(b), k > 4 ? gc : f_cs(a, tU), k > 4 ? gc : f_cs(b, tD), array.from("ซื้อ = ราคาใต้ / ขาย = เหนือ True Open ≥ 2 เส้น (TWO · TDO · TSO) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด", "รอบวันบอกทิศ: London กวาดกรอบ Asia แล้ว M15 ปิดกลับ → คาดอีกฝั่ง (ใช้ถึงจบ NY AM)\nLondon ไม่กวาด = รอ NY AM กวาดกรอบ London (ใช้ถึงจบ NY PM)", "รอบ 6 ชม. กวาดกรอบ 90 น. ก่อนหน้าแล้วปิดกลับ ทิศเดียวกับรอบวัน = โซนแคบ\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · M15 ปิดเลยขอบนอก = จบ", "SSMT วัน / 6 ชม.: ✓ ยืนยัน (Q ปิดแล้ว) · … กำลังเกิด · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open · L = จุดสุดกวาด ERL · ★QT = ตรงรอบวัน · ★ = SSMT ≥ 2 ชั้น · วัน→Q3 = SSMT Q1/2 บอกทิศ Q3", "✓ PSP ทิศเดียวกันที่ไส้สุดของโซนแคบ · นอกโซน = ไม่นับ · ⏳ รอแท่งถัดไปยืนยัน", "ไม่นับคะแนน: โซนแคบทับ FVG H1/H4 · MSNR/QM · OTE · กวาด PDH/PDL วันนี้ · ⚡ Q วันตรงกับ Q 6 ชม.").get(k))
+                if k < 5 or a != ""
+                    f_sn(array.from("① True Open", "② รอบวัน", "③ โซน 6 ชม.", "④ SSMT", "⑤ PSP ที่โซน", "★ เสริม").get(k), f_or(a), f_cs(a), array.from("ซื้อ = ราคาใต้ / ขาย = เหนือ True Open ≥ 2 เส้น (TWO · TDO · TSO) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด", "รอบวันบอกทิศ: London กวาดกรอบ Asia แล้ว M15 ปิดกลับ → คาดอีกฝั่ง (ใช้ถึงจบ NY AM)\nLondon ไม่กวาด = รอ NY AM กวาดกรอบ London (ใช้ถึงจบ NY PM)", "รอบ 6 ชม. กวาดกรอบ 90 น. ก่อนหน้าแล้วปิดกลับ ทิศเดียวกับรอบวัน = โซนแคบ\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · M15 ปิดเลยขอบนอก = จบ", "SSMT วัน / 6 ชม.: ✓ ยืนยัน (Q ปิดแล้ว) · ⏳ กำลังเกิด · T = ▼ เกิดเหนือ / ▲ เกิดใต้ True Open · L = จุดสุดกวาด ERL · ★QT = ตรงรอบวัน · ★ = SSMT ≥ 2 ชั้น · วัน→Q3 = SSMT Q1/2 บอกทิศ Q3", "✓ PSP ทิศเดียวกันที่ไส้สุดของโซนแคบ · นอกโซน = ไม่นับ · ⏳ รอแท่งถัดไปยืนยัน", "ไม่นับคะแนน: โซนแคบทับ FVG H1/H4 · MSNR/QM · OTE · กวาด PDH/PDL วันนี้ · ⚡ Q วันตรงกับ Q 6 ชม.").get(k))
             if csV
-                string c = f_pt("", -qz.d * qz.c)
-                f_rw("SL (C2)", qz.d > 0 ? c : "—", qz.d > 0 ? "—" : c, nc, nc, "จุดอ้างอิง SL ในโซนแคบ:" + qz.cN + " · ราคาเลย C2 = ใช้ไม่ได้แล้ว")
+                f_sn("SL (C2)", f_pt("", -qz.d * qz.c), nc, "จุดอ้างอิง SL ในโซนแคบ:" + qz.cN + " · ราคาเลย C2 = ใช้ไม่ได้แล้ว")
     else if apOn
-        array<string> wt = array.new<string>()
-        for k = 0 to 6 by 6   // ข้อแรกที่ยังขาด: ② → ③ → ① → ④ → ⑤
-            string w = "ครบ ✓"
-            for j in array.from(4, 3, 0, 2, 1)
-                if not str.contains(apT.get(k + j), "✓")
-                    w := j == 1 or j == 2 ? str.replace(apT.get(k + j), "รอ", "") : j == 0 ? "True Open" : j == 3 ? "SSMT" : "PSP ที่โซน"
-            wt.push(w)
-        f_rw("รอ", wt.get(0), wt.get(1), f_cs(str.contains(wt.get(0), "✓") ? wt.get(0) : "รอ", tU), f_cs(str.contains(wt.get(1), "✓") ? wt.get(1) : "รอ", tD), "")
+        string w = apS == 0 ? str.replace(apT.get(1), "รอ", "") : "ครบ ✓"
+        if apS != 0   // ข้อแรกที่ยังขาด: ② → ③ → ① → ④ → ⑤ · ครบแล้ว = ข้อที่รอยืนยัน
+            for m in array.from("✓", "⏳")
+                for j in array.from(4, 3, 0, 2, 1)
+                    if not str.contains(apT.get(j), "✓") and (m == "✓" or not str.contains(apT.get(j), "⏳"))
+                        w := (m == "✓" ? "ยืนยัน " : "") + array.from("True Open", "รอบวัน", "โซน 6 ชม.", "SSMT", "PSP ที่โซน").get(j)
+        f_sn("รอ", w, f_cs(w == "ครบ ✓" ? w : "⏳"), "")
     f_hd("รอบ QT", "วัน", "6 ชม.")
     if full and apOn
         f_rw("Killzone", kzT, "", nc, nc, "London 02:00–06:00 NY · NY AM ตาม Killzone + 1 ชม. (ดูประกอบ ไม่นับคะแนน)")
@@ -2730,7 +2772,7 @@ else if (showDash or focus) and barstate.islast
         td := table.new(f_pos(), 3, DR.size() + 2, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 75), frame_width = 1, border_width = 0)
         f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms", true)
         f_cel(1, 2, 0, f_th(timenow) + (full ? (pNo ? "" : " · คู่ " + syminfo.ticker(pSym)) : na(adU) ? "" : " · ADR " + str.tostring(adU, "#") + "%") + (pairOK ? "" : pNo ? " · ไม่มีคู่" : " ไม่มีข้อมูล"), gc, z, na, text.align_right, "", false)
-        string hT = "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เติม IRL ฝั่งตรงข้าม → ERL ฝั่งนั้น · ไม่ใช่สัญญาณเข้า\nแถบเทา = ยังไม่ยืนยัน · แถบสีอ่อน = SSMT ไปทางเดียวกัน · แถบเข้ม ⚑ = บริบทครบ (กวาดจริงใน killzone + SSMT/PSP ทิศเดียวกัน + A+ ฝั่งนั้น ≥ 4/5)"
+        string hT = "ลำดับ ICT ERL→IRL→ERL: กวาด ERL ฝั่งไหน → เติม IRL ฝั่งตรงข้าม → ERL ฝั่งนั้น · ไม่ใช่สัญญาณเข้า\nแถบเทา = ยังไม่ยืนยัน · แถบสีอ่อน = SSMT ไปทางเดียวกัน · แถบเข้ม ⚑ = บริบทครบ (กวาดจริงใน killzone + SSMT/PSP ทิศเดียวกัน + A+ ฝั่งนั้นยืนยัน ≥ 4/5)"
         color  bc = cx ? chart.bg_color : hC
         f_cel(0, 1, 1, tgD == 0 ? (not lsOK ? "รอกวาด ERL" : lsQ <= 1 ? "รอผลกวาด " + lsN : aG + "ไม่มีเป้าในระยะ") : (cx ? "⚑ บริบทครบ " : "") + (tgD > 0 ? "▲ " : "▼ ") + (cx ? "" : "เป้า ") + tgN + " " + f_pz(tg), bc, z + 4, hb, text.align_left, hT, true)
         f_cel(2, 2, 1, tgD == 0 ? "" : f_sg(tg - close), bc, z + 4, hb, text.align_right, hT, true)
@@ -2738,8 +2780,8 @@ else if (showDash or focus) and barstate.islast
             bool  h  = d.k == 1
             color bg = h ? color.new(chart.fg_color, 91) : na
             bool  fa = h and str.contains(d.a, "5/5")
-            bool  fb = h and str.contains(d.b, "5/5")
+            bool  fb = h and str.contains(d.b, "ยืนยัน 5")
             f_cel(0, 0, i + 2, d.h, h ? nc : gc, z, bg, text.align_left, d.t, h)
-            f_cel(1, d.k > 1 ? 2 : 1, i + 2, d.a, fa ? chart.bg_color : d.ca, z, fa ? tU : bg, text.align_left, d.t, h or d.k == 3)
+            f_cel(1, d.k > 1 ? 2 : 1, i + 2, d.a, fa ? chart.bg_color : d.ca, z, fa ? d.ca : bg, text.align_left, d.t, h or d.k == 3)
             if d.k < 2
-                f_cel(2, 2, i + 2, d.b, fb ? chart.bg_color : d.cb, z, fb ? tD : bg, text.align_left, d.t, h)
+                f_cel(2, 2, i + 2, d.b, fb ? chart.bg_color : d.cb, z, fb ? d.cb : bg, text.align_left, d.t, h)
