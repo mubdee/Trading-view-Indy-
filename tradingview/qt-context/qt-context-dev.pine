@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
-indicator("QT CONTEXT V5.0.6", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
+indicator("QT CONTEXT V5.0.7", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 max_bars_back(time, 5000)   // V5.0.6 เส้น / ป้าย SSMT อ้างแท่งเก่า (xloc.bar_index): ไม่ตั้ง = แท่งสดใหม่ error ทั้งตัว
@@ -457,13 +457,13 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
             if sv and (r.st == 0 or (r.uid != uid and not r.ok))   // V3.9 ตัวที่ยืนยัน ✓ แล้วไม่ถูกตัวใหม่ทับ (อยู่จนหมดอายุ/เสีย)
                 f_ssKl(r)
                 r.st     := 1
+                r.eB     := r.uid == uid ? r.ext : na   // V5.0.7 เกิดใหม่ใน Q เดิม (ตัวก่อน M15 ปิดเลย) → แท่งนี้ปิดเลยจุดสุดเดิมอีก = จบเหมือนกัน
                 r.uid    := uid
                 r.rM     := d.mP
                 r.rP     := d.pP
                 r.mx     := d.m
                 r.px     := d.p
                 r.ext    := d.m
-                r.eB     := na
                 r.qn     := qi
                 r.cisd   := d.x15
                 r.e15    := d.e15
@@ -1874,7 +1874,8 @@ if calcOK
                     float tv = i == 0 ? nz(wto, toP.get(0)) : i == 1 ? nz(tdo, toP.get(1)) : i == 2 ? nz(sto, toP.get(2)) : na   // แท่งปิด Q: TO รอบใหม่ยังไม่มี → ใช้ของรอบที่ SSMT เกิด
                     for sd = -1 to 1 by 2
                         Smt x = sd > 0 ? y.be : y.bu
-                        bool nv = not ev and f_side(sd > 0 ? y.hi : y.lo, x, sd, na(y.id) or ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
+                        // V5.0.7 แท่งแรกของช่วงคำนวณไม่ป้อน → จุดสุดของ Q แรก (ไม่ครบ) เป็น na = ไม่ใช้เทียบ
+                        bool nv = not ev and not na(y.id) and f_side(sd > 0 ? y.hi : y.lo, x, sd, ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
                         f_ssChk(x, sd, tv, i == 1 ? hiN : i == 2 ? "H1" : "")
                         if nv
                             ssNew += x.nm + (x.ok ? x.fg : "") + (sd > 0 ? " ▼ " : " ▲ ")
@@ -2566,9 +2567,9 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
 f_al(bool on, string t, string nm) => on and t != "" ? nm + ": " + t + "\n" : ""
 // V5.0.6 SSMT ✓ / PSP รู้ผลจากแท่งที่ปิดแล้ว → แจ้งทันที (ครั้งเดียวต่อแท่ง) · ที่เหลือแจ้งตอนแท่งกราฟปิด
 varip string alT = ""
-if barstate.isrealtime and recOK
-    if barstate.isnew
-        alT := ""
+if barstate.isrealtime and recOK and barstate.isnew
+    alT := ""
+if barstate.isrealtime and recOK and (pairBar or barstate.isconfirmed)   // V5.0.7 รอคู่เทียบมีราคาแท่งนี้ก่อน (1–2 tick) → PSP H1 + M15 ออกในข้อความเดียว
     string aq = f_al(alSs, ssNew, "SSMT ใหม่") + f_al(alPs, psNew, "PSP ใหม่")
     if barstate.isconfirmed   // แท่งปิด TradingView คำนวณซ้ำได้ → ตัดข้อความที่แจ้งไปแล้วเสมอ
         aq += f_al(alErl and e7On, e7Txt, "ERL") + f_al(alErl and not e7On, erlTxt, "กวาด ERL") + f_al(alFp, fpNew, "1st FVG") + f_al(alIrl, irlTxt, "เข้า IRL") + f_al(alCtx, apNew, "A+ ครบ 4 ด้าน") + f_al(alCtx, ctxTx, "⚑ บริบทครบ") + f_al(alC2, c2New, "C2 " + obTfC)
