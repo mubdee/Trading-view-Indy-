@@ -395,7 +395,8 @@ type Smt
     int   qn     = na      // V3.2 Q ที่เกิด (0–3) ของชั้นนั้น
     float tO     = na      // V3.3 True Open ตอนตัดสิน (ป้าย T)
     float eB     = na      // V5.0 จุดสุดก่อนแท่ง M15 นี้ (แท่ง M15 ปิดเลย = จบ)
-    bool  nb     = false   // V5.0.7 เพิ่งเกิดในแท่ง M15 นี้ และแท่งนี้ปิดเลยจุดเดิม (ทะลุ ไม่ใช่กวาด) → ถ้าเป็นแท่งสุดท้ายของ Q = ไม่ ✓
+    float b0     = na      // V5.0.7 จุดสุดของ Q ก่อน SSMT นี้เกิด (จุดเดิม หรือจุดสุดของตัวที่เพิ่งจบใน Q เดียวกัน)
+    bool  nb     = false   // V5.0.7 เพิ่งเกิดในแท่ง M15 นี้ และแท่งนี้ปิดเลย b0 (ทะลุ ไม่ใช่กวาด) → ถ้าเป็นแท่งสุดท้ายของ Q = ไม่ ✓
     line  ln     = na
     string nm    = ""      // V5.0.4 ชื่อชั้น (ป้ายบนเส้น)
     string fg    = ""      // V5.0.6 " FVG H1" = จุดสุดอยู่ในช่องทิศเดียวกัน
@@ -461,6 +462,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
             if sv and (r.st == 0 or (r.uid != uid and not r.ok))   // V3.9 ตัวที่ยืนยัน ✓ แล้วไม่ถูกตัวใหม่ทับ (อยู่จนหมดอายุ/เสีย)
                 f_ssKl(r)
                 r.st     := 1
+                r.b0     := r.uid == uid ? math.max(r.ext, d.mP) : d.mP
                 r.eB     := na
                 r.nb     := false
                 r.uid    := uid
@@ -1317,7 +1319,7 @@ f_c15(Bx b) =>
                 if fInv and not na(r.eB) and c > math.max(r.eB, r.rM)   // ปิดเลยจุดสุด = จบ
                     f_ssKl(r)
                 else
-                    r.nb := fInv and na(r.eB) and c > r.rM
+                    r.nb := fInv and na(r.eB) and c > r.b0
                     r.eB := r.ext
                     if b.t == r.e15   // แท่งที่มีจุดสุดเพิ่งปิด → ตั้งระดับ CISD
                         r.cisd := lv
