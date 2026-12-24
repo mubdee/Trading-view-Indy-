@@ -373,6 +373,7 @@ type Sd
     int   xB  = na
     int   xBP = na
     int   e15 = na   // V2.7.1 เวลาเปิดแท่ง M15 ที่มีจุดสุดของ Q (จับคู่ด้วยเวลา ไม่ใช้ราคา)
+    float mB  = na   // V5.0.7 จุดสุดของ Q ณ แท่ง M15 ที่ปิดล่าสุด
     float x15 = na   // V2.7 ระดับ CISD จากแท่ง M15 ที่มีจุดสุด (s-scaled)
 // SSMT หนึ่งรายการ · st: 0 ไม่มี · 1 กำลังเกิด (Q ยังไม่ปิด) · 2 ยืนยัน (Q ปิดแล้ว ยังไม่เสีย)
 type Smt
@@ -395,8 +396,7 @@ type Smt
     int   qn     = na      // V3.2 Q ที่เกิด (0–3) ของชั้นนั้น
     float tO     = na      // V3.3 True Open ตอนตัดสิน (ป้าย T)
     float eB     = na      // V5.0 จุดสุดก่อนแท่ง M15 นี้ (แท่ง M15 ปิดเลย = จบ)
-    float b0     = na      // V5.0.7 จุดสุดของ Q ก่อน SSMT นี้เกิด (จุดเดิม หรือจุดสุดของตัวที่เพิ่งจบใน Q เดียวกัน)
-    bool  nb     = false   // V5.0.7 เพิ่งเกิดในแท่ง M15 นี้ และแท่งนี้ปิดเลย b0 (ทะลุ ไม่ใช่กวาด) → ถ้าเป็นแท่งสุดท้ายของ Q = ไม่ ✓
+    bool  nb     = false   // V5.0.7 เพิ่งเกิดในแท่ง M15 นี้ และแท่งนี้ปิดเลยจุดสุดก่อนหน้า (ทะลุ ไม่ใช่กวาด) → ถ้าเป็นแท่งสุดท้ายของ Q = ไม่ ✓
     line  ln     = na
     string nm    = ""      // V5.0.4 ชื่อชั้น (ป้ายบนเส้น)
     string fg    = ""      // V5.0.6 " FVG H1" = จุดสุดอยู่ในช่องทิศเดียวกัน
@@ -426,6 +426,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
         if roll
             d.mP  := d.m
             d.pP  := d.p
+            d.mB  := na
             d.xBP := d.xB
             if r.st == 1
                 r.st   := 2
@@ -462,7 +463,6 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
             if sv and (r.st == 0 or (r.uid != uid and not r.ok))   // V3.9 ตัวที่ยืนยัน ✓ แล้วไม่ถูกตัวใหม่ทับ (อยู่จนหมดอายุ/เสีย)
                 f_ssKl(r)
                 r.st     := 1
-                r.b0     := r.uid == uid ? math.max(r.ext, d.mP) : d.mP
                 r.eB     := na
                 r.nb     := false
                 r.uid    := uid
@@ -1319,13 +1319,14 @@ f_c15(Bx b) =>
                 if fInv and not na(r.eB) and c > math.max(r.eB, r.rM)   // ปิดเลยจุดสุด = จบ
                     f_ssKl(r)
                 else
-                    r.nb := fInv and na(r.eB) and c > r.b0
+                    r.nb := fInv and na(r.eB) and c > f_mx(e.mB, r.rM)
                     r.eB := r.ext
                     if b.t == r.e15   // แท่งที่มีจุดสุดเพิ่งปิด → ตั้งระดับ CISD
                         r.cisd := lv
                     if c < r.cisd and (not fDisp or s * (b.o - b.c) >= fDispK * nz(at, 0) and s * (b.o - b.c) > 0 or (s > 0 ? b.h < l2 : b.l > h2))
                         r.cU := true
                     r.lF := r.lF or f_lq(s * r.ext, s, r.e15, lqP)   // V3.0 ต้องปิดกลับในเส้น
+            e.mB := e.m
     at := na(at) ? b.h - b.l : (at * 13 + b.h - b.l) / 14
     h2 := h1
     l2 := l1
