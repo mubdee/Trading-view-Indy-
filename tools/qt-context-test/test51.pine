@@ -2227,4 +2227,4 @@ if barstate.islast
     string z = ""
     for x in apT
         z += str.replace_all(x, "\n", "/") + " | "
-    label.new(bar_index, high, "DBG " + z)
+    label.new(bar_index, high, "DBG " + str.tostring(timenow - zT0) + "ms " + z)
