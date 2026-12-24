@@ -2,8 +2,8 @@
 B(bool b) => b ? 1.0 : 0.0
 I(int t) => nz((t - 1790000000000) / 60000.0, 7.0)
 F(float x) => nz(x, 0.37)
-g_ss(Smt r) => r.st == 0 ? 0.0 : r.st + 3 * B(r.ok) + 5 * B(r.pv) + 11 * B(r.cU) + 13 * B(r.lF) + 19 * B(r.pF) + F(r.mx) * 1.1 + F(r.px) * 1.3 + F(r.rM) * 1.7 + F(r.rP) * 1.9 + F(r.ext) * 2.3 + F(r.cisd) * 2.9 + F(r.eB) * 3.1 + I(r.e15) * 0.01 + r.left * 7 + nz(r.qn) * 23 + nz(r.uid) * 0.1 + F(r.tO) * 0.7
-g_sd(Sd d) => F(d.m) * 1.1 + F(d.p) * 1.3 + F(d.mP) * 1.7 + F(d.pP) * 1.9 + nz(d.xB) * 0.1 + nz(d.xBP) * 0.3 + I(d.e15) * 0.01 + F(d.x15) * 2.3
+g_ss(Smt r) => r.st == 0 ? 0.0 : r.st + 3 * B(r.ok) + 5 * B(r.pv) + 13 * B(r.lF) + 19 * B(r.pF) + F(r.mx) * 1.1 + F(r.px) * 1.3 + F(r.rM) * 1.7 + F(r.rP) * 1.9 + F(r.ext) * 2.3 + F(r.eB) * 3.1 + I(r.e15) * 0.01 + r.left * 7 + nz(r.qn) * 23 + nz(r.uid) * 0.1 + F(r.tO) * 0.7
+g_sd(Sd d) => F(d.m) * 1.1 + F(d.p) * 1.3 + F(d.mP) * 1.7 + F(d.pP) * 1.9 + nz(d.xB) * 0.1 + nz(d.xBP) * 0.3 + I(d.e15) * 0.01
 g_pp(Pp q) => q.d * 3 + F(q.p1) * 1.1 + I(q.x1) * 0.01 + F(q.p2) * 1.3 + I(q.x2) * 0.03 + 5 * B(q.ok) + q.n * 7 + 11 * B(q.lc)
 g_am(Am m) => nz(m.pc) * 0.1 + 3 * B(m.ok) + F(m.h1) * 1.1 + F(m.l1) * 1.3 + F(m.h2) * 1.7 + F(m.l2) * 1.9 + I(m.t1) * 0.01 + m.sd * 5 + m.s3 * 7 + 11 * B(m.rt) + 13 * B(m.dn)
 g_lg(Lg g) => F(g.h) * 1.1 + I(g.ht) * 0.01 + F(g.l) * 1.3 + I(g.lt) * 0.03 + g.lg * 5 + F(g.ph) * 1.7 + F(g.pl) * 1.9 + 3 * B(g.hx) + 7 * B(g.lx) + F(g.oH) * 2.3 + F(g.oL) * 2.9 + g.oD * 11 + I(g.oHT) * 0.02 + I(g.oLT) * 0.05
@@ -29,9 +29,7 @@ if calcOK
     for [i, f] in FP
         S5 += (i + 1) * (F(f.tp) * 1.1 + F(f.bt) * 1.3 + f.d * 3 + I(f.x) * 0.01 + f.dy * 5 + 7 * B(f.ce) + 11 * B(f.iv) + I(f.us) * 0.03)
     S5 += F(fpAr) + F(monH) * 0.1 + F(monL) * 0.3 + I(monX) * 0.001 + 3 * B(monDone) + F(aftH) * 0.7 + F(aftL) * 0.11 + B(sPDH) + 2 * B(sPDL) + 4 * B(sPWH) + 8 * B(sPWL) + 16 * B(sMonH) + 32 * B(sMonL) + I(pdhX) * 0.01 + I(pdlX) * 0.03
-    S6 := cs.st * 3 + cs.s * 5 + F(cs.e) * 1.1 + F(cs.x) * 1.3 + I(cs.xT) * 0.01 + F(cs.lv) * 1.7 + I(cs.lT) * 0.03 + F(cs.m) * 1.9 + 7 * B(cs.br) + F(cs.q) * 2.3 + F(cs.o) * 2.9 + cs.sm * 11 + 13 * B(cs.tg) + F(cs.hp) * 3.1 + F(cs.tr) * 3.7 + F(cs.c) * 4.1 + I(cs.cT) * 0.05 + g_tx(cs.cN) + F(cs.p1) * 4.3 + I(cs.t1) * 0.07 + 17 * B(cs.al) + F(upRunO) * 0.1 + F(dnRunO) * 0.3 + I(upRunT) * 0.001 + I(dnRunT) * 0.003
-    for [i, g] in cg
-        S6 += (i + 1) * (F(g.n) + 1.1 * F(g.f) + 1.3 * F(g.pn) + 1.7 * F(g.pf) + g.l * 3 + g.pl * 5)
+    S6 := qz.d * 3 + F(qz.x) * 1.1 + F(qz.n) * 1.3 + I(qz.t) * 0.01 + I(qz.u) * 0.03 + g_tx(qz.ps) * 7 + F(qz.hp) * 1.7 + F(qz.c) * 1.9 + I(qz.cT) * 0.05 + g_tx(qz.cN)
     S7 := g_tx(psNew) + 100 * g_tx(ssNew) + 10000 * g_tx(fpNew) + 1000000 * g_tx(c2New) + 100000000 * g_tx(ctxTx) + ctxD * 0.1 + I(ctxT) * 0.00001
 float Z0 = 0.0
 float Z1 = 0.0
