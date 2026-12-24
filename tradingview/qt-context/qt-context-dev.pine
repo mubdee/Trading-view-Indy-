@@ -181,7 +181,8 @@ f_wk() =>
     int c = timeframe.in_seconds(timeframe.main_period)
     int n = int(950 * c / 82800)
     c >= 900 ? 691200000 : n == 0 ? 54000000 : f_dy(n)
-int  t00 = last_bar_time - f_wk()
+var int wkL = f_wk()   // V5.0.7 คิดครั้งเดียว (เบา)
+int  t00 = last_bar_time - wkL
 t00 -= t00 % 900000   // เริ่มต้นแท่ง M15 พอดี (ไม่นับแท่งซ้ำกับประวัติ)
 bool calcOK = time >= t00
 bool recOK  = time >= last_bar_time - 604800000 and bar_index > last_bar_index - (chS <= 60 ? 950 : 800)   // SSMT · PSP · OB · แจ้งเตือน: 7 วัน (กัน timeout)
@@ -194,9 +195,10 @@ rbT.set(bar_index % 900, time)
 rbH.set(bar_index % 900, high)
 rbL.set(bar_index % 900, low)
 // เวลาแท่งล่าสุดในช่วง [t0, t1) ที่ทำราคา p · md: 1 = High · -1 = Low · ไม่เจอ = na
+var int t1st = time
 f_xAt(float p, int t0, int t1, int md) =>
     int r = na
-    if not na(p) and not na(t0)
+    if not na(p) and not na(t0) and t1 > t1st   // V5.0.7 จบก่อนแท่งแรกของกราฟ = ไม่ต้องหา
         for k = 0 to 899
             if bar_index - k < 0
                 break
@@ -526,6 +528,10 @@ type Hb
     float a10
     float v10
     int   tc10
+// ประวัติที่เก็บ: M15 · M30 8 วัน · H1 ×2 · H4 ×4 · D ×18 วันของ calcD
+f_kp() =>
+    int d = time_close - time
+    last_bar_time - 86400000 * (d < 3600000 ? 8 : calcD * (d <= 3600000 ? 2 : d <= 14400000 ? 4 : 18))
 // MSNR (A · V) + QM + Swing (ไส้) ของ TF นั้น
 f_msE(bool on) =>
     // MSNR แบบกราฟ Line: A / V = จุดสูง / ต่ำของราคาปิด · QM ใช้ swing ราคาปิดเช่นกัน · ph / pl (ไส้) ใช้กับ ERL
@@ -582,13 +588,14 @@ f_msE(bool on) =>
             qB  := qmB
             qBt := qmBt
             qmB := na
-    Hb.new(time, open, high, low, close, time_close - time, pa[1], pv[1], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1], ph[1], pl[1], time[j], at[1], open[1], time_close[j])
+    time < f_kp() - 172800000 ? na : Hb.new(time, open, high, low, close, time_close - time, pa[1], pv[1], close[1], high[1], low[1], time[1], qS[1], qB[1], qSt[1], qBt[1], ph[1], pl[1], time[j], at[1], open[1], time_close[j])
 // ประวัติ: M15 · M30 8 วัน · H1 ×2 · H4 ×4 · D ×18 วันของ calcD · ส่งออกเฉพาะแท่งรอบจุดเริ่มไล่ละเอียด (เบา)
 f_hs(Hb r) =>
     var array<Hb> hs = array.new<Hb>()
-    int  w  = last_bar_time - f_wk()
-    bool nr = nz(time[4]) < w and r.d >= 900000
-    if nr and time >= last_bar_time - 86400000 * (r.d < 3600000 ? 8 : calcD * (r.d <= 3600000 ? 2 : r.d <= 14400000 ? 4 : 18)) and (hs.size() > 0 or r.d >= 3600000 or time % 3600000 == 0)
+    var int wk = f_wk()
+    int  w  = last_bar_time - wk
+    bool nr = nz(time[4]) < w and not na(r) and time_close - time >= 900000
+    if nr and time >= f_kp() and (hs.size() > 0 or r.d >= 3600000 or time % 3600000 == 0)
         hs.push(r)
     nr and time_close + 2 * r.d >= w ? hs : na
 // OB 3 แท่ง (OB PRO ของ QT FRACTAL)
@@ -629,8 +636,6 @@ f_htf() =>
     float bdA = ta.sma(bd, 5)
     float b2  = bd[2]
     bool  dsp = b2 > bdA[2] and high[2] - math.max(open[2], close[2]) < b2 * 0.36 and math.min(open[2], close[2]) - low[2] < b2 * 0.36
-    r.fU := low[1] > high[3] and (not fvDisp or dsp and close[2] > open[2])
-    r.fE := high[1] < low[3] and (not fvDisp or dsp and close[2] < open[2])
     // A/V ที่แสดงบน H1: pivot ราคาปิด avLen แท่ง (เรียกทุกแท่ง)
     float a10 = na
     float v10 = na
@@ -641,18 +646,21 @@ f_htf() =>
         hi  := ta.highest(high, psLen)[1]
         lwT := time[1 - ta.lowestbars(low, psLen)[1]]
         hiT := time[1 - ta.highestbars(high, psLen)[1]]
-    r.fUT  := low[1]
-    r.fUB  := high[3]
-    r.fET  := low[3]
-    r.fEB  := high[1]
-    r.fT   := time[2]
-    r.lw   := lw[1]
-    r.hi   := hi[1]
-    r.lwT  := lwT[1]
-    r.hiT  := hiT[1]
-    r.a10  := a10[1]
-    r.v10  := v10[1]
-    r.tc10 := time_close[avLen + 1]
+    if not na(r)   // V5.0.7 แท่งเก่ากว่าที่ใช้ = ไม่สร้าง (เบา)
+        r.fU := low[1] > high[3] and (not fvDisp or dsp and close[2] > open[2])
+        r.fE := high[1] < low[3] and (not fvDisp or dsp and close[2] < open[2])
+        r.fUT  := low[1]
+        r.fUB  := high[3]
+        r.fET  := low[3]
+        r.fEB  := high[1]
+        r.fT   := time[2]
+        r.lw   := lw[1]
+        r.hi   := hi[1]
+        r.lwT  := lwT[1]
+        r.hiT  := hiT[1]
+        r.a10  := a10[1]
+        r.v10  := v10[1]
+        r.tc10 := time_close[avLen + 1]
     [r, f_hs(r)]
 f_m15(bool on) =>
     Hb r = f_msE(on)
@@ -1293,6 +1301,8 @@ f_c15(Bx b) =>
     pu := up
     pd := dn
     for y in LY
+        if y.i < 0
+            continue
         for s = -1 to 1 by 2
             Sd    e  = s > 0 ? y.hi : y.lo
             Smt   r  = s > 0 ? y.be : y.bu
@@ -1524,7 +1534,8 @@ bool  uP = trUp[1]
 bool  nN = trDn
 bool  nP = trDn[1]
 if calcOK
-    for p = (hq.size() > 0 or e7Lt or cl.size() > 0 or fp5 ? 0 : 1) to hq.size() + 2 * bs.size() - (e7Lt ? 0 : 1)
+    int pZ = hq.size() + 2 * bs.size() - (e7Lt ? 0 : 1)
+    for p = (hq.size() > 0 or e7Lt or cl.size() > 0 or fp5 ? 0 : 1) to pZ
         bool hs  = p < hq.size()
         int  q   = p - hq.size()
         bool ev  = not hs and q % 2 == 0   // จังหวะแท่ง M15 ปิด
@@ -1613,18 +1624,19 @@ if calcOK
                         Hb e = i == 0 ? e1 : i == 1 ? (chS <= 14400 ? e4 : na) : i == 2 ? eD : i == 3 ? (hs ? e3 : chS <= 1800 and m30New ? u30 : na) : i == 4 ? (hs ? (b.t >= last_bar_time - dy3 ? o : na) : lowOK and chS <= 900 and m15New ? u15 : na) : lowOK and chS <= 300 and m5New ? u5 : na
                         if not na(e)
                             f_msUpd(e, mlT.get(i), b.t)
-                for i = 0 to 3
-                    Hb   e  = i < 2 ? e1 : e4
-                    bool up = i % 2 == 0
-                    if not na(e)
-                        if swOn and not na(up ? e.ph : e.pl)
-                            rz := true
-                            f_swAdd(up ? e.ph : e.pl, up ? 1 : -1, e.tp, i < 2 ? 60 : hiTf, e.at)
-                        float t1 = up ? e.fUT : e.fET
-                        float b1 = up ? e.fUB : e.fEB
-                        if fvOn and (up ? e.fU : e.fE) and t1 - b1 >= fvMin * nz(e.at)
-                            f_fvAdd(up ? 1 : -1, t1, b1, e.fT, i < 2 ? "H1" : hiN, b.t)
-                            fzU := 0.0   // บังคับไล่ใหม่
+                if not na(e1) or not na(e4)
+                    for i = 0 to 3
+                        Hb   e  = i < 2 ? e1 : e4
+                        bool up = i % 2 == 0
+                        if not na(e)
+                            if swOn and not na(up ? e.ph : e.pl)
+                                rz := true
+                                f_swAdd(up ? e.ph : e.pl, up ? 1 : -1, e.tp, i < 2 ? 60 : hiTf, e.at)
+                            float t1 = up ? e.fUT : e.fET
+                            float b1 = up ? e.fUB : e.fEB
+                            if fvOn and (up ? e.fU : e.fE) and t1 - b1 >= fvMin * nz(e.at)
+                                f_fvAdd(up ? 1 : -1, t1, b1, e.fT, i < 2 ? "H1" : hiN, b.t)
+                                fzU := 0.0   // บังคับไล่ใหม่
             for i = 0 to 1
                 Lg g = i == 0 ? gR : gO
                 Hb e = i == 0 ? e4 : e1
@@ -1935,7 +1947,7 @@ if calcOK
                     qT.shift()
 // V3.5 ผล e7 ของ ERL ที่กวาดล่าสุด: 0/1 รอ · 2 กวาดจริง · 3 ทะลุ · 4 กลับเข้าแบบอ่อน (ปิด e7 = ถือว่ากวาด)
 int lsQ = not e7On or lsI < 0 ? 2 : lsI < 6 ? e7S.get(lsI).q : 0
-if e7On and lsI == 9 and sw.size() > 0
+if (barstate.islast or barstate.islastconfirmedhistory) and e7On and lsI == 9 and sw.size() > 0
     for w in sw
         if w.p == lsP and not na(w.s)
             lsQ := w.m.q
