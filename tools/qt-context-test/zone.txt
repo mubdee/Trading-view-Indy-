@@ -1,26 +1,19 @@
-// ===== TEST =====
-int    msk = 0
-if apT.size() == 12
-    for i = 0 to 11
-        msk += str.contains(apT.get(i), "✓") or (i % 6 == 5 and apT.get(i) != "") ? int(math.pow(2, i)) : 0
-Am tq = AM.get(0)
-Am tb = AM.get(1)
-plot(calcOK ? qz.d : na, "d", display = display.data_window)
-plot(qz.x, "x", display = display.data_window)
-plot(qz.n, "n", display = display.data_window)
-plot((qz.t - 1790000000000) / 60000, "t", display = display.data_window)
-plot((qz.u - 1790000000000) / 60000, "u", display = display.data_window)
-plot(qz.c, "c", display = display.data_window)
-plot(f_amX(tq) + (tq.rt ? 10 : 0) + tq.sd * 100 + tq.s3 * 1000, "amD", display = display.data_window)
-plot(f_amX(tb) + (tb.rt ? 10 : 0) + tb.sd * 100 + tb.s3 * 1000, "am6", display = display.data_window)
+// ===== TEST V5.2 =====
+int msk = 0
+if apT.size() == 6
+    for i = 0 to 4
+        msk += (str.contains(apT.get(i), "✓") ? 2 : str.contains(apT.get(i), "⏳") ? 1 : 0) * int(math.pow(3, i))
+plot(calcOK ? apS : na, "s", display = display.data_window)
+plot(tD, "gD", display = display.data_window)
+plot(tG, "g", display = display.data_window)
+plot(tX, "x", display = display.data_window)
+plot(tN, "n", display = display.data_window)
+plot(apL * 10 + apC, "ap", display = display.data_window)
 plot(msk, "msk", display = display.data_window)
-plot(apB * 10 + apS, "ap", display = display.data_window)
 plot(e7a, "e7a", display = display.data_window)
 plot(wto, "wto", display = display.data_window)
 plot(tdo, "tdo", display = display.data_window)
 plot(sto, "sto", display = display.data_window)
+plot(qz.d, "qd", display = display.data_window)
 if barstate.islast
-    string z = ""
-    for x in apT
-        z += str.replace_all(x, "\n", "/") + " | "
-    label.new(bar_index, high, "DBG " + str.tostring(timenow - zT0) + "ms " + z)
+    label.new(bar_index, high, "DBG " + str.replace_all(array.join(apT, " | "), "\n", "/"))
