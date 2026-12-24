@@ -1893,9 +1893,9 @@ if calcOK
                         bool nv = not ev and not na(y.id) and (ui != y.id or (sd > 0 ? b.h : -b.l) > g.m or (sd > 0 ? b.ph : -b.pl) > g.p or na(g.p) or ((x.st == 0 or (x.uid != ui and not x.ok)) and (g.m > g.mP) != (g.p > g.pP))) and f_side(g, x, sd, ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
                         if nv   // V5.0.8 ก่อน f_ssChk (ตัวใหม่เกิดทับในแท่งเดียวกันได้ → ข้อความต้องเป็นของตัวที่ ✓)
                             ssNew += x.nm + x.fg + (sd > 0 ? " ▼ ¦" : " ▲ ¦")
+                            sgE.set(sd > 0 ? 0 : 1, b.t)
                         if x.st == 1   // V5.0.6 หลัง Q ปิดไม่คิดซ้ำ (True Open ของป้าย T = ของตอนที่ SSMT เกิด)
                             f_ssChk(x, sd, tv, i == 1 ? hiN : i == 2 ? "H1" : "")
-                            sgE.set(sd > 0 ? 0 : 1, b.t)
                         if x.st > 0 and x.pv
                             ssSg += x.ext * (x.ok ? 3 : 1) * (i + 1)
                         if x.st > 0 and x.ok
