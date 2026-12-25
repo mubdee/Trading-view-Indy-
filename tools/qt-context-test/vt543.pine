@@ -1563,6 +1563,9 @@ if st0 and not na(hsD) and not na(hs4) and not na(hs1)
         for o in hs15
             if o.t0 < time
                 hq.push(o)
+var string dbS = ""
+if st0
+    dbS := "hs1 " + (na(hs1) ? "na" : str.tostring(hs1.size()) + " " + (hs1.size() > 0 ? str.format_time(hs1.first().t0, "MM/dd HH:mm", "Asia/Bangkok") + ">" + str.format_time(hs1.last().t0, "MM/dd HH:mm", "Asia/Bangkok") : "")) + " hs4 " + (na(hs4) ? "na" : str.tostring(hs4.size()) + " " + (hs4.size() > 0 ? str.format_time(hs4.first().t0, "MM/dd HH:mm", "Asia/Bangkok") : "")) + " hsD " + (na(hsD) ? "na" : str.tostring(hsD.size())) + " hq " + str.tostring(hq.size()) + " t " + str.format_time(time, "MM/dd HH:mm", "Asia/Bangkok")
 int  i1 = 0
 int  i4 = 0
 int  iD = 0
@@ -1694,6 +1697,7 @@ if calcOK
                             float b1 = up ? e.fUB : e.fEB
                             if fvOn and (up ? e.fU : e.fE) and t1 - b1 >= fvMin * nz(e.at)
                                 f_fvAdd(up ? 1 : -1, t1, b1, e.fT, i < 2 ? "H1" : hiN, b.t)
+                                dbS += i < 2 and hs ? " +" + str.format_time(b.t, "MM/dd HH", "Asia/Bangkok") + "," + str.format_time(e.t0, "dd HH", "Asia/Bangkok") + "," + str.tostring(b1) : ""
                                 fzU := 0.0   // บังคับไล่ใหม่
             for i = 0 to 1
                 Lg g = i == 0 ? gR : gO
@@ -2847,3 +2851,10 @@ else if (showDash or focus) and vL
             f_cel(1, d.k > 1 ? 2 : 1, i + 2, d.a, fa ? chart.bg_color : d.ca, z, fa ? d.ca : bg, text.align_left, d.t, h or d.k == 3)
             if d.k < 2
                 f_cel(2, 2, i + 2, d.b, fb ? chart.bg_color : d.cb, z, fb ? d.cb : bg, text.align_left, d.t, h)
+if vL
+    string dv = ""
+    for v in fv
+        if v.f == "H1"
+            dv += " " + str.format_time(v.n, "MM/dd HH", "Asia/Bangkok") + (v.m ? "m" : "") + str.tostring(v.b)
+    label.new(bar_index, high, "DBG " + dbS)
+    label.new(bar_index, high, "DBV " + dv)
