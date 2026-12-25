@@ -165,6 +165,7 @@ ssLb  = input.bool(true, "ป้ายชื่อบนเส้น SSMT · SMT
 
 int  TT = input.int(29700000, "TT")
 int  SH = input.int(0, "SH")
+int  MC = input.int(130, "MC")
 bool vL = int(time_close / 60000) == TT
 int  LBT = TT * 60000 - timeframe.in_seconds(timeframe.main_period) * 1000
 int  LBI = last_bar_index - SH
@@ -923,7 +924,7 @@ f_mlAdd(float p0, int k, int t, int tf, int tm) =>
             if f_vis(k, tf)
                 f_mlNr(p, k)
             // เกินเพดานเส้น: ลบ QM ที่เก่าสุดก่อน (เก็บ MSNR · RBS · SBR ไว้)
-            if ml.size() > 130
+            if ml.size() > MC
                 // V2.6 ลบ QM / A-V ซ่อนของ TF ต่ำกว่า H1 ที่เก่าสุดก่อน · ไม่มีค่อยลบ QM ใด ๆ · A/V ซ่อน H1+ เก็บไว้ให้เกิด RBS/SBR
                 int ev = -1
                 for [i, m] in ml
