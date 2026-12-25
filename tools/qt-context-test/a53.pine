@@ -2285,40 +2285,40 @@ f_near(float y) => lvFar <= 0 or na(dAdr) or na(y) ? true : math.abs(y - close) 
 
 // ===== ALIGN =====
 // ERL ที่ยังไม่ถูกกวาด · กวาดแล้ววันนี้
-array<float>  eP = array.new<float>()
-array<string> eN = array.new<string>()
+array<float>  zP = array.new<float>()
+array<string> zN = array.new<string>()
 string sT = ""
 for i = 0 to 5
     if i < 2 ? pdOn : i < 4 ? pwOn : monOn
         if not sE.get(i)
-            eP.push(f_e7Lv(i))
-            eN.push(f_e7Nm(i))
+            zP.push(f_e7Lv(i))
+            zN.push(f_e7Nm(i))
         if nz(e7X.get(i)) >= dayT
             sT := ""
 for [i, w] in sw
     string n = f_swNm(w)
     if na(w.s)
-        eP.push(w.p)
-        eN.push(n)
+        zP.push(w.p)
+        zN.push(n)
     else if w.s >= dayT and not str.contains(sT, n)
-            sT := ""
-[euP, euN, edP, edN] = f_ud(eP, eN)
+        sT := ""
+[euP, euN, edP, edN] = f_ud(zP, zN)
 // IRL: FVG ที่ยังไม่แตะ + C.E. ของ gap
-array<float>  iP = array.new<float>()
-array<string> iN = array.new<string>()
+array<float>  yP = array.new<float>()
+array<string> yN = array.new<string>()
 string gT = ""
 for v in fv
     if not v.m
-        iP.push(v.b >= close ? v.b : v.t)
-        iN.push("FVG " + v.f)
+        yP.push(v.b >= close ? v.b : v.t)
+        yN.push("FVG " + v.f)
 for g in gp
     if not f_near(g.b)
         continue
     float  ce = (g.t + g.b) / 2
     string n  = f_gpNm(g) + " C.E."
-    iP.push(ce)
-    iN.push(n)
-[iuP, iuN, idP, idN] = f_ud(iP, iN)
+    yP.push(ce)
+    yN.push(n)
+[iuP, iuN, idP, idN] = f_ud(yP, yN)
 // สตอรี่ ERL→IRL→ERL · V3.5 ทะลุและยังอยู่นอกเส้น = ERL ถัดไปทางเดิม · V3.7 PDH/PDL = ต่ออีกนิดแล้วมักกลับหาอีกฝั่ง · V4.3 ERL ที่ขวางก่อนถึง IRL = เป้าแรก
 bool   lsOK = lsD != 0 and erT >= dayT
 bool   lsBo = lsOK and lsQ == 3 and (na(liT) or lsI > 1) and lsD * c15 > lsD * lsLv   // V4.9 เส้นอื่นนอกจาก PDH/PDL: ยังอยู่นอกเส้น = ไปต่อทางที่ทะลุ แม้ย่อเติม IRL แล้ว
