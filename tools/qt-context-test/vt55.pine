@@ -770,31 +770,25 @@ f_nw(Hb u) =>
     int t = u.t
     not na(t) and t != nz(t[1])
 bool h1New  = f_nw(u1)
-// V5.5 แท่ง H1 ที่ปิดแล้ว 3 แท่งล่าสุด + สูง/ต่ำของแท่ง H1 ที่กำลังเกิด (หา C2 H1)
-var array<Bx> h1Q = array.new<Bx>()
-var float h1H = na
-var float h1L = na
+// V5.5 C2 H1 ล่าสุด: แท่ง H1 กวาดไส้แท่งก่อน (C1) แล้วปิดกลับ (กวาดสองฝั่ง = ไม่นับ) · ใช้ได้ถึงจบ C4 · ราคาเลยไส้ C2 หรือมี C2 ใหม่ = จบ
+var int   c2D = 0   // 1 ▲ · −1 ▼ · 0 ไม่มี
+var int   c2T = na
+var int   c2N = 0
+var float c2E = na
+var float c1H = na
+var float c1L = na
 if h1New
-    h1Q.push(Bx.new(u1.o, u1.h, u1.l, u1.c, u1.t))
-    if h1Q.size() > 3
-        h1Q.shift()
-h1H := h1New ? high : math.max(h1H, high)
-h1L := h1New ? low : math.min(h1L, low)
-// C2 H1 ฝั่ง d: กวาดไส้แท่งก่อน (C1) แล้วปิดกลับ → เวลาแท่ง C2 · ใช้ได้ถึงจบ C4 · ราคาเลยไส้ C2 = จบ · กวาดสองฝั่งแล้วปิดในกรอบ = ไม่นับ
-f_c2h(int d) =>
-    int   r = na
-    int   n = h1Q.size()
-    float x = d > 0 ? -h1L : h1H
-    if n > 2
-        for k = 1 to 2
-            Bx    a = h1Q.get(n - k)
-            Bx    b = h1Q.get(n - k - 1)
-            float e = d > 0 ? -a.l : a.h
-            float m = d > 0 ? -b.l : b.h
-            if na(r) and e > m and -d * a.c < m and x <= e and not (d > 0 ? a.h > b.h and a.c < b.h : a.l < b.l and a.c > b.l)
-                r := a.t
-            x := math.max(x, e)
-    r
+    bool up = u1.l < c1L and u1.c > c1L
+    c2N += 1
+    if up != (u1.h > c1H and u1.c < c1H)
+        c2D := up ? 1 : -1
+        c2T := u1.t
+        c2E := up ? u1.l : u1.h
+        c2N := 0
+    c1H := u1.h
+    c1L := u1.l
+if c2N > 1 or (c2D > 0 ? low < c2E : high > c2E)
+    c2D := 0
 bool h4New  = f_nw(u4)
 bool dNew   = f_nw(uD1)
 bool m15New = f_nw(u15)
@@ -2309,8 +2303,7 @@ if (vL or false) and recOK and chS <= 3600 and not liteM1
         t := f_j(t, d > 0 ? (sPDL ? "กวาด PDL" : "") : sPDH ? "กวาด PDH" : "")
         t := f_j(t, apD == apQ ? "⚡Q" + str.tostring(apD + 1) + " ตรงกัน" : "")
         apK := dId * 100 + int((z.t - nyD0 + 21600000) / 21600000) * 10 + (d > 0 ? 1 : 2)
-    int c2h = d == 0 ? na : f_c2h(d)   // V5.5
-    t := f_j(t, na(c2h) ? "" : "C2 H1" + f_tw(c2h))
+    t := f_j(t, d != 0 and c2D == d ? "C2 H1" + f_tw(c2T) : "")   // V5.5
     apT.push(t)
     if false   // ครบอยู่แล้วตอนโหลด = ไม่แจ้งซ้ำ
         apLk := apL == 5 ? apK : 0
