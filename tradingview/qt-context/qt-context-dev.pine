@@ -584,11 +584,13 @@ f_msE(bool on) =>
         oa := ta.highest(high, math.max(msLen - 1, 1)) >= pa ? -pa : pa
         ov := ta.lowest(low, math.max(msLen - 1, 1)) <= pv ? -pv : pv
         // ปิดทะลุจุดพักระหว่างรอยืนยันหัว ก็นับ
-        if not na(qmS) and ta.lowest(close, msLen) < qmSx
+        float cL = ta.lowest(close, msLen)
+        float cH = ta.highest(close, msLen)
+        if not na(qmS) and cL < qmSx
             qS  := qmS
             qSt := qmSt
             qmS := na
-        if not na(qmB) and ta.highest(close, msLen) > qmBx
+        if not na(qmB) and cH > qmBx
             qB  := qmB
             qBt := qmBt
             qmB := na
