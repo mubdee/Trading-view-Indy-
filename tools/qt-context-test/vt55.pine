@@ -773,21 +773,18 @@ bool h1New  = f_nw(u1)
 // V5.5 C2 H1 ล่าสุด: แท่ง H1 กวาดไส้แท่งก่อน (C1) แล้วปิดกลับ (กวาดสองฝั่ง = ไม่นับ) · ใช้ได้ถึงจบ C4 · ราคาเลยไส้ C2 หรือมี C2 ใหม่ = จบ
 var int   c2D = 0   // 1 ▲ · −1 ▼ · 0 ไม่มี
 var int   c2T = na
-var int   c2N = 0
 var float c2E = na
 var float c1H = na
 var float c1L = na
 if h1New
     bool up = u1.l < c1L and u1.c > c1L
-    c2N += 1
     if up != (u1.h > c1H and u1.c < c1H)
         c2D := up ? 1 : -1
         c2T := u1.t
         c2E := up ? u1.l : u1.h
-        c2N := 0
     c1H := u1.h
     c1L := u1.l
-if c2N > 1 or (c2D > 0 ? low < c2E : high > c2E)
+if time >= c2T + 10800000 or (c2D > 0 ? low < c2E : high > c2E)
     c2D := 0
 bool h4New  = f_nw(u4)
 bool dNew   = f_nw(uD1)
@@ -2303,7 +2300,7 @@ if (vL or false) and recOK and chS <= 3600 and not liteM1
         t := f_j(t, d > 0 ? (sPDL ? "กวาด PDL" : "") : sPDH ? "กวาด PDH" : "")
         t := f_j(t, apD == apQ ? "⚡Q" + str.tostring(apD + 1) + " ตรงกัน" : "")
         apK := dId * 100 + int((z.t - nyD0 + 21600000) / 21600000) * 10 + (d > 0 ? 1 : 2)
-    t := f_j(t, d != 0 and c2D == d ? "C2 H1" + f_tw(c2T) : "")   // V5.5
+    t := f_j(t, d * c2D > 0 ? "C2 H1" + f_tw(c2T) : "")   // V5.5
     apT.push(t)
     if false   // ครบอยู่แล้วตอนโหลด = ไม่แจ้งซ้ำ
         apLk := apL == 5 ? apK : 0
@@ -2649,14 +2646,11 @@ if chS <= 86400 and ((vL and (barstate.isconfirmed or not barstate.isrealtime or
     while tmpLb.size() > 0
         tmpLb.pop().delete()
     if ssLb   // V5.0.4 ป้าย SSMT ที่จุดสุดปลายเส้น
-        array<Smt> sa = array.new<Smt>()   // V5.5 จบแล้ว = เหลือเส้นจาง ไม่มีชื่อ (เดิมชื่อค้างย้อนหลัง)
-        for y in LY
-            sa.push(y.be)
-            sa.push(y.bu)
-        for r in sa
-            if not na(r.ln) and r.st > 0 and (r.ok or (r.st == 1 and r.pv))
-                bool up = r.rM > 0
-                f_tg(r.ln.get_x2(), r.ln.get_y2(), "SSMT " + r.nm + r.fg + (r.ok ? " ✓" : " …"), up ? label.style_label_down : label.style_label_up, not r.ok ? color.gray : up ? cBe : cBu, xloc.bar_index)
+        for y in LY   // V5.5 จบแล้ว = เหลือเส้นจาง ไม่มีชื่อ (เดิมชื่อค้างย้อนหลัง)
+            for r in array.from(y.be, y.bu)
+                if not na(r.ln) and r.st > 0 and (r.ok or (r.st == 1 and r.pv))
+                    bool up = r.rM > 0
+                    f_tg(r.ln.get_x2(), r.ln.get_y2(), "SSMT " + r.nm + r.fg + (r.ok ? " ✓" : " …"), up ? label.style_label_down : label.style_label_up, not r.ok ? color.gray : up ? cBe : cBu, xloc.bar_index)
     if not focus
         f_v31Draw()
         if obOn and oz.size() > 0
