@@ -2713,22 +2713,6 @@ if barstate.isrealtime and recOK and barstate.isnew
     alA.clear()
 // V5.0.8 รอคู่เทียบครบทุก TF ที่เพิ่งปิด (แท่งกราฟ · H1 · M15 มาห่างกันได้ 1–3 tick) → PSP H1 + M15 ออกในข้อความเดียว · ไม่มาเลย = แจ้งตอนแท่งปิด
 bool pairRd = pairBar and (not h1New or pH1t == u1.t) and (e7Lt or not m15New or pM15t == u15.t)
-if barstate.isrealtime and recOK and (pairRd or barstate.isconfirmed)
-    string am = ""
-    array<string> A = array.from(alSs ? ssNew : "", alPs ? psNew : "", alQz and qzT and qz.d != 0 ? (qz.d > 0 ? "▲ " : "▼ ") + f_qzS(qz) + " " : "")
-    if barstate.isconfirmed
-        A.concat(array.from(alErl ? (e7On ? e7Txt : erlTxt) : "", alFp ? fpNew : "", alIrl ? irlTxt : "", alCtx ? ctxTx : "", alC2 and csV ? c2New : ""))
-    for [i, t] in A   // เข้าโซนแคบ = แจ้งทันที พร้อมคะแนน
-        string r = f_al(t, array.from("SSMT ใหม่", "PSP ใหม่", "เข้าโซนแคบ", e7On ? "ERL" : "กวาด ERL", "1st FVG", "เข้า IRL", "⚑ บริบทครบ", "C2 " + obTfC).get(i))
-        am += r + (i == 2 and r != "" and apS == qz.d ? "A+ " + str.tostring(apL) + "/5 · ยืนยัน " + str.tostring(apC) + "\n" : "")
-    if alCtx and apL == 5 and apK != (apC == 5 ? apCk : apLk)   // V5.2 ครบ 5/5: กำลังเกิด · ยืนยัน อย่างละครั้งต่อโซน
-        am += "A+ 5/5 " + (apS > 0 ? "▲ " : "▼ ") + (apC == 5 ? "ยืนยันครบ" : "กำลังเกิด (ยืนยัน " + str.tostring(apC) + ")") + "\n"
-        apLk := apK
-        apCk := apC == 5 ? apK : apCk
-    if am != ""
-        am += apS == 0 ? "" : "ทิศหลัก " + (apS > 0 ? "▲ " : "▼ ") + suT + "\n"
-        alert("QT CONTEXT " + tkr + "\n" + am + f_th(time) + " ไทย", alert.freq_all)
-
 // ═══════════════════════════ DASHBOARD V4.8 (ระดับราคา = ประโยคแบบ 4.6 · เช็กลิสต์ A+ · รอบ QT · เต็ม / ย่อ) ═══════════════════════════
 f_pos() => dashPos == "Top Right" ? position.top_right : dashPos == "Top Left" ? position.top_left : dashPos == "Bottom Left" ? position.bottom_left : position.bottom_right
 // แถว: h หัวข้อ · a ฝั่ง ▲ / b ฝั่ง ▼ · ca/cb สี · k 0 ปกติ 1 หัวบล็อก 2 ประโยคเต็มแถว (a) 3 ประโยคตัวหนา · t คำอธิบาย
