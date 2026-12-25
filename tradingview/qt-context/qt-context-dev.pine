@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
-indicator("QT CONTEXT V5.4.1", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
+indicator("QT CONTEXT V5.4.2", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 max_bars_back(time, 5000)   // V5.0.6 เส้น / ป้าย SSMT อ้างแท่งเก่า (xloc.bar_index): ไม่ตั้ง = แท่งสดใหม่ error ทั้งตัว
@@ -48,7 +48,7 @@ fHi    = input.bool(true, "โซนที่นับ (SSMT · PSP · ★ ข�
 qzCap  = input.bool(true, "โซนแคบ ⑧: กว้างเกิน (× ATR M15 ≈ 6% ADR) = เหลือครึ่งนอกของไส้", inline = "f5", group = G3F)   // V5.1 แทนช่องเดิมของ CISD (ลำดับ input ไม่เลื่อน)
 qzCapK = input.float(0.5, "", minval = 0.1, step = 0.1, inline = "f5", group = G3F)
 fInv   = input.bool(true, "SSMT จบเมื่อแท่ง M15 ปิดเลยจุดสุด (ฝั่งนำ) / จุดเดิม (ฝั่งตาม)", group = G3F)
-fTr    = input.bool(true, "SSMT สวนวันเทรนด์ (ER20 ≥ ค่าใน ⑤) = ไม่นับ", group = G3F)
+fTr    = input.bool(true, "SSMT สวนวันเทรนด์ (ER20 ≥ ค่าใน ⑤) = ไม่นับ (ยกเว้นฝั่งทิศหลัก)", group = G3F)
 fWick  = input.bool(true, "PSP: ไส้ฝั่งจุดสุด ≥ (× ช่วงแท่ง)", inline = "f9", group = G3F)
 fWickK = input.float(0.4, "", minval = 0, maxval = 1, step = 0.05, inline = "f9", group = G3F)
 fPsInv = input.bool(true, "PSP จบเมื่อแท่ง M15 ปิดเลยไส้ PSP", group = G3F)
@@ -131,7 +131,7 @@ dpAx = input.float(0.45, "Asia ขยายตัว เมื่อกรอบ
 dpLx = input.float(0.6, "London Ext เมื่อกรอบ London ≥ (× ADR)", step = 0.05, group = G6)
 dpNy = input.string("อัตโนมัติ", "เวลาเปิด NY", options = ["อัตโนมัติ", "06:00 NY (ทอง/FX)", "09:30 NY (ดัชนี)"], group = G6)
 sesOn = input.bool(true, "เส้นไฮโล Asia (วันนี้) · ✓ = ถูกกวาดแล้ว", group = G6)
-amOn  = input.bool(true, "AMD ราย Q: Q2 กวาดกรอบ Q1 ฝั่งไหน (วัน · 6 ชม. · กราฟ ≤ H1)", group = G6, tooltip = "V3.1 QT: Q1 สะสม → Q2 หลอก (กวาดกรอบ Q1) → Q3 กระจายฝั่งตรงข้าม → Q4 กลับตัว/ไปต่อ · ✓ = ปิดกลับเข้ากรอบ Q1 แล้ว\nคล้าย CRT ของ Q 6 ชม. ที่ทดสอบทอง 2024/2025 ได้ 48.9/53.3% (ราวสุ่ม) → ใช้เล่าเรื่อง ไม่ใช่ทายทิศ")
+amOn  = input.bool(true, "AMD ราย Q: Q2 กวาดกรอบ Q1 ฝั่งไหน (วัน · 6 ชม. · กราฟ ≤ H1)", group = G6, tooltip = "ปิด = ซ่อนเส้นกรอบ Q1 เท่านั้น (ทิศหลักรอบวันยังคิดเหมือนเดิม)\nQT: Q1 สะสม → Q2 หลอก (กวาดกรอบ Q1) → Q3 กระจายฝั่งตรงข้าม → Q4 กลับตัว/ไปต่อ · ✓ = ปิดกลับเข้ากรอบ Q1 แล้ว\nคล้าย CRT ของ Q 6 ชม. ที่ทดสอบทอง 2024/2025 ได้ 48.9/53.3% (ราวสุ่ม) → ใช้เล่าเรื่อง ไม่ใช่ทายทิศ")
 amLn  = input.bool(true, "เส้นกรอบ Q1 วันนี้ (Asia 18:00–00:00 NY)", group = G6)
 drOn  = input.bool(true, "Dealing Range H4 + OTE 62–79% · 70.5% (ขา H1 ที่ทุบโครงสร้าง)", group = G6, tooltip = "V3.1: กรอบจาก swing high / low H4 ล่าสุดที่ยืนยันแล้ว (ไส้ · msLen) · EQ 50% · ขาล่าสุดขึ้น = OTE ฝั่งซื้อ (ย่อ 62–79%) · ขาลง = OTE ฝั่งขาย\nP/D แบบ IPDA20 เคยทดสอบแล้วราวสุ่ม → ใช้ดูตำแหน่ง ไม่ใช่ทายทิศ")
 
@@ -151,7 +151,7 @@ alFp  = input.bool(true, "1st FVG ใหม่", inline = "a3", group = G7)
 alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "กวาด ERL จริง (✓) ใน killzone (Asia · London · NY AM ถึง 1 ชม. หลังจบ) + SSMT ยืนยัน หรือ PSP ทิศเดียวกัน ห่างกันไม่เกิน ctxW นาที + A+ ฝั่งนั้นยืนยัน ≥ 4/5 · แจ้งครั้งเดียวต่อชุด · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤) · บริบท ไม่ใช่จุดเข้า")
 ctxW  = input.int(120, "บริบทครบ: SSMT/PSP ห่างจากกวาด ERL ไม่เกิน (นาที)", minval = 15, maxval = 720, group = G7)
 focus  = input.bool(false, "โหมดโฟกัส: กราฟแสดงแค่ True Open · ERL/IRL ใกล้สุดฝั่งละ 1 · SSMT · กล่อง Q วัน", group = G7, tooltip = "V3.1: ซ่อน OB · MSNR/QM · Swing · FVG · Gap · PSP · Asia · ADR · กล่อง 90 น. · AMD · Dealing Range บนกราฟ (Dashboard/Alert ยังคำนวณครบ)")
-dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "เต็ม = ระดับราคา · เช็กลิสต์ A+ · รอบ QT\nย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · A+ · รออะไร · รอบ QT")
+dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "เต็ม = ระดับราคา · เช็กลิสต์ A+ · รอบ QT\nย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · หนุน/สวน · A+ · รออะไร · รอบ QT")
 
 G8 = "⑧ โซนแคบ 6 ชม. · C2"
 qzBx = input.bool(true, "กล่องโซนแคบ (รอบวันบอกทิศ → รอบ 6 ชม. บีบโซน)", group = G8, tooltip = "V5.1 รอบวันกวาดแล้ว M15 ปิดกลับ (เช่น London กวาดไฮ Asia = ▼) + รอบ 6 ชม. กวาดกรอบ 90 น. ก่อนหน้าแล้วปิดกลับทิศเดียวกัน\nขอบนอก = ไส้สุดที่กวาด (จุดอ้างอิง SL) · ขอบใน = เส้นที่ถูกกวาด หรือเนื้อแท่ง M15 ที่ทำไส้สุด เอาที่แคบกว่า\nหาย: M15 ปิดเลยขอบนอก · รอบ 6 ชม. สวนรอบวัน · รอบวันกวาดสองฝั่ง / ขึ้น Q4 ของ AMDX · ขึ้นวันใหม่ · จาง = ราคาแตะแล้ว")
@@ -1343,24 +1343,6 @@ f_pdC(float p, int d, int t) =>
 bool trUp = fTr and fbTr and dEr > 0   // V3.1 ตัด Phase ออก (token เกินขีด)
 bool trDn = fTr and fbTr and dEr < 0
 f_toN(float p, int d) => (d * p < d * wto ? 1 : 0) + (d * p < d * tdo ? 1 : 0) + (d * p < d * sto ? 1 : 0)   // V5.1 ราคา p อยู่ใต้ (d 1) / เหนือ (d −1) True Open กี่เส้น
-f_ssChk(Smt r, int s, float tO, string tf) =>
-    r.tO := tO
-    r.tN := f_toN(s * r.ext, -s)
-    float exM = r.mx - r.rM
-    float exP = r.px - r.rP
-    bool mg = not fMag or (exM > 0 and exM >= fMagK * nz(e7a, 0)) or (exP > 0 and exP / math.abs(pC) >= fMagK * nz(e7a, 0) / close)   // V4.0 × ATR M15 ≈ 6% ADR ทุก TF (คู่เทียบเป็น %)
-    bool tr = s > 0 ? not trUp : not trDn
-    // เช็กโซน (หนัก) เฉพาะเมื่อข้ออื่นผ่านแล้ว · จุดสุดเดิม = ใช้ผลเดิม
-    if mg and tr and fLoc and not r.lF and (na(r.pX) or r.pX != r.ext)
-        r.pX := r.ext
-        r.pF := f_pdC(s * r.ext, -s, r.e15 + 899999)
-    bool lc = not fLoc or r.lF or r.pF
-    bool pass = mg and lc and tr
-    r.fg := pass ? f_fvSs(s * r.ext, -s, tf) : ""
-    if pass != r.pv
-        r.pv := pass   // V3.1 กำลังเกิด: เส้นเทาจาง (ยังไม่ยืนยัน · ไม่ alert)
-        if not na(r.ln)
-            r.ln.set_color(pass ? color.new(color.gray, 45) : #00000000)
 // PSP: ตำแหน่ง (กวาด ERL หรือ PD array ทิศเดียวกัน) · ไม่สวน SSMT · ปิดเลยไส้ = จบ
 // V4.6 ตัดสินตำแหน่งตอนแท่ง PSP ปิด ด้วยเส้น/โซนของตอนนั้น (แท่งก่อนหน้า · PSP 6 ชม. ยืนยันข้ามวันได้) · แท่งยืนยันปิดกลับเข้าเส้น ERL = ผ่านได้
 f_psLc(Pp q) =>
@@ -1445,6 +1427,24 @@ f_amd(int i, int cyc, int q, Bx b, bool ev) =>
                 a.dn := true
     0
 f_amX(Am a) => a.ok and math.abs(a.s) == 1 ? -a.s : 0   // ทิศที่คาดหลังกวาด (อ่านถึง Q4)
+f_ssChk(Smt r, int s, float tO, string tf) =>
+    r.tO := tO
+    r.tN := f_toN(s * r.ext, -s)
+    float exM = r.mx - r.rM
+    float exP = r.px - r.rP
+    bool mg = not fMag or (exM > 0 and exM >= fMagK * nz(e7a, 0)) or (exP > 0 and exP / math.abs(pC) >= fMagK * nz(e7a, 0) / close)   // V4.0 × ATR M15 ≈ 6% ADR ทุก TF (คู่เทียบเป็น %)
+    bool tr = f_amX(AM.get(0)) == -s or (s > 0 ? not trUp : not trDn)   // V5.4.2 ฝั่งเดียวกับทิศหลัก (รอบวัน QT) ไม่ถูกตัดด้วยเทรนด์ D
+    // เช็กโซน (หนัก) เฉพาะเมื่อข้ออื่นผ่านแล้ว · จุดสุดเดิม = ใช้ผลเดิม
+    if mg and tr and fLoc and not r.lF and (na(r.pX) or r.pX != r.ext)
+        r.pX := r.ext
+        r.pF := f_pdC(s * r.ext, -s, r.e15 + 899999)
+    bool lc = not fLoc or r.lF or r.pF
+    bool pass = mg and lc and tr
+    r.fg := pass ? f_fvSs(s * r.ext, -s, tf) : ""
+    if pass != r.pv
+        r.pv := pass   // V3.1 กำลังเกิด: เส้นเทาจาง (ยังไม่ยืนยัน · ไม่ alert)
+        if not na(r.ln)
+            r.ln.set_color(pass ? color.new(color.gray, 45) : #00000000)
 // ═══════════════════════════ V5.1 โซนแคบ: รอบวันบอกทิศ → รอบ 6 ชม. กวาดแล้วปิดกลับทิศเดียวกัน ═══════════════════════════
 // d ทิศที่คาด (0 = ไม่มีโซน) · ค่าราคา "หัน" (ฝั่งขายใช้ราคาจริง · ฝั่งซื้อติดลบ): x ขอบนอก (SL) · n ขอบใน · t แท่ง M15 ที่ทำไส้สุด · u แตะครั้งแรก · ps PSP ที่ขอบนอก · c.. C2
 type Qz
@@ -2805,7 +2805,7 @@ else if (showDash or focus) and barstate.islast
         string bT  = ""
         for k = 0 to 95
             int tt = nx + k * 1350000
-            [a1, b1, c1, d1, w1, m1] = f_q4(tt)
+            [a1, b1, c1, d1, w1, m1] = f_q4(tt + 30000)   // V5.4.2 ขอบ xx:52:30 / xx:07:30 (นาทีถูกปัดลง = อ่านเป็น Q ก่อนหน้า)
             if w1 != dayofweek.saturday and w1 != dayofweek.sunday
                 [ln1, st1] = f_chain(a1, b1, c1, d1)
                 if cT == "" and (inC ? ln1 < chainMin : ln1 >= chainMin)
