@@ -24,5 +24,7 @@ bool vL = int(time_close / 60000) == TT
 int  LBT = TT * 60000 - timeframe.in_seconds(timeframe.main_period) * 1000
 int  LBI = last_bar_index - SH
 """ + s[k:]
+i = s.index('if barstate.isrealtime and recOK and (pairRd'); j = s.index('// ═', i)
+s = s[:i] + s[j:]   # ตัดส่วนแจ้งเตือน (แท่งย้อนหลังไม่ใช้ · เหลือ token)
 open(H + '/vt.pine', 'w', encoding='utf-8').write(s)
 print(len(s))
