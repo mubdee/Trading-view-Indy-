@@ -24,11 +24,19 @@ i=t.index('        alert("QT CONTEXT "'); j=t.index('\n',i)
 t=t[:i]+'        lgA.push(str.tostring(int(time / 1000)) + "~" + am)'+t[j:]
 k=t.index('varip array<string> alA'); t=t[:k]+'var array<string> lgA = array.new<string>()\n'+t[k:]
 sig=open(H+'/sig.txt',encoding='utf-8').read(); sig=sig[:sig.index('// ── เหตุการณ์')]+sig[sig.index('plot(S0'):]
-if md!='st': t+=sig.replace('display.none','display.data_window')
+v58='float pw' in s
+if v58: sig=sig.replace(' + 5 * B(q.ok)','').replace(' + 1.7 * g_pp(PV.get(i)) + 0.3 * B(psChk.get(i))','')
+if md not in ('st','ss'): t+=sig.replace('display.none','display.data_window')
 ex=[('apS','apS'),('AK','AM.get(0).k * 100 + (AM.get(0).s + 5) * 10 + (AM.get(0).rt ? 1 : 0)'),('HK','AM.get(1).k * 100 + (AM.get(1).s + 5) * 10 + (AM.get(1).rt ? 1 : 0)'),
  ('tg','tg'),('sn','sn.get(0) * 10 + sn.get(1)'),('ap','apL * 10 + apC'),('qd','qz.d'),('qx','qz.x'),('qn','qz.n'),('ssS','(ssBu ? 1 : 0) + (ssBe ? 2 : 0)'),('e7','e7a'),('wto','wto')]
 ex+=[('wkD','wkD'),('WK','amW.ok ? amW.k * 100 + (amW.s + 5) * 10 + (amW.rt ? 1 : 0) : -1'),('WH','amW.H'),('WL','amW.L'),('Wx','amW.x'),('W1h','amW.h1'),('W1l','amW.l1'),('mH','monH'),('mL','monL'),('asH','asH'),('asL','asL'),('wX','wkX ? 1 : 0')] if new else [('asH','se.aH'),('asL','se.aL'),('dpD','dpDr'),('dTr','dTr')]
 if md=='sig': ex=[]
+if md=='ss':   # V5.8: ต่อชั้น (1 วัน · 2 6ชม.) ต่อฝั่ง: รหัส = st*1000 + ok*100 + pv*10 + mn · pw · ext | PSP ต่อ TF: d*1000+อายุ · ราคา
+    ex=[('apS','apS'),('ap','apL * 10 + apC')]
+    for i in (1,2):
+        for a,b in (('be','E'),('bu','U')):
+            q=f'LY.get({i}).{a}'; ex+=[(f'{b}{i}c',f'{q}.st * 1000 + ({q}.ok ? 100 : 0) + ({q}.pv ? 10 : 0)'+(f' + ({q}.mn ? 1 : 0)' if v58 else '')),(f'{b}{i}p',f'{q}.pw' if v58 else 'na'),(f'{b}{i}x',f'{q}.st > 0 ? {q}.ext : na')]
+    for i in (0,1,2): ex+=[(f'P{i}c',f'na(PS.get({i}).x2) ? 0 : PS.get({i}).d * 1000 + PS.get({i}).d * PS.get({i}).n'),(f'P{i}p',f'na(PS.get({i}).x2) ? na : PS.get({i}).p2')]
 for n,e in ex: t+=f'plot({e}, "{n}", display = display.data_window)\n'
 t+='''
 if barstate.islast
