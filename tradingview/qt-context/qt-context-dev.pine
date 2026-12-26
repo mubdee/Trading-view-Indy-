@@ -43,7 +43,7 @@ fMagK  = input.float(0.1, "", minval = 0, step = 0.05, inline = "f1", group = G3
 fRoll  = input.bool(true, "ไม่นับไส้ช่วง rollover NY 16:45–18:15 (SSMT ใช้ body · PSP แท่งนั้นไม่นับ)", group = G3F)
 fLoc   = input.bool(true, "ต้องกวาด PDH/PDL·PWH/PWL·Asia (Q1)·จันทร์·Swing H1/H4 หรืออยู่ที่ FVG H1/H4 ทิศเดียวกัน ห่าง ≤ (× ATR M15 ≈ 6% ADR · ทุก TF เท่ากัน)", inline = "f4", group = G3F)
 fLocK  = input.float(0.3, "", minval = 0, step = 0.05, inline = "f4", group = G3F)
-fHi    = input.bool(true, "โซนที่นับ (SSMT · PSP · ★ ของ A+): เฉพาะ FVG H1/H4 → ทุกกราฟตรงกัน", group = G3F, tooltip = "ปิด = รวม OB ที่กราฟนั้นมีด้วย (M5 กับ M15 จะเห็นไม่เท่ากัน)\nMSNR/QM = วาดเส้นอย่างเดียว")
+fHi    = input.bool(true, "โซนที่นับ (SSMT · PSP · ★ ของ A+): เฉพาะ FVG H1/H4 → ทุกกราฟตรงกัน", group = G3F, tooltip = "ปิด = รวม OB ของกราฟนั้น (M5 / M15 เห็นไม่เท่ากัน)")
 qzCap  = input.bool(true, "โซนแคบ ⑧: กว้างเกิน (× ATR M15 ≈ 6% ADR) = เหลือครึ่งนอกของไส้", inline = "f5", group = G3F)   // V5.1 แทนช่องเดิมของ CISD (ลำดับ input ไม่เลื่อน)
 qzCapK = input.float(0.5, "", minval = 0.1, step = 0.1, inline = "f5", group = G3F)
 fInv   = input.bool(true, "SSMT จบเมื่อแท่ง M15 ปิดเลยจุดสุด (ฝั่งนำ) / จุดเดิม (ฝั่งตาม)", group = G3F)
@@ -55,7 +55,7 @@ fPsOpp = input.bool(true, "PSP สวนทาง SSMT ที่ยังอย�
 psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง (ที่จุดสุด SSMT = สวิง 3 แท่ง)", minval = 3, maxval = 50, group = G3)
 psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น · 6 ชม. ไม่เกิน 8) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
 psFar  = input.float(0.5, "ซ่อน PSP ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G3)
-psCf   = input.bool(true, "PSP รอแท่งถัดไปยืนยัน (แท่งถัดไปไม่ทำจุดสุดใหม่)", group = G3, tooltip = "เปิด = ช้าลง 1 แท่ง แต่กัน PSP ซ้ำตอนราคาไปต่อ · ปิด = ขึ้นทันทีที่แท่ง PSP ปิด")
+psCf   = input.bool(true, "PSP รอแท่งถัดไปยืนยัน (แท่งถัดไปไม่ทำจุดสุดใหม่)", group = G3, tooltip = "ปิด = ขึ้นทันทีที่แท่ง PSP ปิด (เร็วขึ้น 1 แท่ง แต่ซ้ำง่าย)")
 
 G4 = "④ OB · MSNR · QM"
 obIn   = input.bool(true, "OB TF กราฟ + M15 (แบบ QT FRACTAL)", group = G4)
@@ -84,7 +84,7 @@ mf1440 = input.bool(true, "D", inline = "mf2", group = G4)
 msLen  = input.int(3, "Swing MSNR / QM / ERL (แท่งซ้าย/ขวา ของ TF นั้น)", minval = 1, maxval = 10, group = G4)
 avLen  = input.int(10, "Swing A/V ที่แสดงบน H1 (แท่งซ้าย/ขวา) · RBS/SBR H1 ยังเกิดจากค่าด้านบน", minval = 3, maxval = 25, group = G4, tooltip = "ยิ่งมาก = จุดกลับที่ชัดขึ้น แต่เส้นน้อยลง")
 msN    = input.int(3, "แสดงเส้น MSNR/QM ที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ (แตะแล้ว = หาย)", minval = 1, maxval = 10, group = G4)
-lvAtr  = input.float(0.5, "รวมเส้นที่ทับกันบนจอเป็นเส้นเดียว ชื่อต่อกัน (ห่าง ≤ × ATR กราฟ)", minval = 0, maxval = 2, step = 0.1, group = G4, tooltip = "หรือ 1.2% ADR (ใช้ค่าที่มากกว่า) · ป้ายต่อชื่อกัน เช่น SBR H1 · QM M15 · มีผลแค่การแสดงผล")
+lvAtr  = input.float(0.5, "รวมเส้นที่ทับกันบนจอเป็นเส้นเดียว ชื่อต่อกัน (ห่าง ≤ × ATR กราฟ)", minval = 0, maxval = 2, step = 0.1, group = G4, tooltip = "หรือ 1.2% ADR (ค่าที่มากกว่า) · มีผลแค่การแสดงผล")
 msRes  = input.color(color.black, "Resistance", inline = "mc", group = G4)
 msSup  = input.color(color.black, "Support", inline = "mc", group = G4)
 
@@ -125,10 +125,10 @@ cEr   = input.color(#7e57c2, "สี ERL", inline = "ce", group = G5)
 cGp   = input.color(#787b86, "สี Gap", inline = "ce", group = G5)
 
 G6 = "⑥ รอบ QT · Dealing Range"
-wkOn = input.bool(true, "ทิศรอบสัปดาห์ (จันทร์ Q1 → พฤหัส Q4) · เตือนเมื่อสวนทิศหลัก", group = G6, tooltip = "กวาดกรอบวันก่อนหน้าแล้ว M15 ปิดกลับ = ทิศตรงข้ามฝั่งที่กวาด · ศุกร์ = ใช้ทิศที่ได้ถึงพฤหัส\nปิด = ไม่แสดง ไม่นับหนุน/สวน ไม่เตือน")
-amOn  = input.bool(true, "AMD ราย Q: Q2 กวาดกรอบ Q1 ฝั่งไหน (วัน · 6 ชม. · กราฟ ≤ H1)", group = G6, tooltip = "ปิด = ซ่อนเส้นกรอบ Q1 เท่านั้น (ทิศหลักยังคิดเหมือนเดิม)\nQ1 สะสม → Q2 หลอก → Q3 กระจาย → Q4 กลับตัว/ไปต่อ")
+wkOn = input.bool(true, "ทิศรอบสัปดาห์ (จันทร์ Q1 → พฤหัส Q4) · เตือนเมื่อสวนทิศหลัก", group = G6, tooltip = "ศุกร์ = ใช้ทิศที่ได้ถึงพฤหัส · ปิด = ไม่แสดง ไม่นับหนุน/สวน ไม่เตือน")
+amOn  = input.bool(true, "AMD ราย Q: Q2 กวาดกรอบ Q1 ฝั่งไหน (วัน · 6 ชม. · กราฟ ≤ H1)", group = G6, tooltip = "ปิด = ซ่อนเส้นกรอบ Q1 เท่านั้น (ทิศหลักยังคิดเหมือนเดิม)")
 amLn  = input.bool(true, "เส้นกรอบ Q1 วันนี้ (Asia 18:00–00:00 NY)", group = G6)
-drOn  = input.bool(true, "Dealing Range H4 + OTE 62–79% · 70.5% (ขา H1 ที่ทุบโครงสร้าง)", group = G6, tooltip = "กรอบจาก swing H4 ล่าสุดที่ยืนยันแล้ว · EQ 50% · ขาขึ้น = OTE ฝั่งซื้อ · ขาลง = OTE ฝั่งขาย")
+drOn  = input.bool(true, "Dealing Range H4 + OTE 62–79% · 70.5% (ขา H1 ที่ทุบโครงสร้าง)", group = G6, tooltip = "ขาขึ้น = OTE ฝั่งซื้อ · ขาลง = OTE ฝั่งขาย")
 
 G7 = "⑦ แสดงผล · Alert"
 showDash = input.bool(true, "Dashboard", group = G7)
@@ -143,21 +143,21 @@ alIrl = input.bool(true, "เข้า IRL", inline = "a1", group = G7)
 alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7, tooltip = "เฉพาะ SSMT ที่ตรงทิศหลัก · SSMT ✓ / PSP แจ้งทันทีที่รู้ผล · อย่างอื่นแจ้งตอนแท่งกราฟปิด")
 alPs  = input.bool(true, "PSP ใหม่", inline = "a2", group = G7)
 alFp  = input.bool(true, "1st FVG ใหม่", inline = "a3", group = G7)
-alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "กวาด ERL จริงใน killzone (ถึง 1 ชม. หลังจบ) + SSMT ✓ / PSP ทิศเดียวกัน + A+ ยืนยัน ≥ 4/5 · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤)")
+alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "⚑ (ดูคำอธิบายหัวตาราง) · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤)")
 ctxW  = input.int(120, "บริบทครบ: SSMT/PSP ห่างจากกวาด ERL ไม่เกิน (นาที)", minval = 15, maxval = 720, group = G7)
 
 dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "ย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · หนุน/สวน · A+ · รออะไร · รอบ QT")
 
 G8 = "⑧ โซนแคบ 6 ชม. · C2"
-qzBx = input.bool(true, "กล่องโซนแคบ (รอบวันบอกทิศ → รอบ 6 ชม. บีบโซน)", group = G8, tooltip = "รอบวันกวาดแล้วปิดกลับ + รอบ 6 ชม. กวาดแล้วปิดกลับทิศเดียวกัน\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · ขอบใน = เส้นที่ถูกกวาด / เนื้อแท่ง M15 เอาที่แคบกว่า\nหาย: M15 ปิดเลยขอบนอก · 6 ชม. สวนรอบวัน · รอบวันเปลี่ยนทิศ · ขึ้นวันใหม่ · จาง = แตะแล้ว")
+qzBx = input.bool(true, "กล่องโซนแคบ (รอบวันบอกทิศ → รอบ 6 ชม. บีบโซน)", group = G8, tooltip = "ขอบใน = เส้นที่ถูกกวาด / เนื้อแท่ง M15 เอาที่แคบกว่า\nหาย: M15 ปิดเลยขอบนอก · 6 ชม. สวนรอบวัน · รอบวันเปลี่ยนทิศ · ขึ้นวันใหม่ · จาง = แตะแล้ว")
 alQz = input.bool(true, "Alert ราคาเข้าโซนแคบ (ทันที)", group = G8)
 enC2 = input.bool(true, "เส้น C2 ในโซนแคบ (จุดวาง SL ที่สั้นกว่า · กราฟ M2–M15)", group = G8, tooltip = "ในโซนแคบ: แท่งกวาดไส้แท่งก่อน (C1) แล้วปิดกลับ ไม่เลยขอบนอก และขัดกับคู่แรก (PSP / SMT)\nขึ้นเมื่อแท่งปิด · ราคาเลย C2 = ลบ รอใหม่")
 enSm = input.bool(true, "C2 เฉพาะเมื่อมี SSMT / PSP ทิศเดียวกัน", group = G8, tooltip = "นับ SSMT ที่กำลังเกิดและผ่านตัวกรอง ③ ด้วย")
 alC2 = input.bool(true, "Alert C2 ใหม่", group = G8)
 // V5.0.4 ประกาศท้ายสุด (ค่าที่ผู้ใช้ตั้งไว้ไม่เลื่อน) · แสดงในกลุ่ม ③
 ssOld = input.bool(true, "SSMT ที่ ✓ แล้วจบก่อนหมดอายุ: เหลือเส้นจาง", group = G3, tooltip = "ปิด = ลบเส้นทันที")
-ssLb  = input.bool(true, "ป้ายชื่อบนเส้น SSMT · SMT", group = G3, tooltip = "… = กำลังเกิด · ✓ = ยืนยัน · จบแล้ว = เหลือเส้นจาง · FVG H1 / H4 = จุดสุดอยู่ในช่องทิศเดียวกัน\nSMT = จุดสุด C1 → C2 ที่คู่แรกไม่ทำตาม")
-p3Md = input.string("แพลทินัม", "คู่เทียบที่ 3 ให้เกรด 1/2 · 2/2 (ทอง = เลือก · NAS100 = US30)", options = ["แพลทินัม", "ทองแดง", "ปิด"], group = G3, tooltip = "เงิน / SPX500 ยังเป็นตัวตัดสิน · ตัวที่ 3 ใช้ให้เกรดเท่านั้น ไม่คิดคะแนน A+\n2/2 = สวนทั้ง 2 คู่ · 1/2 = ตัวที่ 3 ไปทางเดียวกับตัวหลัก")
+ssLb  = input.bool(true, "ป้ายชื่อบนเส้น SSMT · SMT", group = G3, tooltip = "… = กำลังเกิด · ✓ = ยืนยัน · จาง = สวนทิศหลัก / Asia / จบแล้ว · FVG H1 / H4 = จุดสุดอยู่ในช่องทิศเดียวกัน\nSMT = จุดสุด C1 → C2 ที่คู่แรกไม่ทำตาม")
+p3Md = input.string("แพลทินัม", "คู่เทียบที่ 3 ให้เกรด 1/2 · 2/2 (ทอง = เลือก · NAS100 = US30)", options = ["แพลทินัม", "ทองแดง", "ปิด"], group = G3, tooltip = "ใช้ให้เกรดเท่านั้น (เงิน / SPX500 เป็นตัวตัดสิน) · 2/2 = สวนทั้ง 2 คู่")
 
 // ═══════════════════════════ ตัวช่วย ═══════════════════════════
 string NY = "America/New_York"
@@ -2000,7 +2000,8 @@ if calcOK
                 if not na(z)
                     Pp e = f_psEv(i, z, psZ.get(i))
                     Pp x = psCf ? PN.get(i) : e   // ตัวที่ยืนยันในแท่งนี้
-                    PS.get(i).n += 1
+                    Pp a = PS.get(i)
+                    a.n += 1
                     psZ.set(i, z)
                     f_psLc(e)   // ตำแหน่ง ณ ตอนแท่ง PSP ปิด
                     if psCf
@@ -2765,7 +2766,7 @@ else if showDash and barstate.islast
     int    pQ = e7S.get(pS > 0 ? 0 : 1).q
     bool   pI = pQ == 2 or pQ == 4 or (pQ == 3 or not e7On) and pS * c15 < pS * (pS > 0 ? dPH : dPL)   // V5.0 ทะลุแล้วแท่ง M15 ปิดกลับเข้าเส้น
     string pN = pS > 0 ? "PDL" : "PDH"
-    f_sn("PDH/PDL", pS == 0 ? (sPDH ? "กวาดทั้ง 2 ฝั่ง · ไม่มีเป้า PDH/PDL" : "ยังไม่กวาด · PDH " + f_pz(dPH) + " / PDL " + f_pz(dPL)) : (pS > 0 ? "▲ กวาด PDH" : "▼ กวาด PDL") + f_e7M(pQ, pS) + (pI ? " · กลับเข้าแล้ว" : full ? " · ไปต่ออีกนิดได้ แล้วมักกลับ" : " · มักกลับ") + (full ? "\n→ " + f_pt(pN, pS > 0 ? dPL : dPH) : " → " + pN), f_dc(pI ? -pS : pS), "กวาด PDH/PDL ฝั่งเดียว → มักไปต่ออีกนิด แล้วกลับหาอีกฝั่ง\n✓ กวาดจริง · ~ กวาดอ่อน · ↑ ↓ ทะลุและยังอยู่นอกเส้น · … รอผล")
+    f_sn("PDH/PDL", pS == 0 ? (sPDH ? "กวาดทั้ง 2 ฝั่ง · ไม่มีเป้า PDH/PDL" : "ยังไม่กวาด · PDH " + f_pz(dPH) + " / PDL " + f_pz(dPL)) : (pS > 0 ? "▲ กวาด PDH" : "▼ กวาด PDL") + f_e7M(pQ, pS) + (pI ? " · กลับเข้าแล้ว" : full ? " · ไปต่ออีกนิดได้ แล้วมักกลับ" : " · มักกลับ") + (full ? "\n→ " + f_pt(pN, pS > 0 ? dPL : dPH) : " → " + pN), f_dc(pI ? -pS : pS), "✓ กวาดจริง · ~ กวาดอ่อน · ↑ ↓ ทะลุและยังอยู่นอกเส้น · … รอผล")
     if full
         if not na(adr)
             f_sn("ADR " + str.tostring(adN) + "D", f_d1(adr) + " · ใช้แล้ว " + str.tostring(adU, "#") + "% · ขอบ " + f_pz(adTop) + " / " + f_pz(adBot), adU >= 90 ? f_tc(color.orange) : nc, "≥ 90% = วันนี้วิ่งเกือบครบ เป้าไกลมักไม่ถึง · ขอบ = ไฮ / โลสุดที่ ADR วันนี้พาไปถึง")
@@ -2821,7 +2822,7 @@ else if showDash and barstate.islast
         if wkOn and chS <= 3600   // V5.6 แทนแถว Profile
             string dN = array.from("จันทร์", "อังคาร", "พุธ").get(math.max(amW.k, 1) - 1)
             string a  = not amW.ok ? "—" : amW.k == 0 ? "รออังคาร" : amW.s == 0 ? (qWn < 0 ? "ไม่มีทิศ" : "รอกวาด" + dN) : amW.s == 2 ? "กวาด" + dN + " 2 ฝั่ง" : (wkD > 0 ? "▲ " : wkD < 0 ? "▼ " : "") + "กวาด" + (amW.s > 0 ? "ไฮ" : "โลว์") + dN + (wkD == 0 ? " …" : "")
-            f_rw("สัปดาห์", a, na(wto) ? "—" : (close > wto ? "เหนือ" : "ใต้") + " TWO" + (wkD * (wto - close) > 0 ? " ✓" : ""), wkX ? f_tc(color.orange) : f_ca(a), nc, "กวาดกรอบวันก่อนหน้าแล้ว M15 ปิดกลับ = ทิศตรงข้าม · … = รอปิดกลับ · ส้ม = สวนทิศหลัก\nTWO ✓ = อยู่ฝั่งได้เปรียบ (ขึ้น = ใต้ · ลง = เหนือ)")
+            f_rw("สัปดาห์", a, na(wto) ? "—" : (close > wto ? "เหนือ" : "ใต้") + " TWO" + (wkD * (wto - close) > 0 ? " ✓" : ""), wkX ? f_tc(color.orange) : f_ca(a), nc, "กวาดกรอบวันก่อนหน้าแล้ว M15 ปิดกลับ = ทิศตรงข้าม · … = รอปิดกลับ · ส้ม = สวนทิศหลัก · ศุกร์ = นอกรอบ มักดึงกลับหา TWO\nTWO ✓ = อยู่ฝั่งได้เปรียบ (ขึ้น = ใต้ · ลง = เหนือ)")
     if zMs == 0
         zMs := timenow - zT0
     int   z  = dashSz == "Tiny" ? 8 : dashSz == "Small" ? 10 : 12
