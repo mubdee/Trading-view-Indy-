@@ -24,7 +24,7 @@ if calcOK
     for i = 0 to 2
         S2 += (i + 1) * (g_pp(PS.get(i)) + 1.5 * g_pp(PN.get(i)) + 1.7 * g_pp(PV.get(i)) + 0.3 * B(psChk.get(i)) + 0.7 * B(f_pa(i)))
     S2 += psPn0 * 3 + psPn1 * 5
-    S3 := F(se.aH) * 1.1 + F(se.aL) * 1.3 + F(se.aO) * 1.7 + F(se.aC) * 1.9 + F(se.lH) * 2.3 + F(se.lL) * 2.9 + F(se.nH) * 3.1 + F(se.nL) * 3.7 + I(se.aT) * 0.01 + 3 * B(se.hs) + 5 * B(se.ls) + F(wto) * 0.1 + F(tdo) * 0.3 + F(sto) * 0.7 + I(wtoT) * 0.001 + I(tdoT) * 0.003 + I(stoT) * 0.007 + F(toP.get(0)) * 0.11 + F(toP.get(1)) * 0.13 + F(toP.get(2)) * 0.17 + F(tdH) * 0.19 + F(tdL) * 0.23 + I(dayT) * 0.002
+    S3 := F(wto) * 0.1 + F(tdo) * 0.3 + F(sto) * 0.7 + I(wtoT) * 0.001 + I(tdoT) * 0.003 + I(stoT) * 0.007 + F(toP.get(0)) * 0.11 + F(toP.get(1)) * 0.13 + F(toP.get(2)) * 0.17 + F(tdH) * 0.19 + F(tdL) * 0.23 + I(dayT) * 0.002
     S4 := g_am(AM.get(0)) + 1.5 * g_am(AM.get(1)) + 1.7 * g_lg(gR) + 1.9 * g_lg(gO) + F(drOt) + F(drOb) + F(ot7) + amX
     for [i, f] in FP
         S5 += (i + 1) * (F(f.tp) * 1.1 + F(f.bt) * 1.3 + f.d * 3 + I(f.x) * 0.01 + f.dy * 5 + 7 * B(f.ce) + 11 * B(f.iv) + I(f.us) * 0.03)
@@ -53,7 +53,7 @@ if calcOK
     for i = 0 to 5
         Z4 += (i + 1) * (e7S.get(i).q * 3 + e7S.get(i).x * 1.1 + e7S.get(i).ni * 5 + e7S.get(i).no * 7 + F(e7L.get(i)) * 1.3 + I(e7X.get(i)) * 0.01)
     Z4 += swS.size() * 1000
-    Z5 := lsD * 3 + lsI * 5 + F(lsP) * 1.1 + I(erT) * 0.01 + I(erU) * 0.03 + I(erD) * 0.05 + I(liT) * 0.07 + g_tx(lsN) * 11 + g_tx(liN) * 13 + F(lsLv) * 1.3 + F(c15) * 1.7
+    Z5 := lsD * 3 + lsI * 5 + F(lsP) * 1.1 + I(erT) * 0.01 + I(liT) * 0.07 + g_tx(lsN) * 11 + g_tx(liN) * 13 + F(c15) * 1.7
     Z6 := g_tx(erlTxt) + 1000 * g_tx(irlTxt) + 1000000 * g_tx(e7Txt) + F(e7a) * 0.001 + I(swE.get(0)) * 0.00001 + I(swE.get(1)) * 0.00003 + I(sgE.get(0)) * 0.00005 + I(sgE.get(1)) * 0.00007
     Z7 := bxD.size() + 100 * bxS.size() + (bxD.size() > 0 ? F(bxD.last().get_top()) + 1.3 * F(bxD.last().get_bottom()) + I(int(bxD.last().get_left())) * 0.01 : 0) + (bxS.size() > 0 ? 1.7 * F(bxS.last().get_top()) + 1.9 * F(bxS.last().get_bottom()) + I(int(bxS.last().get_left())) * 0.03 : 0) + F(atC) * 0.1 + F(lvTolV) + 3 * B(kzO) + 5 * B(trUp) + 7 * B(trDn)
 // ── เหตุการณ์ (อ่านจากป้ายที่แท่งสุดท้าย): SSMT เปลี่ยนสถานะ · เส้นที่จบ · PSP
