@@ -3,6 +3,7 @@
 import re,sys,os
 H=os.path.dirname(os.path.abspath(__file__))
 s=open(sys.argv[1],encoding='utf-8').read(); out=sys.argv[2]; md=sys.argv[3] if len(sys.argv)>3 else 'all'; new='wkOn' in s   # md: all · sig (ค่าภายใน) · st (สถานะ+เหตุการณ์) → M5 ต้องแยก sig / st ไม่งั้นเกินเวลา
+s=s.replace('if isL and','if (barstate.islast or barstate.islastconfirmedhistory) and').replace('csV = isL ?','csV = barstate.islast or barstate.islastconfirmedhistory ?')   # V5.9
 s=re.sub(r'QT CONTEXT V[\d.]+"','QTC T"',s,count=1)
 cut=s.index('// ═══════════════════════════ วาดเส้น · กล่อง (แท่งล่าสุดเท่านั้น')
 a=s.index('float csM = qz.d < 0 ? high : -low'); csv=s[a:s.index('\n',s.index('bool  csV = '))+1]
