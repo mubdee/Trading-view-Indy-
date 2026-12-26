@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
-indicator("QT CONTEXT V5.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
+indicator("QT CONTEXT V5.9", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 max_bars_back(time, 5000)   // V5.0.6 เส้น / ป้าย SSMT อ้างแท่งเก่า (xloc.bar_index): ไม่ตั้ง = แท่งสดใหม่ error ทั้งตัว
@@ -382,7 +382,7 @@ type Smt
     float px     = na
     float ext    = na
     int   left   = 0
-    int   tN     = 0       // V5.1 จุดสุดอยู่ฝั่งถูกของ True Open กี่เส้น (A+ ①)
+    float tN     = 0       // V5.1 จุดสุดอยู่ฝั่งถูกของ True Open กี่เส้น (A+ ①) · เศษ .3 = เรียงชั้น
     int   e15    = na      // V2.7.1 เวลาเปิดแท่ง M15 ที่มีจุดสุดของ SSMT
     bool  lF     = false   // V2.7.1 L: จุด SSMT กวาด ERL (ล็อกไว้ตั้งแต่เกิด/จุดสุดใหม่)
     bool  ok     = false   // V2.9 ผ่านตัวกรองแล้ว (ล็อก) · V3.1 ยืนยันเมื่อ Q ปิด (st 2) เท่านั้น
@@ -1363,7 +1363,7 @@ f_pdAt(float p, int d, int t) =>
     f
 bool trUp = fTr and fbTr and dEr > 0   // V3.1 ตัด Phase ออก (token เกินขีด)
 bool trDn = fTr and fbTr and dEr < 0
-f_toN(float p, int d) => (d * p < d * wto ? 1 : 0) + (d * p < d * tdo ? 1 : 0) + (d * p < d * sto ? 1 : 0)   // V5.1 ราคา p อยู่ใต้ (d 1) / เหนือ (d −1) True Open กี่เส้น
+f_toN(float p, int d) => (d * p < d * wto ? 1 : 0) + (d * p < d * tdo ? 1 : 0) + (d * p < d * sto ? 1 : 0) + (d * p < d * sto and d * sto < d * tdo ? 0.3 : 0)   // V5.1 ราคา p อยู่ใต้ (d 1) / เหนือ (d −1) True Open กี่เส้น · V5.9 เศษ .3 = เรียงชั้น: ราคาเลย TSO และ TSO อยู่ไกลกว่า TDO (ซื้อ TSO ใต้ TDO · ขาย TSO เหนือ TDO)
 // PSP: ตำแหน่ง (กวาด ERL หรือ PD array ทิศเดียวกัน) · ไม่สวน SSMT · ปิดเลยไส้ = จบ
 // V4.6 ตัดสินตำแหน่งตอนแท่ง PSP ปิด ด้วยเส้น/โซนของตอนนั้น (แท่งก่อนหน้า · PSP 6 ชม. ยืนยันข้ามวันได้) · แท่งยืนยันปิดกลับเข้าเส้น ERL = ผ่านได้
 f_psLc(Pp q) =>
@@ -1475,6 +1475,7 @@ type Qz
     int    t
     int    u
     string ps = ""
+    float  pw   // V5.9 ไส้ PSP ที่จำไว้ (M15 ปิดเลย = ลืม)
     float  hp
     float  c
     int    cT
@@ -1898,6 +1899,9 @@ if calcOK
                     if qz.d != 0 and (-qz.d * b.c > qz.x or dD != qz.d or d6 == -qz.d)
                         qz   := Qz.new()
                         rtCh := true
+                    if fPsInv and -qz.d * b.c > qz.pw
+                        qz.ps := ""
+                        qz.pw := na
                     if dD != 0 and d6 == dD and (qz.d == 0 or qz.x != h.x)
                         qz   := Qz.new(dD, h.x, f_qzN(h.x, -dD * (dD < 0 ? h.H : h.L), h.xb), h.xt)
                         rtCh := true
@@ -1977,7 +1981,7 @@ if calcOK
                             x.mn := dm == -sd and (x.e15 - nyD0 + 885600000) % 86400000 >= 21600000
                         if x.st > 0 and x.pv
                             ssSg += x.ext * (x.ok ? 3 : 1) * (i + (x.mn ? 1 : 1.5))
-                        if x.st > 0 and x.ok
+                        if x.st > 0 and x.ok and x.mn   // V5.9 เฉพาะตัวเด่น (V5.8 ตัวจางยังบล็อก PSP ฝั่งทิศหลัก และเข้า ⚑)
                             ssBe := ssBe or sd > 0
                             ssBu := ssBu or sd < 0
                     if not ev
@@ -2090,6 +2094,7 @@ if qz.d != 0 and qz.ps == "" and psOn
     for [i, q] in PS
         if qz.ps == "" and q.d == qz.d and f_iz(qz, 1, q.p2)
             qz.ps := f_psNm(i) + " " + f_pz(q.p2) + q.gd
+            qz.pw := -qz.d * q.p2
 // ═══════════════════════════ V4.5 C2 · V5.1 ในโซนแคบ (TF กราฟ M2–M15) ═══════════════════════════
 // ราคากลับเข้าโซน → แท่งกวาดไส้ C1 ปิดกลับ ไม่เลยขอบนอก + PSP / SMT · คิดตอนแท่งปิดเท่านั้น (ไม่ repaint)
 string c2New = ""
@@ -2222,15 +2227,15 @@ if (barstate.islast or barstate.islastconfirmedhistory) and recOK and chS <= 360
     string apM = "\nรอ M15 ปิด " + f_th(tM + 900000)
     string n6  = "กวาด" + (d6 < 0 ? "ไฮ " : "โลว์ ") + f_qn(h.k, false) + (d6 < 0 ? " ▼" : " ▲")
     // ① ราคาตอนนี้ (สด) · ราคาปิด M15 ล่าสุด (ยืนยัน) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด · ยังไม่มีทิศ = บอกค่าเฉยๆ ทุกช่อง (ไม่นับคะแนน)
-    int n = f_toN(close, d < 0 ? -1 : 1)
-    int m = math.min(n, f_toN(c15, d))
+    float n = f_toN(close, d < 0 ? -1 : 1)
+    float m = math.min(n, f_toN(c15, d))
     for i = 1 to 2
         if d != 0 and f_lyOk(i)
             Smt r = d > 0 ? LY.get(i).bu : LY.get(i).be
-            if r.st > 0 and (r.ok or r.pv)
+            if r.st > 0 and r.mn and (r.ok or r.pv)
                 n := math.max(n, r.tN)
                 m := r.ok ? math.max(m, r.tN) : m
-    apT.push(d == 0 ? "เหนือ " + str.tostring(f_toN(close, -1)) + " · ใต้ " + str.tostring(n) : (m > 1 ? "✓ " : n > 1 ? "⏳ " : "") + (d > 0 ? "ใต้ " : "เหนือ ") + str.tostring(n) + " เส้น")
+    apT.push(d == 0 ? "เหนือ " + str.tostring(f_toN(close, -1), "#") + " · ใต้ " + str.tostring(n, "#") : (m > 1 ? "✓ " : n > 1 ? "⏳ " : "") + (d > 0 ? "ใต้ " : "เหนือ ") + str.tostring(n, "#") + " เส้น" + (n % 1 > 0 ? " เรียงชั้น" : ""))
     // ② รอบวัน
     int    gD = G.get(0)
     string nD = "กวาด" + ba + f_qn(amD.k, true) + " " + f_pz(V.get(0))
@@ -2785,7 +2790,7 @@ else if showDash and barstate.islast
             for k = 0 to 5
                 string a = apT.get(k)
                 if k < 5 or a != ""
-                    f_sn(array.from("① True Open", "② รอบวัน", "③ โซน 6 ชม.", "④ SSMT", "⑤ PSP", "★ เสริม").get(k), f_or(a), apS == 0 ? gc : f_cs(a), array.from("ซื้อ = ราคาใต้ / ขาย = เหนือ True Open ≥ 2 เส้น (TWO · TDO · TSO) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด", "กวาดกรอบก่อนหน้าแล้ว M15 ปิดกลับ → คาดอีกฝั่ง\nLondon กวาด Asia (ถึงจบ NY AM) · ไม่กวาด = NY AM กวาด London (ถึงจบ NY PM) · NY PM กวาด NY AM (Q4 = X)", "รอบ 6 ชม. (Q2 กวาด Q1 · Q3 กวาด Q2 · Q4 กวาด Q3) แล้วปิดกลับ ทิศเดียวกับรอบวัน = โซนแคบ\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · M15 ปิดเลยขอบนอก = จบ", "Q2/3 = Q3 เทียบ Q2 · T = ▼ เหนือ / ▲ ใต้ True Open · L = กวาด ERL · ★QT = ตรงรอบวัน · ★ = SSMT ≥ 2 ชั้น\n2/2 = สวนทั้ง 2 คู่ · 1/2 = สวนคู่แรกคู่เดียว · แข็ง / อ่อน = เทียบคู่แรก · หนุน = ▲ แข็ง / ▼ อ่อน\n+PSP = PSP ยืนยันจุดสุดแล้ว (⏳ = ล่วงหน้า) · • = สวนทิศหลัก / จุดสุดใน Asia: ไม่นับ", "✓ PSP ทิศเดียวกันที่ไส้สุดของโซนแคบ หรือที่จุดสุดของ SSMT ใน ④ · นอกนั้นไม่นับ · ⏳ รอแท่งถัดไปยืนยัน", "ไม่นับคะแนน: โซนแคบทับ FVG H1/H4 · OTE · กวาด PDH/PDL วันนี้ · ⚡ Q วัน = Q 6 ชม. · C2 H1 = แท่ง H1 กวาดไส้แท่งก่อนแล้วปิดกลับ (ใช้ได้ 2 แท่ง H1 ถัดไป)").get(k))
+                    f_sn(array.from("① True Open", "② รอบวัน", "③ โซน 6 ชม.", "④ SSMT", "⑤ PSP", "★ เสริม").get(k), f_or(a), apS == 0 ? gc : f_cs(a), array.from("ซื้อ = ราคาใต้ / ขาย = เหนือ True Open ≥ 2 เส้น (TWO · TDO · TSO) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด\nเรียงชั้น = ซื้อ: ราคา < TSO < TDO · ขาย: ราคา > TSO > TDO (ไม่เพิ่มคะแนน)", "กวาดกรอบก่อนหน้าแล้ว M15 ปิดกลับ → คาดอีกฝั่ง\nLondon กวาด Asia (ถึงจบ NY AM) · ไม่กวาด = NY AM กวาด London (ถึงจบ NY PM) · NY PM กวาด NY AM (Q4 = X)", "รอบ 6 ชม. (Q2 กวาด Q1 · Q3 กวาด Q2 · Q4 กวาด Q3) แล้วปิดกลับ ทิศเดียวกับรอบวัน = โซนแคบ\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · M15 ปิดเลยขอบนอก = จบ", "Q2/3 = Q3 เทียบ Q2 · T = ▼ เหนือ / ▲ ใต้ True Open · L = กวาด ERL · ★QT = ตรงรอบวัน · ★ = SSMT ≥ 2 ชั้น\n2/2 = สวนทั้ง 2 คู่ · 1/2 = สวนคู่แรกคู่เดียว · แข็ง / อ่อน = เทียบคู่แรก · หนุน = ▲ แข็ง / ▼ อ่อน\n+PSP = PSP ยืนยันจุดสุดแล้ว (⏳ = ล่วงหน้า) · • = สวนทิศหลัก / จุดสุดใน Asia: ไม่นับ", "✓ PSP ทิศเดียวกันที่ไส้สุดของโซนแคบ หรือที่จุดสุดของ SSMT ใน ④ · นอกนั้นไม่นับ · ⏳ รอแท่งถัดไปยืนยัน", "ไม่นับคะแนน: โซนแคบทับ FVG H1/H4 · OTE · กวาด PDH/PDL วันนี้ · ⚡ Q วัน = Q 6 ชม. · C2 H1 = แท่ง H1 กวาดไส้แท่งก่อนแล้วปิดกลับ (ใช้ได้ 2 แท่ง H1 ถัดไป)").get(k))
             if csV
                 f_sn("SL (C2)", f_pt("", -qz.d * qz.c), nc, "จุดอ้างอิง SL ในโซนแคบ:" + qz.cN + " · ราคาเลย C2 = ใช้ไม่ได้แล้ว")
     else if apOn
