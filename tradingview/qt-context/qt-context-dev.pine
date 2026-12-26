@@ -1043,25 +1043,9 @@ type Pp
     bool  w  = false   // V5.8 สวิง 3 แท่ง (ใช้ได้เฉพาะที่จุดสุดของ SSMT)
 var array<Pp> PS = array.from(Pp.new(), Pp.new(), Pp.new())
 var array<Pp> PN = array.from(Pp.new(), Pp.new(), Pp.new())   // รอแท่งถัดไปยืนยัน (psCf)
-var array<Pp> PV = array.from(Pp.new(), Pp.new(), Pp.new())   // ตัวเดิม: คืนเมื่อตัวใหม่ไม่ผ่านตัวกรอง
-var array<bool> psChk = array.new<bool>(3, true)    // false = เพิ่งขึ้น รอเช็กตัวกรอง
 f_psMs(int i) => i == 0 ? 3600000 : i == 1 ? 900000 : 21600000
 f_psNm(int i) => i == 0 ? "H1" : i == 1 ? "M15" : "6H"
 f_psTx(int i, Pp q) => f_psNm(i) + (q.d > 0 ? " ▲ " : " ▼ ") + f_m(q.p2) + " |" + q.gd + " ¦"   // ¦ = คั่นรายการ (alert ตัดซ้ำทีละรายการ) · หลัง | = เกรด (ไม่ใช้เทียบซ้ำ)
-f_psPut(int i, Pp n) =>
-    if psChk.get(i)
-        PV.set(i, PS.get(i).copy())
-    n.ok := false
-    n.n  := psCf ? 1 : 0
-    PS.set(i, n)
-    psChk.set(i, false)
-f_psCf(int i, Bx z) =>
-    Pp n = PN.get(i)
-    if n.d != 0
-        if n.d > 0 and z.l >= n.p2 or n.d < 0 and z.h <= n.p2
-            f_psPut(i, n.copy())
-        n.d := 0
-    0
 // V5.8 แท่ง PSP (เปิดเวลา t) อยู่ที่จุดสุดของ SSMT ทิศ d: แท่งที่มีจุดสุด หรือไม่เกิน 4 แท่งถัดไป (6 ชม. = แท่งนั้นเท่านั้น) · M15 ใช้กับชั้น 6 ชม. ขึ้นไป · H1 / 6 ชม. ใช้กับชั้นวันขึ้นไป
 // คืน 0 ไม่มี · 1 มีแต่ยังไม่ผ่านกรอง · 2 ผ่าน · 3 ผ่าน + Q ยังไม่ปิด + ตัวเด่น (= ยืนยันล่วงหน้า) · p = ไส้ PSP ให้ SSMT จำ
 f_sp(int i, int d, int t, float p) =>
@@ -1074,8 +1058,9 @@ f_sp(int i, int d, int t, float p) =>
             if r.pv
                 r.pw := f_mx(r.pw, -d * p)
     k
-// y = แท่งก่อนหน้า · V5.8 โดจิ (เนื้อ < 5% ของช่วงแท่ง ตัวใดตัวหนึ่ง) = ไม่นับ
+// แท่ง z เป็น PSP ไหม (d 0 = ไม่) · y = แท่งก่อนหน้า · V5.8 โดจิ (เนื้อ < 5% ของช่วงแท่ง ตัวใดตัวหนึ่ง) = ไม่นับ
 f_psEv(int i, Bx z, Bx y) =>
+    Pp     n  = Pp.new()
     float  rg = z.h - z.l
     float  bd = z.c - z.o
     float  bp = (z.pc / z.po - 1) * z.c
@@ -1088,13 +1073,9 @@ f_psEv(int i, Bx z, Bx y) =>
             if a or d * p2 < d * p0 and f_sp(i, d, z.t, na) > 0
                 p1 := a ? p1 : p0
                 int t1 = not a ? y.t : d > 0 ? z.lwT : z.hiT
-                Pp  n  = Pp.new(d, p1, nz(f_xAt(p1, t1, t1 + f_psMs(i), -d), t1), p2, nz(f_xAt(p2, z.t, z.t + f_psMs(i), -d), z.t), g = bd > 0 ? 1 : -1, t = z.t, w = not a)
-                if psCf
-                    PN.set(i, n)
-                else
-                    f_psPut(i, n)
+                n := Pp.new(d, p1, nz(f_xAt(p1, t1, t1 + f_psMs(i), -d), t1), p2, nz(f_xAt(p2, z.t, z.t + f_psMs(i), -d), z.t), g = bd > 0 ? 1 : -1, t = z.t, w = not a)
                 break
-    0
+    n
 var array<Bx> psZ = array.from(Bx.new(), Bx.new(), Bx.new())   // แท่งก่อนหน้าของแต่ละ TF
 // V2.4 แท่ง 6 ชม. (Q วัน) สร้างจากแท่งกราฟ ทั้งตัวหลักและคู่ (ไม่ใช้ request เพิ่ม · กราฟ ≤ H1)
 var Bx   s6   = na
@@ -2017,32 +1998,27 @@ if calcOK
                 b.hiT := qT.get(qH.lastindexof(b.hi))
             for [i, z] in array.from(q == 0 and psH1 and h1New and pH1t == u1.t ? Bx.new(u1.o, u1.h, u1.l, u1.c, u1.t, pH1o, pH1c, na, na, u1.lw, u1.hi, u1.lwT, u1.hiT) : na, psM15 ? b : na, q == 0 and psH6 ? c6 : na)
                 if not na(z)
-                    Pp a = PS.get(i)
-                    a.n += 1
-                    if psCf
-                        f_psCf(i, z)
-                    f_psEv(i, z, psZ.get(i))
+                    Pp e = f_psEv(i, z, psZ.get(i))
+                    Pp x = psCf ? PN.get(i) : e   // ตัวที่ยืนยันในแท่งนี้
+                    PS.get(i).n += 1
                     psZ.set(i, z)
-                for u = 0 to 1   // 0 เพิ่งเกิด (รอยืนยัน) · 1 ยืนยันแล้ว
-                    Pp x = (u == 0 ? PN : PS).get(i)
-                    if u == 0 ? x.n == 0 : not psChk.get(i)
+                    f_psLc(e)   // ตำแหน่ง ณ ตอนแท่ง PSP ปิด
+                    if psCf
+                        PN.set(i, e)
+                    if x.d != 0 and x.d * (x.d > 0 ? z.l : z.h) >= x.d * x.p2   // แท่งถัดไปไม่ทำจุดสุดใหม่
                         bool lc = f_psLc(x)
-                        if u == 0
-                            x.n := 1
-                        else
-                            psChk.set(i, true)
-                            int k = f_sp(i, x.d, x.t, x.p2)
-                            x.ok := k > 1 or not x.w and lc and not (fPsOpp and (x.d > 0 ? ssBe and not ssBu : ssBu and not ssBe))
-                            if x.ok
-                                x.gd := f_c3(x.t, f_psMs(i), x.g) + f_ft(x.g > 0, x.d)
-                                psNew += f_psTx(i, x) + (k > 2 ? "ยืนยัน SSMT ล่วงหน้า ¦" : "")
-                                sgE.set(x.d > 0 ? 1 : 0, i == 1 ? b.t + 900000 : time)
-                            else
-                                PS.set(i, PV.get(i).copy())
-                Pp x = PS.get(i)
-                if fPsInv and on and x.d != 0 and x.d * b.c < x.d * x.p2   // V5.0 แท่ง M15 ปิดเลยไส้ = จบ (ทุกกราฟเหมือนกัน)
-                    x.d  := 0
-                    x.x2 := na
+                        int  k  = f_sp(i, x.d, x.t, x.p2)
+                        if k > 1 or not x.w and lc and not (fPsOpp and (x.d > 0 ? ssBe and not ssBu : ssBu and not ssBe))
+                            x.ok := true
+                            x.n  := psCf ? 1 : 0
+                            x.gd := f_c3(x.t, f_psMs(i), x.g) + f_ft(x.g > 0, x.d)
+                            PS.set(i, x)
+                            psNew += f_psTx(i, x) + (k > 2 ? "ยืนยัน SSMT ล่วงหน้า ¦" : "")
+                            sgE.set(x.d > 0 ? 1 : 0, i == 1 ? b.t + 900000 : time)
+                Pp a = PS.get(i)
+                if fPsInv and on and a.d != 0 and a.d * b.c < a.d * a.p2   // V5.0 แท่ง M15 ปิดเลยไส้ = จบ (ทุกกราฟเหมือนกัน)
+                    a.d  := 0
+                    a.x2 := na
             if on
                 qH.push(b.h)
                 qL.push(b.l)
