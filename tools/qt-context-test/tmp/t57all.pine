@@ -403,6 +403,7 @@ type Smt
     string nm    = ""      // V5.0.4 ชื่อชั้น (ป้ายบนเส้น)
     string fg    = ""      // V5.0.6 " FVG H1" = จุดสุดอยู่ในช่องทิศเดียวกัน
     int   qs     = na      // V5.7 เวลาเริ่ม Q ที่เกิด
+    string gd    = ""      // V5.7 เกรดตอน Q ปิด (ข้อความแจ้งเตือน)
 type Ly
     Sd  hi
     Sd  lo
@@ -420,6 +421,21 @@ f_ssKl(Smt r) =>
         ssNw.push(r.copy())
     r.ln := na
 f_qL(int i) => i == 0 ? 86400000 : i == 1 ? 21600000 : i == 2 ? 5400000 : 1350000   // ความยาว Q ของชั้น
+// V5.7 เกรด: 2/2 = ตัวที่ 3 อยู่ฝั่งเดียวกับคู่แรก (ตัวหลักสวนทั้งคู่) · te = นับถึงก่อนเวลานี้ · s 1 ▼ / −1 ▲
+f_g3(Smt r, int s, int i, int te) =>
+    float x3 = na   // จุดสุดตั้งแต่ Q ที่เกิด · จุดสุดของ Q ก่อน (Q ใกล้สุดที่มีแท่ง)
+    float r3 = na
+    int   p  = na
+    if i < 3
+        for b in a3
+            float v = s > 0 ? b.h : -b.l
+            if b.t >= r.qs
+                x3 := b.t < te ? f_mx(x3, v) : x3
+            else
+                int k = int((r.qs - b.t - 1) / f_qL(i))
+                r3 := k == p ? f_mx(r3, v) : v
+                p  := k
+    (na(x3 - r3) ? "" : (x3 > r3) == (r.px > r.rP) ? " 2/2" : " 1/2") + ((r.mx > r.rM) == (s > 0) ? " แข็ง" : " อ่อน")
 // V5.0.6 Q ปิด: ตัดสินด้วยผล ณ แท่งสุดท้ายของ Q ก่อนรับแท่งแรกของ Q ใหม่ (ไม่ผ่าน = ทิ้ง ไม่เช็กซ้ำ) · คืน true = เพิ่ง ✓
 f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
     bool  nw  = roll and r.st == 1 and r.pv and not r.nb
@@ -437,6 +453,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
                 r.left := ssLife
                 r.ok   := nw
                 r.pv   := nw
+                r.gd   := nw ? f_g3(r, s, li, b.t) : ""
                 if not na(r.ln)
                     r.ln.set_color(not nw ? #00000000 : s > 0 ? cBe : cBu)
             else if r.st == 2
@@ -491,21 +508,6 @@ var array<Ly> LY = array.new<Ly>()
 if barstate.isfirst
     for i = 0 to 3
         LY.push(Ly.new(Sd.new(), Sd.new(), Smt.new(), Smt.new(), na, (i == 0 ? lyW : i == 1 ? lyD : i == 2 ? lyS : lyU) and chS <= (i == 3 ? 300 : 3600) ? i : -1))
-// V5.7 เกรด: 2/2 = ตัวที่ 3 อยู่ฝั่งเดียวกับคู่แรก (ตัวหลักสวนทั้งคู่) · te = นับถึงก่อนเวลานี้ · s 1 ▼ / −1 ▲
-f_g3(Smt r, int s, int i, int te) =>
-    float x3 = na   // จุดสุดตั้งแต่ Q ที่เกิด · จุดสุดของ Q ก่อน (Q ใกล้สุดที่มีแท่ง)
-    float r3 = na
-    int   p  = na
-    if i < 3
-        for b in a3
-            float v = s > 0 ? b.h : -b.l
-            if b.t >= r.qs
-                x3 := b.t < te ? f_mx(x3, v) : x3
-            else
-                int k = int((r.qs - b.t - 1) / f_qL(i))
-                r3 := k == p ? f_mx(r3, v) : v
-                p  := k
-    (na(x3 - r3) ? "" : (x3 > r3) == (r.px > r.rP) ? " 2/2" : " 1/2") + ((r.mx > r.rM) == (s > 0) ? " แข็ง" : " อ่อน")
 // PSP: สีแท่ง [t0, t0 + ms) ของตัวที่ 3 · g = สีแท่งตัวหลัก
 f_c3(int t0, int ms, int g) =>
     float o = na
@@ -1970,7 +1972,7 @@ if calcOK
                         // V5.0.7 แท่งแรกของช่วงคำนวณไม่ป้อน → จุดสุดของ Q แรก (ไม่ครบ) เป็น na = ไม่ใช้เทียบ · แท่งที่ไม่มีอะไรเปลี่ยน = ไม่เรียก (เบา)
                         bool nv = not ev and not na(y.id) and (ui != y.id or (sd > 0 ? b.h : -b.l) > g.m or (sd > 0 ? b.ph : -b.pl) > g.p or na(g.p) or ((x.st == 0 or (x.uid != ui and not x.ok)) and (g.m > g.mP) != (g.p > g.pP))) and f_side(g, x, sd, ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
                         if nv   // V5.0.8 ก่อน f_ssChk (ตัวใหม่เกิดทับในแท่งเดียวกันได้ → ข้อความต้องเป็นของตัวที่ ✓)
-                            ssNew += x.nm + x.fg + (sd > 0 ? " ▼ |" : " ▲ |") + f_g3(x, sd, i, b.t) + " ¦"
+                            ssNew += x.nm + x.fg + (sd > 0 ? " ▼ |" : " ▲ |") + x.gd + " ¦"
                             sgE.set(sd > 0 ? 0 : 1, b.t)
                         if x.st == 1   // V5.0.6 หลัง Q ปิดไม่คิดซ้ำ (True Open ของป้าย T = ของตอนที่ SSMT เกิด)
                             f_ssChk(x, sd, tv, i == 1 ? hiN : i == 2 ? "H1" : "")
