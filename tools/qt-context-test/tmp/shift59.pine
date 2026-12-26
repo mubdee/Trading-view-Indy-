@@ -1103,14 +1103,19 @@ if chS <= 3600 and not liteM1
             if s6Q.size() > 4
                 s6Q.shift()
         s6ok := not na(s6)
-        s6 := Bx.new(open, high, low, close, time, pairBar ? pO : na, pairBar ? pC : na)
-    else
-        s6.h := math.max(s6.h, high)
-        s6.l := math.min(s6.l, low)
-        s6.c := close
-        if pairBar
-            s6.po := nz(s6.po, pO)
-            s6.pc := pC
+        s6 := na
+    for b in bs   // V5.9 ไส้ rollover = เนื้อแท่ง
+        bool  u  = f_rollAt(b.t, math.min(chS, 900) * 1000)
+        float hh = u ? math.max(b.o, b.c) : b.h
+        float ll = u ? math.min(b.o, b.c) : b.l
+        if na(s6)
+            s6 := Bx.new(b.o, hh, ll, b.c, b.t, b.po, b.pc)
+        else
+            s6.h  := math.max(s6.h, hh)
+            s6.l  := math.min(s6.l, ll)
+            s6.c  := b.c
+            s6.po := nz(s6.po, b.po)
+            s6.pc := nz(b.pc, s6.pc)
 string psNew = ""
 
 // ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
