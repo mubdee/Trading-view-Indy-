@@ -114,7 +114,7 @@ var int kzYs = kzIx ? 870 : kzNy == "09:30–11:00" ? 930 : 780   // นาท�
 var int kzYe = kzIx or kzNy == "09:30–11:00" ? 1020 : 960
 var int fpYs = dpIx ? math.max(kzYs, 930) : kzYs   // V5.0.3 1st FVG NY ของดัชนี = หลังตลาดหุ้นเปิด 09:30 NY
 fpOn  = input.bool(true, "First Presented FVG: London 02:00–05:00 · NY AM ตาม Killzone (NY) · NAS100/ดัชนีเริ่ม 09:30", group = G5, tooltip = "✓CE = แตะกึ่งกลางแล้ว · → IFVG = ปิดทะลุอีกฝั่ง (กลับขั้ว) ใช้ได้ครั้งเดียว ไส้แตะอีกครั้ง = หาย · กราฟ ≤ H1")
-fpSrc = input.string("M15 (ทุกกราฟเท่ากัน)", "1st FVG จากแท่ง", options = ["TF กราฟ (M1–M5 ใช้ M5)", "M15 (ทุกกราฟเท่ากัน)"], group = G5)
+fpSrc = input.string("M15 (ทุกกราฟเห็นกล่องเดียวกัน)", "1st FVG จากแท่ง", options = ["TF กราฟ (M1–M5 ใช้ M5)", "M15 (ทุกกราฟเห็นกล่องเดียวกัน)"], group = G5)
 fpDsp = input.bool(true, "1st FVG ต้องมีแรงพุ่ง: แท่งกลาง ≥ ช่วงเฉลี่ย · body ≥ 50% · gap ≥ (× ช่วงเฉลี่ย)", inline = "fp", group = G5)
 fpMin = input.float(0.1, "", minval = 0, step = 0.05, inline = "fp", group = G5)
 e7On  = input.bool(true, "แยกกวาดจริง / ทะลุ (ERL)", group = G5, tooltip = "✓ กวาดจริง = ไส้เกิน ≥ 0.1 ATR · ไส้ ≥ 35% ของแท่ง · ปิดกลับแล้วยืนอีก 2 แท่ง\n↑/↓ ทะลุ = ปิดนอกเส้น 2 แท่งติด")
