@@ -62,13 +62,13 @@ G4 = "④ OB · MSNR · QM"
 obIn   = input.bool(true, "OB TF กราฟ + M15 (แบบ QT FRACTAL)", group = G4)
 obN    = input.int(2, "แสดงโซน OB ใกล้ราคา เหนือ / ใต้ (ต่อ TF)", minval = 0, maxval = 10, group = G4)
 obMaxH = input.float(3.0, "ความสูงโซน OB ไม่เกิน (× ATR) · 0 = ปิด", minval = 0, step = 0.5, group = G4)
-obFv   = input.bool(true, "OB: FVG ที่ตามทันทีต้องกว้าง ≥ (× ATR)", inline = "o1", group = G4, tooltip = "OB = แท่งก่อนแรงพุ่งที่ทิ้ง FVG ทันที (มีอยู่แล้ว) · ข้อนี้เพิ่มขนาด FVG ขั้นต่ำ")
+obFv   = input.bool(true, "OB: FVG ที่ตามทันทีต้องกว้าง ≥ (× ATR)", inline = "o1", group = G4, tooltip = "ขนาดขั้นต่ำของ FVG ที่ตามหลัง OB")
 obFvK  = input.float(0.1, "", minval = 0, step = 0.05, inline = "o1", group = G4)
 obSw   = input.bool(true, "OB: แท่ง OB ต้องกวาดไฮ/โลของ N แท่งก่อนหน้า", inline = "o2", group = G4, tooltip = "ปิด = แบบเดิม (กวาดแค่ 1–2 แท่งก่อน)")
 obSwN  = input.int(5, "", minval = 2, maxval = 20, inline = "o2", group = G4)
 obC    = input.bool(true, "แสดง OB TF กราฟ", inline = "ob", group = G4)
 obM    = input.bool(true, "OB M15 (กราฟ < M15)", inline = "ob", group = G4)
-obTc   = input.string("เทา", "OB ที่ถูกแตะแล้ว", options = ["เทา", "ลบ"], group = G4, tooltip = "V4.2 แตะ = กล่องสีเทา ✓ หรือไม่แสดง · ราคาปิด (แท่งกราฟ) ทะลุอีกฝั่ง = ลบเสมอ")
+obTc   = input.string("เทา", "OB ที่ถูกแตะแล้ว", options = ["เทา", "ลบ"], group = G4, tooltip = "ราคาปิดทะลุอีกฝั่ง = ลบเสมอ")
 msOn   = input.bool(true, "MSNR (A · V เฉพาะ H1/H4 · SBR · RBS ทุก TF · ราคาปิดแบบกราฟ Line)", group = G4)
 qmOn   = input.bool(true, "QM ทุก TF: M5 · M15 · M30 · H1 · H4 · D (ราคาปิดแบบกราฟ Line)", group = G4)
 TTV = "ปิดแค่การแสดงบนกราฟ · A/V ที่ซ่อนยังทะลุแล้วกลายเป็น RBS/SBR ได้"
@@ -141,13 +141,13 @@ cTO = input.color(color.orange, "True Open", inline = "c", group = G7)
 cQ1 = input.color(color.gray, "Q1", inline = "c", group = G7)
 alErl = input.bool(true, "Alert กวาด ERL", inline = "a1", group = G7)
 alIrl = input.bool(true, "เข้า IRL", inline = "a1", group = G7)
-alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7, tooltip = "SSMT ✓ และ PSP แจ้งทันทีที่รู้ผล (Q / ชั่วโมง / M15 ปิด) ไม่รอแท่งกราฟปิด · อย่างอื่นแจ้งตอนแท่งกราฟปิด")
+alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7, tooltip = "SSMT ✓ / PSP แจ้งทันทีที่รู้ผล · อย่างอื่นแจ้งตอนแท่งกราฟปิด")
 alPs  = input.bool(true, "PSP ใหม่", inline = "a2", group = G7)
 alFp  = input.bool(true, "1st FVG ใหม่", inline = "a3", group = G7)
 alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "กวาด ERL จริงใน killzone (ถึง 1 ชม. หลังจบ) + SSMT ✓ / PSP ทิศเดียวกัน + A+ ยืนยัน ≥ 4/5 · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤)")
 ctxW  = input.int(120, "บริบทครบ: SSMT/PSP ห่างจากกวาด ERL ไม่เกิน (นาที)", minval = 15, maxval = 720, group = G7)
 focus  = input.bool(false, "โหมดโฟกัส: กราฟแสดงแค่ True Open · ERL/IRL ใกล้สุดฝั่งละ 1 · SSMT · กล่อง Q วัน", group = G7, tooltip = "Dashboard / Alert ยังคำนวณครบ")
-dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "เต็ม = ระดับราคา · เช็กลิสต์ A+ · รอบ QT\nย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · หนุน/สวน · A+ · รออะไร · รอบ QT")
+dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "ย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · หนุน/สวน · A+ · รออะไร · รอบ QT")
 
 G8 = "⑧ โซนแคบ 6 ชม. · C2"
 qzBx = input.bool(true, "กล่องโซนแคบ (รอบวันบอกทิศ → รอบ 6 ชม. บีบโซน)", group = G8, tooltip = "รอบวันกวาดแล้วปิดกลับ + รอบ 6 ชม. กวาดแล้วปิดกลับทิศเดียวกัน\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · ขอบใน = เส้นที่ถูกกวาด / เนื้อแท่ง M15 เอาที่แคบกว่า\nหาย: M15 ปิดเลยขอบนอก · 6 ชม. สวนรอบวัน · รอบวันเปลี่ยนทิศ · ขึ้นวันใหม่ · จาง = แตะแล้ว")
@@ -156,7 +156,7 @@ enC2 = input.bool(true, "เส้น C2 ในโซนแคบ (จุดว�
 enSm = input.bool(true, "C2 เฉพาะเมื่อมี SSMT / PSP ทิศเดียวกัน", group = G8, tooltip = "นับ SSMT ที่กำลังเกิดและผ่านตัวกรอง ③ ด้วย")
 alC2 = input.bool(true, "Alert C2 ใหม่", group = G8)
 // V5.0.4 ประกาศท้ายสุด (ค่าที่ผู้ใช้ตั้งไว้ไม่เลื่อน) · แสดงในกลุ่ม ③
-ssOld = input.bool(true, "SSMT ที่ ✓ แล้วจบก่อนหมดอายุ: เหลือเส้นจาง", group = G3, tooltip = "เปิด = เส้นยังอยู่แต่จาง (ทั้งคู่ทะลุ / M15 ปิดเลยจุดสุด) · ไม่นับ ไม่แจ้งเตือน\nปิด = ลบเส้นแบบเดิม")
+ssOld = input.bool(true, "SSMT ที่ ✓ แล้วจบก่อนหมดอายุ: เหลือเส้นจาง", group = G3, tooltip = "ปิด = ลบเส้นทันที")
 ssLb  = input.bool(true, "ป้ายชื่อบนเส้น SSMT · SMT", group = G3, tooltip = "… = กำลังเกิด · ✓ = ยืนยัน · จบแล้ว = เหลือเส้นจาง · FVG H1 / H4 = จุดสุดอยู่ในช่องทิศเดียวกัน\nSMT = จุดสุด C1 → C2 ที่คู่แรกไม่ทำตาม")
 p3Md = input.string("แพลทินัม", "คู่เทียบที่ 3 ให้เกรด 1/2 · 2/2 (ทอง = เลือก · NAS100 = US30)", options = ["แพลทินัม", "ทองแดง", "ปิด"], group = G3, tooltip = "เงิน / SPX500 ยังเป็นตัวตัดสิน · ตัวที่ 3 ใช้ให้เกรดเท่านั้น ไม่คิดคะแนน A+\n2/2 = สวนทั้ง 2 คู่ · 1/2 = ตัวที่ 3 ไปทางเดียวกับตัวหลัก")
 
@@ -1363,14 +1363,6 @@ f_pdAt(float p, int d, int t) =>
                 f := "OB " + o.f
                 break
     f
-// cache ต่อแท่ง: หลายชั้นใช้จุดสุดเดียวกัน
-var array<float> pdC = array.from(float(na), 0.0, -1.0)   // [ราคา, ผล 1/0, bar_index]
-f_pdC(float p, int d, int t) =>
-    if pdC.get(2) != bar_index or pdC.get(0) != p * d
-        pdC.set(0, p * d)
-        pdC.set(1, f_pdAt(p, d, t) != "" ? 1.0 : 0.0)
-        pdC.set(2, bar_index)
-    pdC.get(1) > 0
 bool trUp = fTr and fbTr and dEr > 0   // V3.1 ตัด Phase ออก (token เกินขีด)
 bool trDn = fTr and fbTr and dEr < 0
 f_toN(float p, int d) => (d * p < d * wto ? 1 : 0) + (d * p < d * tdo ? 1 : 0) + (d * p < d * sto ? 1 : 0)   // V5.1 ราคา p อยู่ใต้ (d 1) / เหนือ (d −1) True Open กี่เส้น
@@ -1468,7 +1460,7 @@ f_ssChk(Smt r, int s, float tO, string tf) =>
     // เช็กโซน (หนัก) เฉพาะเมื่อข้ออื่นผ่านแล้ว · จุดสุดเดิม = ใช้ผลเดิม
     if mg and tr and fLoc and not r.lF and (na(r.pX) or r.pX != r.ext)
         r.pX := r.ext
-        r.pF := f_pdC(s * r.ext, -s, r.e15 + 899999)
+        r.pF := f_pdAt(s * r.ext, -s, r.e15 + 899999) != ""
     bool lc = not fLoc or r.lF or r.pF
     bool pass = mg and lc and tr
     r.fg := pass ? f_fvSs(s * r.ext, -s, tf) : ""
@@ -2786,10 +2778,10 @@ else if (showDash or focus) and barstate.islast
         f_sn("กวาดแล้ววันนี้", f_or(sT), nc, "✓ กวาดจริง · ~ กวาดอ่อน · ↑ ↓ ทะลุ · … รอผล")
         f_sn("Gap ค้าง", f_or(gT), nc, "NDOG / NWOG ที่ยังไม่ปิด (C.E. = กึ่งกลาง)")
     string lx = liN + f_tw(liT)
-    f_sn("ล่าสุด", not lsOK ? "ยังไม่กวาด ERL วันนี้" : (full ? "กวาด ERL " + aS : "") + lsN + (lsQ == 3 ? " ทะลุ" : lsQ == 2 ? " ✓" : lsQ == 4 ? " ~อ่อน" : " …รอยืนยัน") + f_tw(erT) + (na(liT) ? (lsQ == 3 ? "" : "\nยังไม่เติม IRL " + aO) : full ? "\nเติม IRL " + aO + "✓ " + lx : "\nเติม " + lx + " ✓"), nc, "ERL = สภาพคล่องนอกกรอบ (PDH/PDL · PWH/PWL · จันทร์ · Swing) · IRL = FVG H1/H4 หรือ C.E. ของ gap")
+    f_sn("ล่าสุด", not lsOK ? "ยังไม่กวาด ERL วันนี้" : (full ? "กวาด ERL " + aS : "") + lsN + (lsQ == 3 ? " ทะลุ" : lsQ == 2 ? " ✓" : lsQ == 4 ? " ~อ่อน" : " …รอยืนยัน") + f_tw(erT) + (na(liT) ? (lsQ == 3 ? "" : "\nยังไม่เติม IRL " + aO) : full ? "\nเติม IRL " + aO + "✓ " + lx : "\nเติม " + lx + " ✓"), nc, "ERL = PDH/PDL · PWH/PWL · จันทร์ · Swing · IRL = FVG H1/H4 หรือ C.E. ของ gap")
     f_sn("กำลังไป", apS == 0 ? "▲ " + (na(tP.get(0)) ? "—" : f_pt(tN.get(0), tP.get(0))) + "\n▼ " + (na(tP.get(1)) ? "—" : f_pt(tN.get(1), tP.get(1))) : na(tg) ? "ไม่มีเป้าในระยะ" : (tgW == "" ? "" : "ผ่าน " + tgW + "\n") + "→ " + f_pt(tgN, tg) + (pS == -apS and not str.startswith(tgN, "PD") ? "\n→ " + f_pt(apS > 0 ? "PDH" : "PDL", apS > 0 ? dPH : dPL) : ""), hC, "เป้า = ERL ที่ยังไม่กวาดใกล้สุดฝั่งทิศหลัก · ผ่าน = จุดก่อนถึงเป้า (อีกฝั่งของกรอบที่ถูกกวาด / IRL)\nกวาด PDH/PDL ฝั่งตรงข้ามแล้ว = ต่อด้วย PDH/PDL ฝั่งนี้", 3)
-    f_sn("หนุน/สวน", apS == 0 ? "รอทิศรอบวัน" : full ? "หนุน " + str.tostring(sn.get(0)) + "/3" + su.get(0) + "\nสวน " + str.tostring(sn.get(1)) + "/3" + su.get(1) : suT, apS == 0 ? gc : sn.get(1) > sn.get(0) ? f_tc(color.orange) : nc, "เทียบกับทิศหลัก (ไม่คิดคะแนน A+): PDH/PDL = กวาดฝั่งเดียวแล้วมักกลับหาอีกฝั่ง · สัปดาห์ = ทิศรอบสัปดาห์ QT · ADR = เป้าอยู่ในระยะที่เหลือของวันนี้\nไม่มีทิศ = ไม่นับทั้งหนุนและสวน")
-    f_rw(full ? "เช็กลิสต์ A+" : "A+", not apOn ? (liteM1 ? "ปิดบน M1" : "ใช้กราฟ M5–H1") : apS == 0 ? "ยังไม่มีทิศ" : (apS > 0 ? "▲ ซื้อ " : "▼ ขาย ") + str.tostring(apL) + "/5", apS == 0 ? "" : "ยืนยัน " + str.tostring(apC), f_dc(apS), apC == apL ? tU : f_tc(color.orange), "ฝั่งเดียวตามรอบวัน · ✓ ปิดแล้ว · ⏳ กำลังเกิด (ครบ ณ ราคาตอนนี้ แต่แท่ง / Q ยังไม่ปิด = หายได้) · ตัวแรก = ✓ + ⏳", 1)
+    f_sn("หนุน/สวน", apS == 0 ? "รอทิศรอบวัน" : full ? "หนุน " + str.tostring(sn.get(0)) + "/3" + su.get(0) + "\nสวน " + str.tostring(sn.get(1)) + "/3" + su.get(1) : suT, apS == 0 ? gc : sn.get(1) > sn.get(0) ? f_tc(color.orange) : nc, "เทียบกับทิศหลัก (ไม่คิดคะแนน A+): PDH/PDL = กวาดฝั่งเดียวแล้วมักกลับหาอีกฝั่ง · สัปดาห์ = รอบสัปดาห์ QT · ADR = เป้าอยู่ในระยะที่เหลือของวันนี้")
+    f_rw(full ? "เช็กลิสต์ A+" : "A+", not apOn ? (liteM1 ? "ปิดบน M1" : "ใช้กราฟ M5–H1") : apS == 0 ? "ยังไม่มีทิศ" : (apS > 0 ? "▲ ซื้อ " : "▼ ขาย ") + str.tostring(apL) + "/5", apS == 0 ? "" : "ยืนยัน " + str.tostring(apC), f_dc(apS), apC == apL ? tU : f_tc(color.orange), "✓ ปิดแล้ว · ⏳ กำลังเกิด (แท่ง / Q ยังไม่ปิด หายได้) · ตัวแรก = ✓ + ⏳", 1)
     if full
         if apOn
             for k = 0 to 5
