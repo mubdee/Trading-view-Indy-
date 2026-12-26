@@ -352,7 +352,7 @@ f_rollAt(int t, int ms) =>
 
 if p3On
     y = request.security_lower_tf(p3S, chS > 900 ? "15" : timeframe.period, Bx.new(open, high, low, close, time), ignore_invalid_symbol = true)
-    if time >= last_bar_time - 691200000
+    if not na(y) and time >= last_bar_time - 691200000   // V5.9 โบรกไม่มีคู่ที่ 3 = na (เดิม error ทั้งอินดี้)
         for b in y
             int  k = b.t - b.t % 900000
             bool u = f_rollAt(k, 900000)
