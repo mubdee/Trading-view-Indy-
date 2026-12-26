@@ -146,7 +146,7 @@ alFp  = input.bool(true, "1st FVG ใหม่", inline = "a3", group = G7)
 alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤)")
 ctxW  = input.int(120, "บริบทครบ: SSMT/PSP ห่างจากกวาด ERL ไม่เกิน (นาที)", minval = 15, maxval = 720, group = G7)
 
-dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "ย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · หนุน/สวน · A+ · รออะไร · รอบ QT")
+dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7)
 
 G8 = "⑧ โซนแคบ 6 ชม. · C2"
 qzBx = input.bool(true, "กล่องโซนแคบ (รอบวันบอกทิศ → รอบ 6 ชม. บีบโซน)", group = G8, tooltip = "ขอบใน = เส้นที่ถูกกวาด / เนื้อแท่ง M15 เอาที่แคบกว่า\nหาย: M15 ปิดเลยขอบนอก · 6 ชม. สวนรอบวัน · รอบวันเปลี่ยนทิศ · ขึ้นวันใหม่ · จาง = แตะแล้ว")
@@ -1099,17 +1099,14 @@ if chS <= 3600 and not liteM1
         s6ok := not na(s6)
         s6 := na
     for b in bs   // V5.9 ไส้ rollover = เนื้อแท่ง
-        bool  u  = f_rollAt(b.t, math.min(chS, 900) * 1000)
-        float hh = u ? math.max(b.o, b.c) : b.h
-        float ll = u ? math.min(b.o, b.c) : b.l
+        bool u = f_rollAt(b.t, math.min(chS, 900) * 1000)
         if na(s6)
-            s6 := Bx.new(b.o, hh, ll, b.c, b.t, b.po, b.pc)
-        else
-            s6.h  := math.max(s6.h, hh)
-            s6.l  := math.min(s6.l, ll)
-            s6.c  := b.c
-            s6.po := nz(s6.po, b.po)
-            s6.pc := nz(b.pc, s6.pc)
+            s6 := Bx.new(b.o, b.o, b.o, b.c, b.t)
+        s6.h  := math.max(s6.h, u ? b.c : b.h)
+        s6.l  := math.min(s6.l, u ? b.c : b.l)
+        s6.c  := b.c
+        s6.po := nz(s6.po, b.po)
+        s6.pc := nz(b.pc, s6.pc)
 string psNew = ""
 
 // ═══════════════════════════ ERL: PDH/PDL · PWH/PWL · วันจันทร์ · Swing · EQH/EQL (17 18 19 21 42 45) ═══════════════════════════
@@ -1906,7 +1903,6 @@ if calcOK
                         rtCh := true
                     if fPsInv and -qz.d * b.c > qz.pw
                         qz.ps := ""
-                        qz.pw := na
                     if dD != 0 and d6 == dD and (qz.d == 0 or qz.x != h.x)
                         qz   := Qz.new(dD, h.x, f_qzN(h.x, -dD * (dD < 0 ? h.H : h.L), h.xb), h.xt)
                         rtCh := true
@@ -2339,8 +2335,9 @@ string tgW = ""
 array<string> su = array.from("", "")   // หนุน · สวน
 array<int>    sn = array.from(0, 0)
 string suT = ""
-bool   wkF = wkOn and dayofweek(time + 21600000, NY) == dayofweek.friday   // V5.8 ศุกร์ = นอกรอบสัปดาห์ (มักดึงกลับหา TWO)
+bool   wkF = wkOn and dw == dayofweek.friday   // V5.8 ศุกร์ = นอกรอบสัปดาห์ (มักดึงกลับหา TWO)
 bool   wkX = wkD * apS < 0 and not wkF   // V5.6 รอบวันสวนรอบสัปดาห์
+string wkT = wkX ? " ⚠ สวนสัปดาห์" : wkF ? " · ศุกร์ ระวังกลับ TWO" : ""
 if barstate.islast and chS <= 86400
     // ERL ที่ยังไม่ถูกกวาด · กวาดแล้ววันนี้
     array<float>  eP = array.new<float>()
@@ -2427,7 +2424,7 @@ if false and (pairRd or barstate.isconfirmed)
         apLk := apK
         apCk := apC == 5 ? apK : apCk
     if am != ""
-        am += apS == 0 ? "" : "ทิศหลัก " + (apS > 0 ? "▲ " : "▼ ") + suT + (wkX ? " · ⚠ สวนสัปดาห์" : wkF ? " · ศุกร์ ระวังดึงกลับหา TWO" : "") + "\n"
+        am += apS == 0 ? "" : "ทิศหลัก " + (apS > 0 ? "▲ " : "▼ ") + suT + wkT + "\n"
         lgA.push(str.tostring(int(time / 1000)) + "~" + am)
 
 // ===== TEST SIG =====
