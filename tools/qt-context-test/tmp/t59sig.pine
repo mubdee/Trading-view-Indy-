@@ -192,7 +192,7 @@ rbH.set(bar_index % 900, high)
 rbL.set(bar_index % 900, low)
 // เวลาแท่งล่าสุดในช่วง [t0, t1) ที่ทำราคา p · md: 1 = High · -1 = Low · ไม่เจอ = na
 var int t1st = time
-f_xAt(float p, int t0, int t1, int md) =>
+f_xAt(series float p, series int t0, series int t1, series int md) =>
     int r = na
     if not na(p) and not na(t0) and t1 > t1st   // V5.0.7 จบก่อนแท่งแรกของกราฟ = ไม่ต้องหา
         for k = 0 to 899
@@ -566,7 +566,7 @@ f_kp() =>
     int d = time_close - time
     last_bar_time - 86400000 * (d < 3600000 ? 8 : calcD * (d <= 3600000 ? 2 : d <= 14400000 ? 4 : 18))
 // MSNR (A · V) + QM + Swing (ไส้) ของ TF นั้น
-f_msE(bool on) =>
+f_msE(series bool on) =>
     // MSNR แบบกราฟ Line: A / V = จุดสูง / ต่ำของราคาปิด · QM ใช้ swing ราคาปิดเช่นกัน · ph / pl (ไส้) ใช้กับ ERL
     // on = false: TF นี้ไม่ได้ใช้บนกราฟนี้ · ข้ามการคำนวณ (ลดเวลา)
     float pa = na
@@ -883,7 +883,7 @@ var array<Oz> oz = array.new<Oz>()
 var float ozU = 1e300   // ขอบที่ต้องเช็กใกล้สุด บน / ล่าง
 var float ozD = 0.0
 var string obTfC = f_tfn(int(chS / 60))
-f_obAdd(bool sp, float t, float b, int x, string tf) =>
+f_obAdd(series bool sp, series float t, series float b, series int x, series string tf) =>
     if oz.size() > 0
         for i = oz.size() - 1 to 0
             Oz o = oz.get(i)
@@ -2182,7 +2182,7 @@ f_ctx() =>
 // V5.1 A+ 5 ข้อแบบ QT (แท่งล่าสุด): ① True Open ② รอบวัน = ทิศ ③ รอบ 6 ชม. = โซนแคบ ④ SSMT ⑤ PSP ที่ขอบโซน · ★ เสริม (ไม่นับ)
 // V4.7 คืนข้อความรายข้อ: ขึ้นต้น ✓ = ผ่าน · "รอ…" = ต้องรออะไร
 f_tw(int t) => na(t) ? "" : str.format_time(t - t % 900000, t >= dayT ? " HH:mm" : " dd/MM", "Asia/Bangkok")
-f_j(string a, string b, string sp = " · ", int n = 22) => a == "" or b == "" ? a + b : a + (str.length(a + b) > (str.contains(a, "\n") ? n * 2 : n) ? "\n" : sp) + b   // ยาวเกิน n ตัวอักษร = ขึ้นบรรทัดใหม่
+f_j(series string a, series string b, series string sp = " · ", series int n = 22) => a == "" or b == "" ? a + b : a + (str.length(a + b) > (str.contains(a, "\n") ? n * 2 : n) ? "\n" : sp) + b   // ยาวเกิน n ตัวอักษร = ขึ้นบรรทัดใหม่
 int apD = int(nyR / 360)   // Q วัน · Q 6 ชม. ตอนนี้
 int apQ = int(nyR % 360 / 90)
 f_ly(int i, int d) => d > 0 ? LY.get(i).bu : LY.get(i).be

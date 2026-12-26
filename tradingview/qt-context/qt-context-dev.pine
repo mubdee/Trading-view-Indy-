@@ -192,7 +192,7 @@ rbH.set(bar_index % 900, high)
 rbL.set(bar_index % 900, low)
 // เวลาแท่งล่าสุดในช่วง [t0, t1) ที่ทำราคา p · md: 1 = High · -1 = Low · ไม่เจอ = na
 var int t1st = time
-f_xAt(float p, int t0, int t1, int md) =>
+f_xAt(series float p, series int t0, series int t1, series int md) =>
     int r = na
     if not na(p) and not na(t0) and t1 > t1st   // V5.0.7 จบก่อนแท่งแรกของกราฟ = ไม่ต้องหา
         for k = 0 to 899
@@ -566,7 +566,7 @@ f_kp() =>
     int d = time_close - time
     last_bar_time - 86400000 * (d < 3600000 ? 8 : calcD * (d <= 3600000 ? 2 : d <= 14400000 ? 4 : 18))
 // MSNR (A · V) + QM + Swing (ไส้) ของ TF นั้น
-f_msE(bool on) =>
+f_msE(series bool on) =>
     // MSNR แบบกราฟ Line: A / V = จุดสูง / ต่ำของราคาปิด · QM ใช้ swing ราคาปิดเช่นกัน · ph / pl (ไส้) ใช้กับ ERL
     // on = false: TF นี้ไม่ได้ใช้บนกราฟนี้ · ข้ามการคำนวณ (ลดเวลา)
     float pa = na
@@ -883,7 +883,7 @@ var array<Oz> oz = array.new<Oz>()
 var float ozU = 1e300   // ขอบที่ต้องเช็กใกล้สุด บน / ล่าง
 var float ozD = 0.0
 var string obTfC = f_tfn(int(chS / 60))
-f_obAdd(bool sp, float t, float b, int x, string tf) =>
+f_obAdd(series bool sp, series float t, series float b, series int x, series string tf) =>
     if oz.size() > 0
         for i = oz.size() - 1 to 0
             Oz o = oz.get(i)
@@ -2182,7 +2182,7 @@ f_ctx() =>
 // V5.1 A+ 5 ข้อแบบ QT (แท่งล่าสุด): ① True Open ② รอบวัน = ทิศ ③ รอบ 6 ชม. = โซนแคบ ④ SSMT ⑤ PSP ที่ขอบโซน · ★ เสริม (ไม่นับ)
 // V4.7 คืนข้อความรายข้อ: ขึ้นต้น ✓ = ผ่าน · "รอ…" = ต้องรออะไร
 f_tw(int t) => na(t) ? "" : str.format_time(t - t % 900000, t >= dayT ? " HH:mm" : " dd/MM", "Asia/Bangkok")
-f_j(string a, string b, string sp = " · ", int n = 22) => a == "" or b == "" ? a + b : a + (str.length(a + b) > (str.contains(a, "\n") ? n * 2 : n) ? "\n" : sp) + b   // ยาวเกิน n ตัวอักษร = ขึ้นบรรทัดใหม่
+f_j(series string a, series string b, series string sp = " · ", series int n = 22) => a == "" or b == "" ? a + b : a + (str.length(a + b) > (str.contains(a, "\n") ? n * 2 : n) ? "\n" : sp) + b   // ยาวเกิน n ตัวอักษร = ขึ้นบรรทัดใหม่
 int apD = int(nyR / 360)   // Q วัน · Q 6 ชม. ตอนนี้
 int apQ = int(nyR % 360 / 90)
 f_ly(int i, int d) => d > 0 ? LY.get(i).bu : LY.get(i).be
@@ -2467,9 +2467,9 @@ f_in(array<float> d, float v, int n) =>
     c < n
 f_zd(float t, float b) => b >= close ? b - close : math.min(t - close, -1e-9)   // ระยะถึงโซน (อยู่ในโซน = ฝั่งใต้ ระยะ 0)
 // V4.0 กล่อง / เส้นกลาง ชั่วคราว (สร้างใหม่ทุกรอบวาด)
-f_bx(int x, float t, float b, color c, int tr, color bc, string tx, string ha, string va) => tmpBx.push(box.new(x, t, xR, b, xloc = xloc.bar_time, bgcolor = color.new(c, tr), border_color = bc, text = tx, text_size = size.tiny, text_color = color.new(c, 30), text_halign = ha, text_valign = va))
+f_bx(series int x, series float t, series float b, series color c, series int tr, series color bc, series string tx, series string ha, series string va) => tmpBx.push(box.new(x, t, xR, b, xloc = xloc.bar_time, bgcolor = color.new(c, tr), border_color = bc, text = tx, text_size = size.tiny, text_color = color.new(c, 30), text_halign = ha, text_valign = va))
 // V5.0.4 ป้ายที่จุดสุดเดียวกัน (ราคาเท่ากัน) = รวมเป็นป้ายเดียว เช่น "SSMT 6ชม. · วัน ✓ · PSP M15"
-f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) =>
+f_tg(series int x, series float y, series string t, series string st, series color c, series string xl = xloc.bar_time) =>
     bool nw = true
     string n = " " + str.replace(t, "SSMT ", "")
     string m = str.replace(str.replace(n, " ✓", ""), " …", "")   // V5.0.6 มีชื่อนี้แล้ว = เปลี่ยนสถานะ ไม่ต่อซ้ำ
@@ -2482,8 +2482,8 @@ f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) =>
                 l.set_textcolor(c)
     if nw
         tmpLb.push(label.new(x, y, t, xloc = xl, style = st, color = #00000000, textcolor = c, size = size.tiny))
-f_tl(int x1, float y1, int x2, float y2, color c, string st) => tmpLn.push(line.new(x1, y1, x2, y2, xloc = xloc.bar_time, color = c, style = st))
-f_cl(int x, float y, color c, string st) => f_tl(x, y, xR, y, c, st)
+f_tl(series int x1, series float y1, series int x2, series float y2, series color c, series string st) => tmpLn.push(line.new(x1, y1, x2, y2, xloc = xloc.bar_time, color = c, style = st))
+f_cl(series int x, series float y, series color c, series string st) => f_tl(x, y, xR, y, c, st)
 // MSNR (A · V · RBS · SBR) และ QM แยกกลุ่ม: กลุ่มละ msN เส้นที่ยังไม่ใช้ ใกล้ราคา เหนือ / ใต้ + ที่ใช้แล้ววันนี้ (สูงสุด 4)
 f_msCut(bool qm, bool up) =>
     array<float> d = array.new<float>()
@@ -2652,15 +2652,13 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
                         f_tg(r.ln.get_x2(), r.ln.get_y2(), "SSMT " + r.nm + r.fg + (r.ok ? " ✓" : " …") + f_g3(r, up ? 1 : -1, y.i, timenow) + (na(r.pw) ? "" : " +PSP"), up ? label.style_label_down : label.style_label_up, c, xloc.bar_index)
     f_v31Draw()
     if obOn and oz.size() > 0
-        if obC
-            f_obDraw(obTfC)
-        if ob15 and obM
-            f_obDraw("M15")
+        for i = 0 to 1
+            if i == 0 ? obC : ob15 and obM
+                f_obDraw(i == 0 ? obTfC : "M15")
     if fvOn and fv.size() > 0
-        if fvH1
-            f_fvDraw("H1")
-        if fvHi
-            f_fvDraw(hiN)
+        for i = 0 to 1
+            if i == 0 ? fvH1 : fvHi
+                f_fvDraw(i == 0 ? "H1" : hiN)
     if fpOn and h1OK
         for [k, f] in FP
             if f.dy == dId and not na(f.x) and na(f.us)
@@ -2747,12 +2745,12 @@ f_dc(int d) => d > 0 ? tU : d < 0 ? tD : nc
 f_cs(string s) => str.contains(s, "✓") ? tU : str.contains(s, "⏳") ? oC : gc
 f_ca(string s) => str.contains(s, "▲") ? tU : str.contains(s, "▼") ? tD : nc
 f_or(string s) => s == "" ? "—" : s
-f_rw(string h, string a, string b, color ca, color cb, string t, int k = 0) => DR.push(Dr.new(h, a, b, ca, cb, k, t))
+f_rw(series string h, series string a, series string b, series color ca, series color cb, series string t, series int k = 0) => DR.push(Dr.new(h, a, b, ca, cb, k, t))
 f_hd(string h, string a, string b) => f_rw(h, a, b, f_ca(a), f_ca(b), "", 1)
-f_sn(string h, string a, color c, string t, int k = 2) => f_rw(h, a, "", c, c, t, k)
+f_sn(series string h, series string a, series color c, series string t, series int k = 2) => f_rw(h, a, "", c, c, t, k)
 
 
-f_cel(int c0, int c1, int r, string t, color c, int z, color bg, string al, string tt, bool b) =>
+f_cel(series int c0, series int c1, series int r, series string t, series color c, series int z, series color bg, series string al, series string tt, series bool b) =>
     td.cell(c0, r, t, text_color = c, text_size = z, bgcolor = bg, text_halign = al, text_valign = text.align_top, tooltip = tt, text_formatting = b ? text.format_bold : text.format_none)
     if c1 > c0
         td.merge_cells(c0, r, c1, r)
