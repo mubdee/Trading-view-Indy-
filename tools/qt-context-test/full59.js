@@ -1,0 +1,5 @@
+// รวมตัวตรวจทุกส่วน ณ เวลา T (กราฟ M15 รุ่น VT): K (SSMT PSP สัปดาห์ ① ④ ⑤) · SNAP (② ③ C2 FVG ERL เป้า ADR เวลา Chain) · CK (เส้น MSNR/QM · เส้นหลัก · กล่อง)
+window.FULL = (sy, T, V) => { const o = {n: 0, bad: []}, add = (g, r, n) => { o.n += n; for (const x of r) o.bad.push(g + ': ' + x); }; const f = (g, fn) => { try { fn(); } catch (e) { o.bad.push(g + ' ERR ' + String(e.stack).slice(0, 200)); } };
+  f('K', () => { const r = K.chk(sy, T, V); add('K', r.bad, r.n); }); f('SN', () => { const r = SNAP.chk(sy, T, V); add('SN', r.bad, r.ok + r.bad.length); }); f('RW', () => { const r = SNAP.rows(sy, T, V); add('RW', r.bad, r.ok + r.bad.length); });
+  f('MS', () => { const r = CK.ms(sy, 15, V, T); add('MSNR', r.bad, r.n); add('MSNRขาด', r.miss.slice(0, 3), r.miss.length); }); f('MN', () => { const r = CK.main(sy, 15, V, T); add('เส้น', r.bad, r.n); add('เส้นไม่รู้จัก', r.unk, r.unk.length); }); f('BX', () => { const r = CK.box(sy, 15, V, T); add('กล่อง', r.bad, Object.values(r.n).reduce((a, b) => a + b, 0) + r.bad.length); });
+  return o; };

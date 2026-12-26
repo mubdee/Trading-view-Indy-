@@ -54,7 +54,7 @@ window.CK = (() => {
     let p = d - 1; while (!(H(U(p, 0), U(p + 1, 0))[0] > 0)) p--; let mo = d; while (wd(mo) !== 1) mo--;
     const PD = H(U(p, 0), U(p + 1, 0)), PW = H(U(mo - 7, 0), U(mo, 0)), MO = H(U(mo, 0), Math.min(T, U(mo + 1, 0))), TD = R(d, 0, 1440), a = adr(sy, T), m = mn(T - 1);
     const op = t => { const x = fine(sy, t, T)[0]; return x ? x[1] : NaN; }, q6 = Math.floor(m / 360) * 360;
-    const E = {PDH: PD[0], PDL: PD[1], PWH: PW[0], PWL: PW[1], 'H จันทร์': MO[0], 'L จันทร์': MO[1], TWO: op(U(mo + 1, 0)), TDO: op(U(d, 360)), 'Q1 H': R(d, 0, 360)[0], 'Q1 L': R(d, 0, 360)[1], 'Asia H': R(d, 120, 360)[0], 'Asia L': R(d, 120, 360)[1], 'ADR↑': TD[1] + a, 'ADR↓': TD[0] - a, TSO: op(U(d, q6 + 90))};
+    const E = {PDH: PD[0], PDL: PD[1], PWH: PW[0], PWL: PW[1], 'H จันทร์': MO[0], 'L จันทร์': MO[1], TWO: op(U(mo + 1, 0)), TDO: op(U(d, 360)), 'Asia Q1 H': R(d, 0, 360)[0], 'Asia Q1 L': R(d, 0, 360)[1], 'Asia H': R(d, 120, 360)[0], 'Asia L': R(d, 120, 360)[1], 'ADR↑': TD[1] + a, 'ADR↓': TD[0] - a, TSO: op(U(d, q6 + 90))};
     const sw = {}; for (const f of [60, 240]) { const B = D(sy, f); let n = 0; while (n < B.length && end(B, n, f) <= T - SEC[ct]) n++; sw[f] = []; for (const s of [2, 3]) for (let j = 3; j + 3 < n; j++) { const g = s === 2 ? 1 : -1; let ok = true; for (let k = 1; k <= 3; k++) if (g * B[j - k][s] > g * B[j][s] || g * B[j + k][s] >= g * B[j][s]) ok = false; if (ok) sw[f].push([s, B[j][s], end(B, j + 3, f)]); } }
     // EQ DR: swing H4 ล่าสุด + ขยายตามราคา
     const B4 = D(sy, 240), ev = []; { let n = 0; while (n < B4.length && end(B4, n, 240) <= T - SEC[ct]) n++; for (const x of sw[240]) ev.push(x); ev.sort((x, y) => x[2] - y[2]); }
