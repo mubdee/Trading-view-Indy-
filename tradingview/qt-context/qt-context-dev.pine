@@ -2,7 +2,7 @@
 // QT CONTEXT — ตัวช่วยตัดสินใจ ICT/QT (ไม่มีจุดเข้า): เวลา QT · SSMT · PSP · OB · MSNR · QM · ERL/IRL · Dashboard วันนี้
 // ข้อที่ผู้ใช้เลือก: 1 3 4 8 11 12 13 14 15 17 18 19 20 21 24 25 26 30 33 41 42 43 44 45 46
 // ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้วเท่านั้น (ไม่ repaint) · V5.0 ทุกกราฟ M1–H1 ใช้เครื่องเดียวกัน: ประวัติ D/H4/H1/M15 ชุดเดียว → ไล่ทีละแท่ง M15 → ผลเท่ากันทุกกราฟ
-indicator("QT CONTEXT V5.7", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
+indicator("QT CONTEXT V5.8", overlay = true, max_lines_count = 300, max_boxes_count = 220, max_labels_count = 200, calc_bars_count = 950, behind_chart = false)
 var int zT0 = timenow   // เวลาคำนวณ: ดูใน tooltip ของหัวตาราง (แพลนฟรีเกิน 500 ms = ไม่ขึ้น)
 varip int zMs = 0
 max_bars_back(time, 5000)   // V5.0.6 เส้น / ป้าย SSMT อ้างแท่งเก่า (xloc.bar_index): ไม่ตั้ง = แท่งสดใหม่ error ทั้งตัว
@@ -24,7 +24,6 @@ toLine = input.bool(true, "เส้น True Open", group = G2)
 G3 = "③ SSMT · PSP"
 pAuto  = input.bool(true, "เลือกคู่อัตโนมัติ (ทอง↔เงิน · NAS100↔SPX500 · NQ↔ES · GC↔SI)", group = G3)
 pIn    = input.symbol("OANDA:XAGUSD", "คู่เทียบ (ใช้เมื่อปิดอัตโนมัติ)", group = G3)
-pInv   = input.bool(false, "คู่สวนทาง (เช่น DXY)", group = G3)
 lyW    = input.bool(false, "SSMT ชั้นสัปดาห์ (เทียบวันต่อวัน)", group = G3)
 lyD    = input.bool(true, "SSMT ชั้นวัน (เทียบ Q 6 ชม.)", group = G3)
 lyS    = input.bool(true, "SSMT ชั้น 6 ชม. (เทียบ Q 90 น.)", group = G3)
@@ -42,18 +41,18 @@ G3F = "③ ตัวกรอง SSMT · PSP (ไม่ผ่าน = ไม่�
 fMag   = input.bool(true, "SSMT: ฝั่งที่นำต้องทะลุจุดเดิม ≥ (× ATR M15 ≈ 6% ADR)", inline = "f1", group = G3F)
 fMagK  = input.float(0.1, "", minval = 0, step = 0.05, inline = "f1", group = G3F)
 fRoll  = input.bool(true, "ไม่นับไส้ช่วง rollover NY 16:45–18:15 (SSMT ใช้ body · PSP แท่งนั้นไม่นับ)", group = G3F)
-fLoc   = input.bool(true, "ต้องกวาด PDH/PDL·PWH/PWL·Asia (Q1)·จันทร์ หรืออยู่ที่ FVG H1/H4 ทิศเดียวกัน ห่าง ≤ (× ATR M15 ≈ 6% ADR · ทุก TF เท่ากัน)", inline = "f4", group = G3F)
+fLoc   = input.bool(true, "ต้องกวาด PDH/PDL·PWH/PWL·Asia (Q1)·จันทร์·Swing H1/H4 หรืออยู่ที่ FVG H1/H4 ทิศเดียวกัน ห่าง ≤ (× ATR M15 ≈ 6% ADR · ทุก TF เท่ากัน)", inline = "f4", group = G3F)
 fLocK  = input.float(0.3, "", minval = 0, step = 0.05, inline = "f4", group = G3F)
 fHi    = input.bool(true, "โซนที่นับ (SSMT · PSP · ★ ของ A+): เฉพาะ FVG H1/H4 → ทุกกราฟตรงกัน", group = G3F, tooltip = "ปิด = รวม OB ที่กราฟนั้นมีด้วย (M5 กับ M15 จะเห็นไม่เท่ากัน)\nMSNR/QM = วาดเส้นอย่างเดียว")
 qzCap  = input.bool(true, "โซนแคบ ⑧: กว้างเกิน (× ATR M15 ≈ 6% ADR) = เหลือครึ่งนอกของไส้", inline = "f5", group = G3F)   // V5.1 แทนช่องเดิมของ CISD (ลำดับ input ไม่เลื่อน)
 qzCapK = input.float(0.5, "", minval = 0.1, step = 0.1, inline = "f5", group = G3F)
 fInv   = input.bool(true, "SSMT จบเมื่อแท่ง M15 ปิดเลยจุดสุด (ฝั่งนำ) / จุดเดิม (ฝั่งตาม)", group = G3F)
 fTr    = input.bool(true, "SSMT สวนวันเทรนด์ (ER20 ≥ ค่าใน ⑤) = ไม่นับ (ยกเว้นฝั่งทิศหลัก)", group = G3F)
-fWick  = input.bool(true, "PSP: ไส้ฝั่งจุดสุด ≥ (× ช่วงแท่ง)", inline = "f9", group = G3F)
+fWick  = input.bool(true, "PSP: ไส้ฝั่งจุดสุด ≥ (× ช่วงแท่ง · ไม่ใช้ที่จุดสุด SSMT)", inline = "f9", group = G3F)
 fWickK = input.float(0.4, "", minval = 0, maxval = 1, step = 0.05, inline = "f9", group = G3F)
 fPsInv = input.bool(true, "PSP จบเมื่อแท่ง M15 ปิดเลยไส้ PSP", group = G3F)
 fPsOpp = input.bool(true, "PSP สวนทาง SSMT ที่ยังอยู่ (ไม่มีทางเดียวกัน) = ไม่นับ", group = G3F)
-psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง", minval = 3, maxval = 50, group = G3)
+psLen  = input.int(10, "PSP = จุดสุดใหม่ของ N แท่ง (ที่จุดสุด SSMT = สวิง 3 แท่ง)", minval = 3, maxval = 50, group = G3)
 psAge  = input.int(12, "PSP หมดอายุหลัง (แท่งของ TF นั้น · 6 ชม. ไม่เกิน 8) · 0 = ไม่หมด", minval = 0, maxval = 200, group = G3)
 psFar  = input.float(0.5, "ซ่อน PSP ที่ห่างราคาเกิน (× ADR) · 0 = แสดงทั้งหมด", minval = 0, step = 0.1, group = G3)
 psCf   = input.bool(true, "PSP รอแท่งถัดไปยืนยัน (แท่งถัดไปไม่ทำจุดสุดใหม่)", group = G3, tooltip = "เปิด = ช้าลง 1 แท่ง แต่กัน PSP ซ้ำตอนราคาไปต่อ · ปิด = ขึ้นทันทีที่แท่ง PSP ปิด")
@@ -141,12 +140,12 @@ cTO = input.color(color.orange, "True Open", inline = "c", group = G7)
 cQ1 = input.color(color.gray, "Q1", inline = "c", group = G7)
 alErl = input.bool(true, "Alert กวาด ERL", inline = "a1", group = G7)
 alIrl = input.bool(true, "เข้า IRL", inline = "a1", group = G7)
-alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7, tooltip = "SSMT ✓ / PSP แจ้งทันทีที่รู้ผล · อย่างอื่นแจ้งตอนแท่งกราฟปิด")
+alSs  = input.bool(true, "SSMT ใหม่", inline = "a2", group = G7, tooltip = "เฉพาะ SSMT ที่ตรงทิศหลัก · SSMT ✓ / PSP แจ้งทันทีที่รู้ผล · อย่างอื่นแจ้งตอนแท่งกราฟปิด")
 alPs  = input.bool(true, "PSP ใหม่", inline = "a2", group = G7)
 alFp  = input.bool(true, "1st FVG ใหม่", inline = "a3", group = G7)
 alCtx = input.bool(true, "บริบทครบ", inline = "a3", group = G7, tooltip = "กวาด ERL จริงใน killzone (ถึง 1 ชม. หลังจบ) + SSMT ✓ / PSP ทิศเดียวกัน + A+ ยืนยัน ≥ 4/5 · ต้องเปิด \"แยกกวาดจริง / ทะลุ\" (⑤)")
 ctxW  = input.int(120, "บริบทครบ: SSMT/PSP ห่างจากกวาด ERL ไม่เกิน (นาที)", minval = 15, maxval = 720, group = G7)
-focus  = input.bool(false, "โหมดโฟกัส: กราฟแสดงแค่ True Open · ERL/IRL ใกล้สุดฝั่งละ 1 · SSMT · กล่อง Q วัน", group = G7, tooltip = "Dashboard / Alert ยังคำนวณครบ")
+
 dashMd = input.string("เต็ม", "Dashboard แบบ", options = ["เต็ม", "ย่อ (มือถือ)"], group = G7, tooltip = "ย่อ = เป้า · PDH/PDL · ล่าสุด · กำลังไป · หนุน/สวน · A+ · รออะไร · รอบ QT")
 
 G8 = "⑧ โซนแคบ 6 ชม. · C2"
@@ -333,12 +332,7 @@ f_pA(string a, string b, string e) => str.contains(tkr, a) ? pre + ":" + str.rep
 string pAu = f_pA("XAU", "XAG", f_pA("NAS100", "SPX500", f_pA("US100", "US500", rt == "NQ" ? "CME_MINI:ES1!" : rt == "MNQ" ? "CME_MINI:MES1!" : rt == "ES" ? "CME_MINI:NQ1!" : rt == "MES" ? "CME_MINI:MNQ1!" : rt == "GC" ? "COMEX:SI1!" : rt == "MGC" ? "COMEX:SIL1!" : rt == "SI" ? "COMEX:GC1!" : "")))
 bool   pNo  = pAuto and pAu == ""   // V5.0.1 ไม่มีคู่ที่ถูกต้อง = ปิด SSMT · PSP (เดิมเทียบเงินทุกตลาด)
 string pSym = pNo ? "NONE:NONE" : pAuto ? pAu : pIn
-bool   pFlip = not (pAuto and pAu != "") and pInv
-[pO0, pH0, pL0, pC0, pT0] = request.security(pSym, liteM1 ? "D" : timeframe.period, [open, high, low, close, time], ignore_invalid_symbol = true)
-float pO = pFlip ? -pO0 : pO0
-float pH = pFlip ? -pL0 : pH0
-float pL = pFlip ? -pH0 : pL0
-float pC = pFlip ? -pC0 : pC0
+[pO, pH, pL, pC, pT0] = request.security(pSym, liteM1 ? "D" : timeframe.period, [open, high, low, close, time], ignore_invalid_symbol = true)
 bool pairOK = not na(pC) and not na(pH) and not na(pL)
 bool pairBar = pairOK and (liteM1 or pT0 == time)
 // V5.7 คู่เทียบที่ 3: เก็บเป็นแท่ง M15 (ไส้ช่วง rollover ใช้เนื้อแท่งเหมือน SSMT) · ใช้ให้เกรดเท่านั้น
@@ -404,6 +398,8 @@ type Smt
     string fg    = ""      // V5.0.6 " FVG H1" = จุดสุดอยู่ในช่องทิศเดียวกัน
     int   qs     = na      // V5.7 เวลาเริ่ม Q ที่เกิด
     string gd    = ""      // V5.7 เกรดตอน Q ปิด (ข้อความแจ้งเตือน)
+    bool  mn     = false   // V5.8 ตัวเด่น: ตรงทิศหลัก และจุดสุดไม่อยู่ใน Asia (ไม่เด่น = จาง ไม่แจ้งเตือน ไม่นับ ④)
+    float pw     = na      // V5.8 ไส้ PSP ที่ยืนยันจุดสุดนี้ (+PSP) · จุดสุดใหม่ / M15 ปิดเลยไส้ = หาย
 type Ly
     Sd  hi
     Sd  lo
@@ -421,6 +417,7 @@ f_ssKl(Smt r) =>
         ssNw.push(r.copy())
     r.ln := na
 f_qL(int i) => i == 0 ? 86400000 : i == 1 ? 21600000 : i == 2 ? 5400000 : 1350000   // ความยาว Q ของชั้น
+f_ft(bool u, int d) => (u ? " แข็ง" : " อ่อน") + (u == (d > 0) ? " หนุน" : " ค้าน")   // V5.8 ซื้อ (d 1) ควรแข็ง · ขาย ควรอ่อน
 // V5.7 เกรด: 2/2 = ตัวที่ 3 อยู่ฝั่งเดียวกับคู่แรก (ตัวหลักสวนทั้งคู่) · te = นับถึงก่อนเวลานี้ · s 1 ▼ / −1 ▲
 f_g3(Smt r, int s, int i, int te) =>
     float x3 = na   // จุดสุดตั้งแต่ Q ที่เกิด · จุดสุดของ Q ก่อน (Q ใกล้สุดที่มีแท่ง)
@@ -435,7 +432,7 @@ f_g3(Smt r, int s, int i, int te) =>
                 int k = int((r.qs - b.t - 1) / f_qL(i))
                 r3 := k == p ? f_mx(r3, v) : v
                 p  := k
-    (na(x3 - r3) ? "" : (x3 > r3) == (r.px > r.rP) ? " 2/2" : " 1/2") + ((r.mx > r.rM) == (s > 0) ? " แข็ง" : " อ่อน")
+    (na(x3 - r3) ? "" : (x3 > r3) == (r.px > r.rP) ? " 2/2" : " 1/2") + f_ft((r.mx > r.rM) == (s > 0), -s)
 // V5.0.6 Q ปิด: ตัดสินด้วยผล ณ แท่งสุดท้ายของ Q ก่อนรับแท่งแรกของ Q ใหม่ (ไม่ผ่าน = ทิ้ง ไม่เช็กซ้ำ) · คืน true = เพิ่ง ✓
 f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
     bool  nw  = roll and r.st == 1 and r.pv and not r.nb
@@ -473,6 +470,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
             else if mh > r.ext
                 r.ext    := mh
                 r.e15    := t15
+                r.pw     := na
                 r.lF     := false   // V4.6 และต้องปิดกลับในเส้น ERL ใหม่ (ป้าย L)
                 if not na(r.ln)
                     r.ln.set_xy2(bar_index, s * mh)
@@ -499,6 +497,7 @@ f_side(Sd d, Smt r, int s, bool roll, int uid, int li, int qi, Bx b, bool rb) =>
                 r.left   := ssLife
                 r.tN     := 0
                 r.pv     := false
+                r.pw     := na
                 r.nm     := li == 0 ? "W" : li == 1 ? "วัน" : li == 2 ? "6ชม." : "90น."
                 if ssLine and not na(d.xBP)
                     r.ln := line.new(d.xBP, s * d.mP, d.xB, s * d.m, color = #00000000, width = li == 0 ? 2 : 1, style = li >= 2 ? (li == 2 ? line.style_dashed : line.style_dotted) : line.style_solid)
@@ -839,7 +838,6 @@ else
     request.security_lower_tf(pSym, "15", [open, high, low, close, time], ignore_invalid_symbol = true)
 else
     [nA, nA, nA, nA, nT]
-f_fl(float a, float b) => pFlip ? -b : a   // คู่สวนทาง = กลับด้าน
 array<Bx> bs = array.new<Bx>()
 array<Bx> cl = array.new<Bx>()
 if e7Lt
@@ -848,17 +846,17 @@ if e7Lt
             Bx  b = Bx.new(l15o.get(j), l15h.get(j), l15l.get(j), l15c.get(j), l15t.get(j))
             int q = na(p15t) ? -1 : p15t.indexof(b.t)
             if q >= 0
-                b.po := f_fl(p15o.get(q), p15o.get(q))
-                b.pc := f_fl(p15c.get(q), p15c.get(q))
-                b.ph := f_fl(p15h.get(q), p15l.get(q))
-                b.pl := f_fl(p15l.get(q), p15h.get(q))
+                b.po := p15o.get(q)
+                b.pc := p15c.get(q)
+                b.ph := p15h.get(q)
+                b.pl := p15l.get(q)
             bs.push(b)
             if j < l15c.size() - 1 or barstate.isconfirmed
                 cl.push(b)
 else
     bs.push(pairBar ? Bx.new(open, high, low, close, time, pO, pC, pH, pL) : Bx.new(open, high, low, close, time))
     if m15New and not na(u15.c)
-        cl.push(pM15t == u15.t ? Bx.new(u15.o, u15.h, u15.l, u15.c, u15.t, f_fl(pM15o, pM15o), f_fl(pM15c, pM15c)) : Bx.new(u15.o, u15.h, u15.l, u15.c, u15.t))
+        cl.push(pM15t == u15.t ? Bx.new(u15.o, u15.h, u15.l, u15.c, u15.t, pM15o, pM15c) : Bx.new(u15.o, u15.h, u15.l, u15.c, u15.t))
 var float c15 = na   // ราคาปิดแท่ง M15 ล่าสุด
 bool m5New  = f_nw(u5)
 // OB ของ TF กราฟ (แท่งปิดแล้ว)
@@ -1040,13 +1038,15 @@ type Pp
     int   n  = 0   // V3.9 อายุ = จำนวนแท่ง TF นั้นที่ปิดหลังแท่ง PSP (ไม่นับเวลาตลาดปิด)
     bool  lc = false   // V4.6 ผ่านตำแหน่ง (ตัดสินตอนแท่ง PSP ปิด)
     int   g  = 0       // V5.7 สีแท่ง PSP ของตัวหลัก (1 เขียว · −1 แดง)
+    int   t  = na      // V5.8 เวลาเปิดแท่ง PSP
+    bool  w  = false   // V5.8 สวิง 3 แท่ง (ใช้ได้เฉพาะที่จุดสุดของ SSMT)
 var array<Pp> PS = array.from(Pp.new(), Pp.new(), Pp.new())
 var array<Pp> PN = array.from(Pp.new(), Pp.new(), Pp.new())   // รอแท่งถัดไปยืนยัน (psCf)
 var array<Pp> PV = array.from(Pp.new(), Pp.new(), Pp.new())   // ตัวเดิม: คืนเมื่อตัวใหม่ไม่ผ่านตัวกรอง
 var array<bool> psChk = array.new<bool>(3, true)    // false = เพิ่งขึ้น รอเช็กตัวกรอง
 f_psMs(int i) => i == 0 ? 3600000 : i == 1 ? 900000 : 21600000
 f_psNm(int i) => i == 0 ? "H1" : i == 1 ? "M15" : "6H"
-f_psG(int i, Pp q) => f_c3(q.x2 - (i == 2 ? (q.x2 - nyD0 + 21600000) % 21600000 : q.x2 % f_psMs(i)), f_psMs(i), q.g)   // V5.7 เกรด
+f_psG(int i, Pp q) => f_c3(q.t, f_psMs(i), q.g) + f_ft(q.g > 0, q.d)   // V5.7 เกรด · V5.8 สีแท่ง: เขียว = แข็ง
 f_psTx(int i, Pp q) => f_psNm(i) + (q.d > 0 ? " ▲ " : " ▼ ") + f_m(q.p2) + " |" + f_psG(i, q) + " ¦"   // ¦ = คั่นรายการ (alert ตัดซ้ำทีละรายการ) · หลัง | = เกรด (ไม่ใช้เทียบซ้ำ)
 f_psPut(int i, Pp n) =>
     if psChk.get(i)
@@ -1064,26 +1064,42 @@ f_psCf(int i, Bx z) =>
             r := f_psTx(i, n)
         n.d := 0
     r
-f_psEv(int i, Bx z) =>
-    string r = ""
-    if not na(z.lw) and not na(z.hi) and not na(z.po) and not na(z.pc)
-        float rg = z.h - z.l
-        // V2.9 ตัวกรองแท่ง PSP: rollover · ไส้ฝั่งจุดสุด
-        bool wU = not fWick or (rg > 0 and math.min(z.o, z.c) - z.l >= fWickK * rg)
-        bool wD = not fWick or (rg > 0 and z.h - math.max(z.o, z.c) >= fWickK * rg)
-        bool dv = not (i < 2 and f_rollAt(z.t, f_psMs(i))) and ((z.c > z.o and z.pc < z.po) or (z.c < z.o and z.pc > z.po))
-        int d = dv and z.l < z.lw and wU ? 1 : dv and z.h > z.hi and wD ? -1 : 0
-        if d != 0
-            float p1 = d > 0 ? z.lw : z.hi
-            int   t1 = d > 0 ? z.lwT : z.hiT
+// V5.8 แท่ง PSP (เปิดเวลา t) อยู่ที่จุดสุดของ SSMT ทิศ d: แท่งที่มีจุดสุด หรือไม่เกิน 4 แท่งถัดไป (6 ชม. = แท่งนั้นเท่านั้น) · M15 ใช้กับชั้น 6 ชม. ขึ้นไป · H1 / 6 ชม. ใช้กับชั้นวันขึ้นไป
+// คืน 0 ไม่มี · 1 มีแต่ยังไม่ผ่านกรอง · 2 ผ่าน · 3 ผ่าน + Q ยังไม่ปิด + ตัวเด่น (= ยืนยันล่วงหน้า) · p = ไส้ PSP ให้ SSMT จำ
+f_sp(int i, int d, int t, float p) =>
+    int k = 0
+    int w = f_psMs(i)
+    for y in LY
+        Smt r = d > 0 ? y.bu : y.be
+        if y.i >= 0 and y.i < (i == 1 ? 3 : 2) and r.st > 0 and t + w > r.e15 and t <= r.e15 + (i < 2 ? 4 * w : 0)
+            k := math.max(k, not r.pv ? 1 : r.mn and r.st == 1 ? 3 : 2)
+            if r.pv
+                r.pw := f_mx(r.pw, -d * p)
+    k
+// y = แท่งก่อนหน้า · V5.8 โดจิ (เนื้อ < 5% ของช่วงแท่ง ตัวใดตัวหนึ่ง) = ไม่นับ
+f_psEv(int i, Bx z, Bx y) =>
+    string r  = ""
+    float  rg = z.h - z.l
+    float  bd = z.c - z.o
+    float  bp = (z.pc / z.po - 1) * z.c
+    if bd * bp < 0 and math.min(math.abs(bd), math.abs(bp)) >= 0.05 * rg and not (i < 2 and f_rollAt(z.t, f_psMs(i)))   // ไม่นับแท่ง rollover
+        for d = 1 to -1 by 2
             float p2 = d > 0 ? z.l : z.h
-            Pp n = Pp.new(d, p1, nz(f_xAt(p1, t1, t1 + f_psMs(i), -d), t1), p2, nz(f_xAt(p2, z.t, z.t + f_psMs(i), -d), z.t), g = z.c > z.o ? 1 : -1)
-            if psCf
-                PN.set(i, n)
-            else
-                f_psPut(i, n)
-                r := f_psTx(i, n)
+            float p0 = d > 0 ? y.l : y.h
+            float p1 = d > 0 ? z.lw : z.hi
+            bool  a  = d * p2 < d * p1 and (not fWick or (d > 0 ? math.min(z.o, z.c) - z.l : z.h - math.max(z.o, z.c)) >= fWickK * rg)   // จุดสุดใหม่ N แท่ง + ไส้
+            if a or d * p2 < d * p0 and f_sp(i, d, z.t, na) > 0
+                p1 := a ? p1 : p0
+                int t1 = not a ? y.t : d > 0 ? z.lwT : z.hiT
+                Pp  n  = Pp.new(d, p1, nz(f_xAt(p1, t1, t1 + f_psMs(i), -d), t1), p2, nz(f_xAt(p2, z.t, z.t + f_psMs(i), -d), z.t), g = bd > 0 ? 1 : -1, t = z.t, w = not a)
+                if psCf
+                    PN.set(i, n)
+                else
+                    f_psPut(i, n)
+                    r := f_psTx(i, n)
+                break
     r
+var array<Bx> psZ = array.from(Bx.new(), Bx.new(), Bx.new())   // แท่งก่อนหน้าของแต่ละ TF
 // V2.4 แท่ง 6 ชม. (Q วัน) สร้างจากแท่งกราฟ ทั้งตัวหลักและคู่ (ไม่ใช้ request เพิ่ม · กราฟ ≤ H1)
 var Bx   s6   = na
 var bool s6ok = false   // V2.6 แท่ง 6 ชม. แรกบนกราฟอาจไม่ครบ → ไม่นับ
@@ -1322,8 +1338,11 @@ var float asL = na
 // V4.6 e = จุดสุดที่ทำเวลา t · นับเฉพาะเส้นที่ก่อตัวเสร็จก่อนจุดสุด: PDH/PDL (จุดสุดของวันนี้) · PWH/PWL · Asia (หลัง 00:00 NY) · จันทร์ (หลังจบวันจันทร์)
 // v = ภาพเส้นของแท่งหนึ่ง: 0–7 PDH PDL PWH PWL AsiaH AsiaL จันทร์H จันทร์L · 8 เริ่มวัน · 9 จบ Asia · 10 จบวันจันทร์ · 11 ราคาปิด (ไม่ใช้ [1] ในฟังก์ชัน: Pine จำค่าย้อนหลังตามครั้งที่เรียก ไม่ใช่ตามแท่ง)
 var array<float> lqP = array.new<float>(12, na)   // ภาพเส้นหลังแท่งล่าสุดที่ป้อน (= ตอนแท่ง M15 ปิด)
-f_lq(float e, int s, int t, array<float> v) =>
+// V5.8 + Swing H1/H4 · EQH/EQL ที่ถูกกวาดตั้งแต่ t0 (ต้น Q ของ SSMT / แท่ง PSP) แล้วปิดกลับ
+f_lq(float e, int s, int t, int t0, array<float> v) =>
     bool r = false
+    for w in swS
+        r := r or w.k == s and w.s >= t0 and s * e > s * w.p and s * v.get(11) < s * w.p
     for i = (s > 0 ? 0 : 1) to 7 by 2
         float lv = v.get(i)
         if s * e > s * lv and s * v.get(11) < s * lv and t >= (i < 2 ? v.get(8) : i < 4 ? 0.0 : i < 6 ? v.get(9) : v.get(10))
@@ -1344,7 +1363,8 @@ f_c15(Bx b) =>
                 else
                     r.nb := fInv and na(r.eB) and c > f_mx(e.mB, r.rM)
                     r.eB := r.ext
-                    r.lF := r.lF or f_lq(s * r.ext, s, r.e15, lqP)   // V3.0 ต้องปิดกลับในเส้น
+                    r.pw := c > r.pw ? na : r.pw
+                    r.lF := r.lF or f_lq(s * r.ext, s, r.e15, r.qs, lqP)   // V3.0 ต้องปิดกลับในเส้น
             e.mB := e.m
     0
 
@@ -1372,7 +1392,7 @@ f_toN(float p, int d) => (d * p < d * wto ? 1 : 0) + (d * p < d * tdo ? 1 : 0) +
 // V4.6 ตัดสินตำแหน่งตอนแท่ง PSP ปิด ด้วยเส้น/โซนของตอนนั้น (แท่งก่อนหน้า · PSP 6 ชม. ยืนยันข้ามวันได้) · แท่งยืนยันปิดกลับเข้าเส้น ERL = ผ่านได้
 f_psLc(Pp q) =>
     if q.d != 0 and not q.lc
-        q.lc := not fLoc or f_lq(q.p2, -q.d, q.x2, lqP) or f_pdAt(q.p2, q.d, q.x2) != ""
+        q.lc := not fLoc or f_lq(q.p2, -q.d, q.x2, q.t, lqP) or f_pdAt(q.p2, q.d, q.x2) != ""
     q.lc
 // V5.0 M15 ที่ปิดแล้ว psLen แท่งก่อน
 var array<float> qH = array.new<float>()
@@ -1864,7 +1884,7 @@ if calcOK
                 // กล่อง Q
                 if b.t >= last_bar_time - histD * tfK * 86400000 and h1OK
                     for i = 0 to 1
-                        if i == 0 ? showQD : showQS and not focus and chS <= 1800
+                        if i == 0 ? showQD : showQS and chS <= 1800
                             f_qbox(i == 0 ? bxD : bxS, i == 0 ? k6 != l6 : k6 * 10 + zS != l9, i == 0 ? zD : zS, i == 0 ? 16 : 48, b, barstate.islast)
                 l6 := k6
                 l9 := k6 * 10 + zS
@@ -1960,6 +1980,7 @@ if calcOK
             ssBe := false
             ssBu := false
             ssSg := 0.0
+            int dm = f_amX(AM.get(0))   // ทิศหลัก
             for y in LY
                 int i = y.i
                 if i >= 0
@@ -1972,12 +1993,14 @@ if calcOK
                         // V5.0.7 แท่งแรกของช่วงคำนวณไม่ป้อน → จุดสุดของ Q แรก (ไม่ครบ) เป็น na = ไม่ใช้เทียบ · แท่งที่ไม่มีอะไรเปลี่ยน = ไม่เรียก (เบา)
                         bool nv = not ev and not na(y.id) and (ui != y.id or (sd > 0 ? b.h : -b.l) > g.m or (sd > 0 ? b.ph : -b.pl) > g.p or na(g.p) or ((x.st == 0 or (x.uid != ui and not x.ok)) and (g.m > g.mP) != (g.p > g.pP))) and f_side(g, x, sd, ui != y.id, ui, i, i == 0 ? qW : i == 1 ? zD : i == 2 ? zS : zU, b, fRoll and (m < 15 or m + math.min(chS / 60, 15) > 1365))   // ไส้ 16:45–18:15 NY ไม่นับ
                         if nv   // V5.0.8 ก่อน f_ssChk (ตัวใหม่เกิดทับในแท่งเดียวกันได้ → ข้อความต้องเป็นของตัวที่ ✓)
-                            ssNew += x.nm + x.fg + (sd > 0 ? " ▼ |" : " ▲ |") + x.gd + " ¦"
+                            ssNew += not x.mn ? "" : x.nm + x.fg + (sd > 0 ? " ▼ |" : " ▲ |") + x.gd + " ¦"
                             sgE.set(sd > 0 ? 0 : 1, b.t)
                         if x.st == 1   // V5.0.6 หลัง Q ปิดไม่คิดซ้ำ (True Open ของป้าย T = ของตอนที่ SSMT เกิด)
                             f_ssChk(x, sd, tv, i == 1 ? hiN : i == 2 ? "H1" : "")
+                        if dm != 0 or x.st == 1   // V5.8 ยังไม่มีทิศ = ใช้ผลเดิม
+                            x.mn := dm == -sd and (x.e15 - nyD0 + 885600000) % 86400000 >= 21600000
                         if x.st > 0 and x.pv
-                            ssSg += x.ext * (x.ok ? 3 : 1) * (i + 1)
+                            ssSg += x.ext * (x.ok ? 3 : 1) * (i + (x.mn ? 1 : 1.5))
                         if x.st > 0 and x.ok
                             ssBe := ssBe or sd > 0
                             ssBu := ssBu or sd < 0
@@ -1996,12 +2019,13 @@ if calcOK
                 b.hi  := qH.max()
                 b.lwT := qT.get(qL.lastindexof(b.lw))
                 b.hiT := qT.get(qH.lastindexof(b.hi))
-            for [i, z] in array.from(q == 0 and psH1 and h1New and pH1t == u1.t ? Bx.new(u1.o, u1.h, u1.l, u1.c, u1.t, f_fl(pH1o, pH1o), f_fl(pH1c, pH1c), na, na, u1.lw, u1.hi, u1.lwT, u1.hiT) : na, psM15 ? b : na, q == 0 and psH6 ? c6 : na)
+            for [i, z] in array.from(q == 0 and psH1 and h1New and pH1t == u1.t ? Bx.new(u1.o, u1.h, u1.l, u1.c, u1.t, pH1o, pH1c, na, na, u1.lw, u1.hi, u1.lwT, u1.hiT) : na, psM15 ? b : na, q == 0 and psH6 ? c6 : na)
                 if not na(z)
                     Pp a = PS.get(i)
                     a.n += 1
                     psNew += psCf ? f_psCf(i, z) : ""
-                    psNew += f_psEv(i, z)
+                    psNew += f_psEv(i, z, psZ.get(i))
+                    psZ.set(i, z)
                 for u = 0 to 1   // 0 เพิ่งเกิด (รอยืนยัน) · 1 ยืนยันแล้ว
                     Pp x = (u == 0 ? PN : PS).get(i)
                     if u == 0 ? x.n == 0 : not psChk.get(i)
@@ -2010,8 +2034,10 @@ if calcOK
                             x.n := 1
                         else
                             psChk.set(i, true)
-                            x.ok := lc and not (fPsOpp and (x.d > 0 ? ssBe and not ssBu : ssBu and not ssBe))
+                            int k = f_sp(i, x.d, x.t, x.p2)
+                            x.ok := k > 1 or not x.w and lc and not (fPsOpp and (x.d > 0 ? ssBe and not ssBu : ssBu and not ssBe))
                             if x.ok
+                                psNew += k > 2 ? "ยืนยัน SSMT ล่วงหน้า ¦" : ""
                                 sgE.set(x.d > 0 ? 1 : 0, i == 1 ? b.t + 900000 : time)
                             else
                                 psNew := str.replace(psNew, f_psTx(i, x), "", 0)
@@ -2041,7 +2067,7 @@ if (barstate.islast or barstate.islastconfirmedhistory) and e7On and lsI == 9 an
 while ssNw.size() > 0
     Smt o = ssNw.shift()
     if o.ok and (o.left <= 0 or ssOld)
-        if o.left > 0
+        if o.left > 0 or not o.mn
             o.ln.set_color(color.new(o.rM > 0 ? cBe : cBu, 65))
         ssHist.push(o)
         if ssHist.size() > ssKeep
@@ -2187,9 +2213,9 @@ f_ssS(int d) =>   // SSMT ฝั่ง d (1 = ▲)
         if f_lyOk(i)
             Smt r = d > 0 ? LY.get(i).bu : LY.get(i).be
             if r.st > 0 and (r.ok or (r.st == 1 and r.pv))
-                n += r.ok ? 1 : 0
+                n += r.ok and r.mn ? 1 : 0
                 string q = i % 3 == 0 ? "" : " " + array.from("Q4/1", "Q1/2", "Q2/3", "Q3/4").get(nz(r.qn))   // V5.3 คู่ Q ที่เทียบ
-                t := f_j(t, str.replace_all((i % 3 == 0 ? "• " : r.ok ? "✓ " : "⏳ ") + r.nm + q + " " + (r.ext > -d * nz(r.tO, i == 0 ? wto : i == 1 ? tdo : sto) ? "T" : "") + (r.lF ? "L" : "") + (i == 2 and f_qtS(r, d) ? "★QT" : "") + f_g3(r, -d, i, timenow), "  ", " ") + (r.ok or i % 3 == 0 ? "" : "\nรอ Q ปิด " + f_nm(360 * apD + (i == 1 ? 360 : 90 * (apQ + 1)))), str.contains(t, "\n") ? "\n" : " · ")
+                t := f_j(t, str.replace_all((i % 3 == 0 or not r.mn ? "• " : r.ok ? "✓ " : "⏳ ") + r.nm + q + " " + (r.ext > -d * nz(r.tO, i == 0 ? wto : i == 1 ? tdo : sto) ? "T" : "") + (r.lF ? "L" : "") + (i == 2 and f_qtS(r, d) ? "★QT" : "") + f_g3(r, -d, i, timenow) + (na(r.pw) or not r.mn ? "" : " +PSP"), "  ", " ") + (r.ok or i % 3 == 0 ? "" : "\nรอ Q ปิด " + f_nm(360 * apD + (i == 1 ? 360 : 90 * (apQ + 1)))), str.contains(t, "\n") ? "\n" : " · ")
     t + (n > 1 ? " ★" : "")
 f_qn(int k, bool dy) => dy ? array.from("Asia", "London", "NY AM").get(math.max(k, 1) - 1) : "Q" + str.tostring(math.max(k, 1))   // ชื่อกรอบที่ใช้
 f_wy(Am a, int q, int d, bool dy) =>   // ยังไม่มีฝั่ง / ยังไม่กวาด: รออะไร
@@ -2273,7 +2299,7 @@ if (barstate.islast or barstate.islastconfirmedhistory) and recOK and chS <= 360
                 p := f_j(p, "⏳ " + t + f_pz(b.p2))
             else if g > 0 and i < 2 and (i == 0 ? psPn0 : psPn1) == d and z.t >= time - time % (i == 0 ? 3600000 : 900000)
                 p := f_j(p, "⏳ " + t + "กำลังเกิด")
-    apT.push(p == "" ? o : p)
+    apT.push(d != 0 and str.contains(apT.last(), "+PSP") and not str.contains(p, "✓") ? f_j("✓ ที่จุดสุด SSMT", p == "" ? o : p) : p == "" ? o : p)   // V5.8 PSP ของ SSMT ใน ④ = นับ
     if d != 0
         for t in apT
             apC += str.contains(t, "✓") ? 1 : 0
@@ -2332,7 +2358,8 @@ string tgW = ""
 array<string> su = array.from("", "")   // หนุน · สวน
 array<int>    sn = array.from(0, 0)
 string suT = ""
-bool   wkX = wkD * apS < 0   // V5.6 รอบวันสวนรอบสัปดาห์
+bool   wkF = wkOn and dayofweek(time + 21600000, NY) == dayofweek.friday   // V5.8 ศุกร์ = นอกรอบสัปดาห์ (มักดึงกลับหา TWO)
+bool   wkX = wkD * apS < 0 and not wkF   // V5.6 รอบวันสวนรอบสัปดาห์
 if barstate.islast and chS <= 86400
     // ERL ที่ยังไม่ถูกกวาด · กวาดแล้ววันนี้
     array<float>  eP = array.new<float>()
@@ -2470,7 +2497,7 @@ f_tg(int x, float y, string t, string st, color c, string xl = xloc.bar_time) =>
             nw := false
             string a = l.get_text()
             l.set_text(str.contains(a, m) ? str.replace(a, m, n) : a + " ·" + n)
-            if str.endswith(t, "✓")
+            if str.contains(t, " ✓ ") and color.t(c) < 50
                 l.set_textcolor(c)
     if nw
         tmpLb.push(label.new(x, y, t, xloc = xl, style = st, color = #00000000, textcolor = c, size = size.tiny))
@@ -2566,22 +2593,21 @@ bool  csV = barstate.islast or barstate.islastconfirmedhistory ? enC2 and csOn a
 bool ssCh = ssSg != ssSg[1]   // V5.0.4 SSMT เปลี่ยนในแท่งนี้ (เกิด · ✓ · จบ · จุดสุดขยับ) = วาดป้ายใหม่ทันที
 if barstate.islast
     rtCh := rtCh or (ssLb and ssCh) or psNew != "" or h1New or h4New or fpNew != "" or erlTxt != "" or csM > qz.c
-if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS >= 1800 or focus or rtCh)) or barstate.islastconfirmedhistory)   // V3.4 กราฟ ≤ M15: วาดใหม่ตอนแท่งปิด (ไม่ลบ/สร้างใหม่ทุก tick)
+if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.isrealtime or chS >= 1800 or rtCh)) or barstate.islastconfirmedhistory)   // V3.4 กราฟ ≤ M15: วาดใหม่ตอนแท่งปิด (ไม่ลบ/สร้างใหม่ทุก tick)
     LV.clear()
-    bool  dOK = not focus   // V3.1 โหมดโฟกัส: เหลือแค่ True Open
-    bool  aQ1 = dOK and amOn and amLn and chS <= 3600 and amD.ok   // V3.3 กรอบ Q1 · EQ DR เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
-    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, pdOn, pdOn, pwOn, pwOn, adOn, adOn, monOn and monDone, monOn and monDone, dOK and drOK, aQ1, aQ1)
+    bool  aQ1 = amOn and amLn and chS <= 3600 and amD.ok   // V3.3 กรอบ Q1 · EQ DR เข้าระบบรวมเส้น/ป้าย (ไม่ทับกัน)
+    aO = array.from(toLine, toLine and chS < 86400, toLine and chS <= 3600, pdOn, pdOn, pwOn, pwOn, adOn, adOn, monOn and monDone, monOn and monDone, drOK, aQ1, aQ1)
     aY = array.from(wto, tdo, sto, dPH, dPL, dPWH, dPWL, adTop, adBot, monH, monL, (drH + drL) / 2, amD.h1, amD.l1)
     aT = array.from("TWO", "TDO", "TSO", "PDH", "PDL", "PWH", "PWL", "ADR↑" + (tdH >= adTop ? " ✓" : ""), "ADR↓" + (tdL <= adBot ? " ✓" : ""), "H จันทร์", "L จันทร์", "EQ DR " + hiN + "", "Asia Q1 H" + (tdH > amD.h1 ? " ✓" : ""), "Asia Q1 L" + (tdL < amD.l1 ? " ✓" : ""))
     aC = array.from(cTO, cTO, color.new(cTO, 30), cEr, cEr, color.new(cEr, 25), color.new(cEr, 25), color.gray, color.gray, color.new(cEr, 40), color.new(cEr, 40), color.new(color.gray, 25), color.new(chart.fg_color, 50), color.new(chart.fg_color, 50))
     aX = array.from(wtoT, tdoT, stoT, nz(pdhX, dayT), nz(pdlX, dayT), int(na), int(na), dayT, dayT, monX, monX, math.min(drHT, drLT), amD.t1, amD.t1)
-    array<int> sp = swOn and not focus ? f_swPick() : array.new<int>()
-    array<int> pk = (msOn or qmOn) and not focus ? f_msPick() : array.new<int>()
+    array<int> sp = swOn ? f_swPick() : array.new<int>()
+    array<int> pk = msOn or qmOn ? f_msPick() : array.new<int>()
     // V3.3 ระยะรวมป้าย ≥ 1.6% ของช่วงราคาที่วาดจริง (≈ ความสูงตัวอักษรเมื่อกราฟย่อพอดีเส้น) → ป้ายไม่ซ้อนกัน
     float yHi = close
     float yLo = close
     for i = 0 to 13
-        if i > 2 and i < 11 and (focus or not f_near(aY.get(i)))   // PDH/PDL · PWH/PWL · ADR · จันทร์ ไกลเกิน = ซ่อน
+        if i > 2 and i < 11 and not f_near(aY.get(i))   // PDH/PDL · PWH/PWL · ADR · จันทร์ ไกลเกิน = ซ่อน
             aO.set(i, false)
         if aO.get(i) and not na(aY.get(i))
             yHi := math.max(yHi, aY.get(i))
@@ -2633,51 +2659,54 @@ if chS <= 86400 and ((barstate.islast and (barstate.isconfirmed or not barstate.
         tmpLn.pop().delete()
     while tmpLb.size() > 0
         tmpLb.pop().delete()
-    if ssLb   // V5.0.4 ป้าย SSMT ที่จุดสุดปลายเส้น
+    if ssLine   // V5.0.4 ป้าย SSMT ที่จุดสุดปลายเส้น · V5.8 ไม่ใช่ตัวเด่น = จาง
         for y in LY   // V5.5 จบแล้ว = เหลือเส้นจาง ไม่มีชื่อ (เดิมชื่อค้างย้อนหลัง)
             for r in array.from(y.be, y.bu)
                 if not na(r.ln) and r.st > 0 and (r.ok or (r.st == 1 and r.pv))
                     bool up = r.rM > 0
-                    f_tg(r.ln.get_x2(), r.ln.get_y2(), "SSMT " + r.nm + r.fg + (r.ok ? " ✓" : " …") + f_g3(r, up ? 1 : -1, y.i, timenow), up ? label.style_label_down : label.style_label_up, not r.ok ? color.gray : up ? cBe : cBu, xloc.bar_index)
-    if not focus
-        f_v31Draw()
-        if obOn and oz.size() > 0
-            for i = 0 to 1
-                if i == 0 ? obC : ob15 and obM
-                    f_obDraw(i == 0 ? obTfC : "M15")
-        if fvOn and fv.size() > 0
-            for i = 0 to 1
-                if i == 0 ? fvH1 : fvHi
-                    f_fvDraw(i == 0 ? "H1" : hiN)
-        if fpOn and h1OK
-            for [k, f] in FP
-                if f.dy == dId and not na(f.x) and na(f.us)
-                    color fc = f.d * (f.iv ? -1 : 1) > 0 ? cBu : cBe
-                    f_bx(f.x, f.tp, f.bt, fc, 82, color.new(fc, 40), "1st FVG " + (k == 0 ? "LDN " : "NY ") + fpTf + (f.ce ? " ✓CE" : "") + (f.iv ? " → IFVG" : ""), text.align_right, text.align_top)
-                    f_cl(f.x, (f.tp + f.bt) / 2, color.new(fc, 30), line.style_dotted)
-        if gpOn
-            for g in gp
-                if not f_near(g.b)   // V5.0 gap เก่าที่ไกลเกิน = ซ่อน
-                    continue
-                f_bx(g.x, g.t, g.b, cGp, 85, color.new(cGp, 60), f_gpNm(g), text.align_left, text.align_center)
-                f_cl(g.x, (g.t + g.b) / 2, color.new(cGp, 20), line.style_dashed)
-        // V5.1 โซนแคบ 6 ชม. · C2
-        if qz.d != 0 and (qzBx or csV)
-            int    s  = -qz.d
-            color  cc = s > 0 ? cBe : cBu
-            string ar = s > 0 ? " ▼ " : " ▲ "
-            if qzBx
-                f_bx(qz.t, s > 0 ? qz.x : -qz.n, s > 0 ? qz.n : -qz.x, cc, na(qz.u) ? 65 : 85, color.new(cc, na(qz.u) ? 0 : 50), "โซน 6ชม." + ar + f_qzS(qz) + (na(qz.u) ? "" : " ✓แตะ"), text.align_right, text.align_center)
-            if csV
-                f_cl(qz.cT, s * qz.c, color.orange, line.style_solid)
-                f_tg(qz.cT, s * qz.c, "C2" + ar + "SL " + f_m(s * qz.c) + qz.cN, s > 0 ? label.style_label_lower_left : label.style_label_upper_left, color.orange)
-                if ssLb and not na(qz.p1)
-                    f_tl(qz.t1, s * qz.p1, qz.cT, s * qz.c, psCol, line.style_solid)
-                    f_tg(qz.t1, s * qz.p1, "SMT", s > 0 ? label.style_label_lower_right : label.style_label_upper_right, psCol)
-        for [i, q] in PS
-            if psLn and f_pa(i)
-                f_tl(q.x1, q.p1, q.x2, q.p2, psCol, line.style_solid)
-                f_tg(q.x2, q.p2, "PSP " + f_psNm(i) + f_psG(i, q) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), q.d > 0 ? label.style_label_up : label.style_label_down, psCol)
+                    color c = r.ok or not na(r.pw) ? (up ? cBe : cBu) : color.gray
+                    c := r.mn ? c : color.new(c, 60)
+                    r.ln.set_color(color.new(c, math.max(color.t(c), r.ok or not na(r.pw) ? 0 : 45)))
+                    if ssLb
+                        f_tg(r.ln.get_x2(), r.ln.get_y2(), "SSMT " + r.nm + r.fg + (r.ok ? " ✓" : " …") + f_g3(r, up ? 1 : -1, y.i, timenow) + (na(r.pw) ? "" : " +PSP"), up ? label.style_label_down : label.style_label_up, c, xloc.bar_index)
+    f_v31Draw()
+    if obOn and oz.size() > 0
+        for i = 0 to 1
+            if i == 0 ? obC : ob15 and obM
+                f_obDraw(i == 0 ? obTfC : "M15")
+    if fvOn and fv.size() > 0
+        for i = 0 to 1
+            if i == 0 ? fvH1 : fvHi
+                f_fvDraw(i == 0 ? "H1" : hiN)
+    if fpOn and h1OK
+        for [k, f] in FP
+            if f.dy == dId and not na(f.x) and na(f.us)
+                color fc = f.d * (f.iv ? -1 : 1) > 0 ? cBu : cBe
+                f_bx(f.x, f.tp, f.bt, fc, 82, color.new(fc, 40), "1st FVG " + (k == 0 ? "LDN " : "NY ") + fpTf + (f.ce ? " ✓CE" : "") + (f.iv ? " → IFVG" : ""), text.align_right, text.align_top)
+                f_cl(f.x, (f.tp + f.bt) / 2, color.new(fc, 30), line.style_dotted)
+    if gpOn
+        for g in gp
+            if not f_near(g.b)   // V5.0 gap เก่าที่ไกลเกิน = ซ่อน
+                continue
+            f_bx(g.x, g.t, g.b, cGp, 85, color.new(cGp, 60), f_gpNm(g), text.align_left, text.align_center)
+            f_cl(g.x, (g.t + g.b) / 2, color.new(cGp, 20), line.style_dashed)
+    // V5.1 โซนแคบ 6 ชม. · C2
+    if qz.d != 0 and (qzBx or csV)
+        int    s  = -qz.d
+        color  cc = s > 0 ? cBe : cBu
+        string ar = s > 0 ? " ▼ " : " ▲ "
+        if qzBx
+            f_bx(qz.t, s > 0 ? qz.x : -qz.n, s > 0 ? qz.n : -qz.x, cc, na(qz.u) ? 65 : 85, color.new(cc, na(qz.u) ? 0 : 50), "โซน 6ชม." + ar + f_qzS(qz) + (na(qz.u) ? "" : " ✓แตะ"), text.align_right, text.align_center)
+        if csV
+            f_cl(qz.cT, s * qz.c, color.orange, line.style_solid)
+            f_tg(qz.cT, s * qz.c, "C2" + ar + "SL " + f_m(s * qz.c) + qz.cN, s > 0 ? label.style_label_lower_left : label.style_label_upper_left, color.orange)
+            if ssLb and not na(qz.p1)
+                f_tl(qz.t1, s * qz.p1, qz.cT, s * qz.c, psCol, line.style_solid)
+                f_tg(qz.t1, s * qz.p1, "SMT", s > 0 ? label.style_label_lower_right : label.style_label_upper_right, psCol)
+    for [i, q] in PS
+        if psLn and f_pa(i)
+            f_tl(q.x1, q.p1, q.x2, q.p2, psCol, line.style_solid)
+            f_tg(q.x2, q.p2, "PSP " + f_psNm(i) + f_psG(i, q) + (f_psGp(i) ? " ✓Gap" : "") + f_psTag(i), q.d > 0 ? label.style_label_up : label.style_label_down, psCol)
 
 // ═══════════════════════════ ALERT (30) ═══════════════════════════
 // V5.0.8 จำทีละรายการว่าแจ้งไปแล้วในแท่งนี้ (ข้อมูลคู่เทียบ H1 / M15 มาไม่พร้อมกันได้ · แท่งปิดถูกคำนวณซ้ำ) → รายการเดิมไม่แจ้งซ้ำ
@@ -2709,7 +2738,7 @@ if barstate.isrealtime and recOK and (pairRd or barstate.isconfirmed)
         apLk := apK
         apCk := apC == 5 ? apK : apCk
     if am != ""
-        am += apS == 0 ? "" : "ทิศหลัก " + (apS > 0 ? "▲ " : "▼ ") + suT + (wkX ? " · ⚠ สวนสัปดาห์" : "") + "\n"
+        am += apS == 0 ? "" : "ทิศหลัก " + (apS > 0 ? "▲ " : "▼ ") + suT + (wkX ? " · ⚠ สวนสัปดาห์" : wkF ? " · ศุกร์ ระวังดึงกลับหา TWO" : "") + "\n"
         alert("QT CONTEXT " + tkr + "\n" + am + f_th(time) + " ไทย", alert.freq_all)
 
 // ═══════════════════════════ DASHBOARD V4.8 (ระดับราคา = ประโยคแบบ 4.6 · เช็กลิสต์ A+ · รอบ QT · เต็ม / ย่อ) ═══════════════════════════
@@ -2745,13 +2774,8 @@ f_cel(int c0, int c1, int r, string t, color c, int z, color bg, string al, stri
         td.merge_cells(c0, r, c1, r)
 if chS > 86400 and barstate.islast   // V5.0.1 กราฟ W / M: หนึ่งแท่งมีหลายวัน ค่ารายวันจะผิด = ไม่แสดง
     table.new(f_pos(), 1, 1).cell(0, 0, "QT CONTEXT: ใช้กราฟ M1–D", text_color = nc)
-else if (showDash or focus) and barstate.islast
+else if showDash and barstate.islast
     bool full = dashMd == "เต็ม"
-    if focus
-        // V3.1 (D) ERL ▲▼ ที่ยังไม่ถูกกวาด + IRL ▲▼ ใกล้สุด
-        array<string> pn = array.from("ERL▲ ", "ERL▼ ", "IRL▲ ", "IRL▼ ")
-        for [k, y] in tP
-            f_lv(lvL.get(16 + k), lvLb.get(16 + k), true, y, pn.get(k) + tN.get(k) + (f_adOk(y, k % 2 == 0) ? "" : " (เกิน ADR)"), k < 2 ? cEr : color.new(#2962ff, 15), dayT, k < 2 ? line.style_solid : line.style_dashed)
     // สตอรี่ ERL→IRL→ERL · V3.5 ทะลุและยังอยู่นอกเส้น = ERL ถัดไปทางเดิม · V3.7 PDH/PDL = ต่ออีกนิดแล้วมักกลับหาอีกฝั่ง · V4.3 ERL ที่ขวางก่อนถึง IRL = เป้าแรก
     bool   lsOK = lsD != 0 and erT >= dayT
     bool   apOn = apT.size() > 0
@@ -2789,7 +2813,7 @@ else if (showDash or focus) and barstate.islast
             for k = 0 to 5
                 string a = apT.get(k)
                 if k < 5 or a != ""
-                    f_sn(array.from("① True Open", "② รอบวัน", "③ โซน 6 ชม.", "④ SSMT", "⑤ PSP ที่โซน", "★ เสริม").get(k), f_or(a), apS == 0 ? gc : f_cs(a), array.from("ซื้อ = ราคาใต้ / ขาย = เหนือ True Open ≥ 2 เส้น (TWO · TDO · TSO) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด", "กวาดกรอบก่อนหน้าแล้ว M15 ปิดกลับ → คาดอีกฝั่ง\nLondon กวาด Asia (ถึงจบ NY AM) · ไม่กวาด = NY AM กวาด London (ถึงจบ NY PM) · NY PM กวาด NY AM (Q4 = X)", "รอบ 6 ชม. (Q2 กวาด Q1 · Q3 กวาด Q2 · Q4 กวาด Q3) แล้วปิดกลับ ทิศเดียวกับรอบวัน = โซนแคบ\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · M15 ปิดเลยขอบนอก = จบ", "✓ ยืนยัน (Q ปิดแล้ว) · ⏳ กำลังเกิด · Q2/3 = Q3 เทียบ Q2 · T = ▼ เหนือ / ▲ ใต้ True Open · L = กวาด ERL · ★QT = ตรงรอบวัน · ★ = SSMT ≥ 2 ชั้น\n2/2 = สวนทั้ง 2 คู่ · 1/2 = สวนคู่แรกคู่เดียว · แข็ง / อ่อน = เทียบคู่แรก: ▲ ควรแข็ง · ▼ ควรอ่อน", "✓ PSP ทิศเดียวกันที่ไส้สุดของโซนแคบ · นอกโซน = ไม่นับ · ⏳ รอแท่งถัดไปยืนยัน", "ไม่นับคะแนน: โซนแคบทับ FVG H1/H4 · OTE · กวาด PDH/PDL วันนี้ · ⚡ Q วัน = Q 6 ชม. · C2 H1 = แท่ง H1 กวาดไส้แท่งก่อนแล้วปิดกลับ (ใช้ได้ 2 แท่ง H1 ถัดไป)").get(k))
+                    f_sn(array.from("① True Open", "② รอบวัน", "③ โซน 6 ชม.", "④ SSMT", "⑤ PSP", "★ เสริม").get(k), f_or(a), apS == 0 ? gc : f_cs(a), array.from("ซื้อ = ราคาใต้ / ขาย = เหนือ True Open ≥ 2 เส้น (TWO · TDO · TSO) · มี SSMT แล้ว = ใช้ค่าตอน SSMT เกิด", "กวาดกรอบก่อนหน้าแล้ว M15 ปิดกลับ → คาดอีกฝั่ง\nLondon กวาด Asia (ถึงจบ NY AM) · ไม่กวาด = NY AM กวาด London (ถึงจบ NY PM) · NY PM กวาด NY AM (Q4 = X)", "รอบ 6 ชม. (Q2 กวาด Q1 · Q3 กวาด Q2 · Q4 กวาด Q3) แล้วปิดกลับ ทิศเดียวกับรอบวัน = โซนแคบ\nขอบนอก = ไส้สุด (จุดอ้างอิง SL) · M15 ปิดเลยขอบนอก = จบ", "✓ ยืนยัน (Q ปิดแล้ว) · ⏳ กำลังเกิด · Q2/3 = Q3 เทียบ Q2 · T = ▼ เหนือ / ▲ ใต้ True Open · L = กวาด ERL · ★QT = ตรงรอบวัน · ★ = SSMT ≥ 2 ชั้น\n2/2 = สวนทั้ง 2 คู่ · 1/2 = สวนคู่แรกคู่เดียว · แข็ง / อ่อน = เทียบคู่แรก: ▲ ควรแข็ง · ▼ ควรอ่อน (หนุน / ค้าน)\n+PSP = PSP ยืนยันจุดสุดแล้ว (⏳ = ล่วงหน้า) · • = สวนทิศหลัก / จุดสุดใน Asia: ไม่นับ", "✓ PSP ทิศเดียวกันที่ไส้สุดของโซนแคบ หรือที่จุดสุดของ SSMT ใน ④ · นอกนั้นไม่นับ · ⏳ รอแท่งถัดไปยืนยัน", "ไม่นับคะแนน: โซนแคบทับ FVG H1/H4 · OTE · กวาด PDH/PDL วันนี้ · ⚡ Q วัน = Q 6 ชม. · C2 H1 = แท่ง H1 กวาดไส้แท่งก่อนแล้วปิดกลับ (ใช้ได้ 2 แท่ง H1 ถัดไป)").get(k))
             if csV
                 f_sn("SL (C2)", f_pt("", -qz.d * qz.c), nc, "จุดอ้างอิง SL ในโซนแคบ:" + qz.cN + " · ราคาเลย C2 = ใช้ไม่ได้แล้ว")
     else if apOn
@@ -2798,7 +2822,7 @@ else if (showDash or focus) and barstate.islast
             for m in array.from("✓", "⏳")
                 for j in array.from(4, 3, 0, 2, 1)
                     if not str.contains(apT.get(j), "✓") and (m == "✓" or not str.contains(apT.get(j), "⏳"))
-                        w := (m == "✓" ? "ยืนยัน " : "") + array.from("True Open", "รอบวัน", "โซน 6 ชม.", "SSMT", "PSP ที่โซน").get(j)
+                        w := (m == "✓" ? "ยืนยัน " : "") + array.from("True Open", "รอบวัน", "โซน 6 ชม.", "SSMT", "PSP").get(j)
         f_sn("รอ", w, f_cs(w == "ครบ ✓" ? w : "⏳"), "")
     f_hd("รอบ QT", "วัน", "6 ชม.")
     if full and apOn
@@ -2828,26 +2852,25 @@ else if (showDash or focus) and barstate.islast
             f_rw("สัปดาห์", a, na(wto) ? "—" : (close > wto ? "เหนือ" : "ใต้") + " TWO" + (wkD * (wto - close) > 0 ? " ✓" : ""), wkX ? f_tc(color.orange) : f_ca(a), nc, "กวาดกรอบวันก่อนหน้าแล้ว M15 ปิดกลับ = ทิศตรงข้าม · … = รอปิดกลับ · ส้ม = สวนทิศหลัก\nTWO ✓ = อยู่ฝั่งได้เปรียบ (ขึ้น = ใต้ · ลง = เหนือ)")
     if zMs == 0
         zMs := timenow - zT0
-    if showDash
-        int   z  = dashSz == "Tiny" ? 8 : dashSz == "Small" ? 10 : 12
-        color hw = wkX ? f_tc(color.orange) : hC   // V5.6 สวนสัปดาห์ = ส้ม
-        color hb = cxO ? hw : mOK and (apS > 0 ? ssBu and not ssBe : ssBe and not ssBu) ? color.new(hw, 85) : color.new(chart.fg_color, 95)
-        if not na(td)
-            td.delete()
-        td := table.new(f_pos(), 3, DR.size() + 2, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 75), frame_width = 1, border_width = 0)
-        f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms", true)
-        f_cel(1, 2, 0, f_th(timenow) + (full ? (pNo ? "" : " · คู่ " + syminfo.ticker(pSym)) : na(adU) ? "" : " · ADR " + str.tostring(adU, "#") + "%") + (pairOK ? "" : pNo ? " · ไม่มีคู่" : " ไม่มีข้อมูล"), gc, z, na, text.align_right, "", false)
-        string hT = "ทิศหลัก = รอบวัน QT (กวาดกรอบ Q ก่อนแล้วกลับ) · ไม่ใช่สัญญาณเข้า\nเทา = ยังไม่มีทิศ / รอปิดกลับ · ส้ม ⚠ = สวนรอบสัปดาห์ · แถบอ่อน = มี SSMT ทางเดียวกัน · แถบเข้ม ⚑ = กวาดจริงใน killzone + SSMT/PSP + A+ ยืนยัน ≥ 4/5"
-        color  bc = cxO ? chart.bg_color : hw
-        bool   h2 = full and not cxO
-        f_cel(0, 1, 1, apS == 0 ? (apOn ? "รอทิศรอบวัน" : "ทิศหลัก: ดูที่ M5–H1") : (cxO ? "⚑ บริบทครบ " : "") + (wkX and not h2 ? "⚠ " : "") + mA + (h2 ? (wkX ? "รอบวัน ⚠ สวนสัปดาห์" : "ทิศหลัก: รอบวัน QT") + (mOK ? "" : " (รอปิดกลับ)") + "\n" : "") + (na(tg) ? "ไม่มีเป้าในระยะ" : (cxO ? "" : "เป้า ") + tgN + " " + f_pz(tg)), bc, z + 4, hb, text.align_left, hT, true)
-        f_cel(2, 2, 1, na(tg) ? "" : (h2 ? "\n" : "") + f_sg(tg - close), bc, z + 4, hb, text.align_right, hT, true)
-        for [i, d] in DR
-            bool  h  = d.k == 1
-            color bg = h ? color.new(chart.fg_color, 91) : na
-            bool  fa = h and str.contains(d.a, "5/5")
-            bool  fb = h and str.contains(d.b, "ยืนยัน 5")
-            f_cel(0, 0, i + 2, d.h, h ? nc : gc, z, bg, text.align_left, d.t, h)
-            f_cel(1, d.k > 1 ? 2 : 1, i + 2, d.a, fa ? chart.bg_color : d.ca, z, fa ? d.ca : bg, text.align_left, d.t, h or d.k == 3)
-            if d.k < 2
-                f_cel(2, 2, i + 2, d.b, fb ? chart.bg_color : d.cb, z, fb ? d.cb : bg, text.align_left, d.t, h)
+    int   z  = dashSz == "Tiny" ? 8 : dashSz == "Small" ? 10 : 12
+    color hw = wkX ? f_tc(color.orange) : hC   // V5.6 สวนสัปดาห์ = ส้ม
+    color hb = cxO ? hw : mOK and (apS > 0 ? ssBu and not ssBe : ssBe and not ssBu) ? color.new(hw, 85) : color.new(chart.fg_color, 95)
+    if not na(td)
+        td.delete()
+    td := table.new(f_pos(), 3, DR.size() + 2, bgcolor = color.new(chart.bg_color, 0), frame_color = color.new(chart.fg_color, 75), frame_width = 1, border_width = 0)
+    f_cel(0, 0, 0, "QT CONTEXT", gc, z, na, text.align_left, "ตัวช่วยตัดสินใจ ไม่มีจุดเข้า · ข้อมูล TF ใหญ่ใช้แท่งที่ปิดแล้ว\nเวลาคำนวณ " + str.tostring(zMs) + " ms", true)
+    f_cel(1, 2, 0, f_th(timenow) + (full ? (pNo ? "" : " · คู่ " + syminfo.ticker(pSym)) : na(adU) ? "" : " · ADR " + str.tostring(adU, "#") + "%") + (pairOK ? "" : pNo ? " · ไม่มีคู่" : " ไม่มีข้อมูล"), gc, z, na, text.align_right, "", false)
+    string hT = "ทิศหลัก = รอบวัน QT (กวาดกรอบ Q ก่อนแล้วกลับ) · ไม่ใช่สัญญาณเข้า\nเทา = ยังไม่มีทิศ / รอปิดกลับ · ส้ม ⚠ = สวนรอบสัปดาห์ · แถบอ่อน = มี SSMT ทางเดียวกัน · แถบเข้ม ⚑ = กวาดจริงใน killzone + SSMT/PSP + A+ ยืนยัน ≥ 4/5"
+    color  bc = cxO ? chart.bg_color : hw
+    bool   h2 = full and not cxO
+    f_cel(0, 1, 1, apS == 0 ? (apOn ? "รอทิศรอบวัน" : "ทิศหลัก: ดูที่ M5–H1") : (cxO ? "⚑ บริบทครบ " : "") + (wkX and not h2 ? "⚠ " : "") + mA + (h2 ? (wkX ? "รอบวัน ⚠ สวนสัปดาห์" : wkF ? "รอบวัน · ศุกร์ ระวังกลับ TWO" : "ทิศหลัก: รอบวัน QT") + (mOK ? "" : " (รอปิดกลับ)") + "\n" : "") + (na(tg) ? "ไม่มีเป้าในระยะ" : (cxO ? "" : "เป้า ") + tgN + " " + f_pz(tg)), bc, z + 4, hb, text.align_left, hT, true)
+    f_cel(2, 2, 1, na(tg) ? "" : (h2 ? "\n" : "") + f_sg(tg - close), bc, z + 4, hb, text.align_right, hT, true)
+    for [i, d] in DR
+        bool  h  = d.k == 1
+        color bg = h ? color.new(chart.fg_color, 91) : na
+        bool  fa = h and str.contains(d.a, "5/5")
+        bool  fb = h and str.contains(d.b, "ยืนยัน 5")
+        f_cel(0, 0, i + 2, d.h, h ? nc : gc, z, bg, text.align_left, d.t, h)
+        f_cel(1, d.k > 1 ? 2 : 1, i + 2, d.a, fa ? chart.bg_color : d.ca, z, fa ? d.ca : bg, text.align_left, d.t, h or d.k == 3)
+        if d.k < 2
+            f_cel(2, 2, i + 2, d.b, fb ? chart.bg_color : d.cb, z, fb ? d.cb : bg, text.align_left, d.t, h)
